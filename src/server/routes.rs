@@ -1,0 +1,212 @@
+//! Axum router: pages (SSR), server functions, OAuth routes, WebSocket, security headers.
+
+use super::{auth, ssh, AppState};
+use crate::app::{shell, App};
+use axum::body::Body;
+use axum::extract::{FromRef, Request, State};
+use axum::http::{header, HeaderName, HeaderValue, Method, StatusCode};
+use axum::middleware::{from_fn_with_state, Next};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use axum::Router;
+use leptos::prelude::*;
+use leptos_axum::{
+    file_and_error_handler_with_context, generate_route_list, handle_server_fns_with_context,
+    LeptosRoutes,
+};
+use std::time::{Duration, Instant};
+use tower_http::compression::CompressionLayer;
+use tower_http::set_header::SetResponseHeaderLayer;
+use tower_http::trace::TraceLayer;
+use tower_sessions::cookie::SameSite;
+use tower_sessions::{Expiry, MemoryStore, Session, SessionManagerLayer};
+
+#[derive(Clone)]
+pub struct RouterState {
+    pub leptos: LeptosOptions,
+    pub app: AppState,
+}
+
+impl FromRef<RouterState> for LeptosOptions {
+    fn from_ref(s: &RouterState) -> Self {
+        s.leptos.clone()
+    }
+}
+
+impl FromRef<RouterState> for AppState {
+    fn from_ref(s: &RouterState) -> Self {
+        s.app.clone()
+    }
+}
+
+const STATIC_PREFIXES: [&str; 7] = [
+    "/pkg/", "/js/", "/fonts/", "/assets/", "/vendor/", "/img/", "/favicon",
+];
+
+fn is_static(path: &str) -> bool {
+    STATIC_PREFIXES.iter().any(|p| path.starts_with(p))
+        || matches!(path, "/robots.txt" | "/share.jpg" | "/app.css")
+}
+
+/// Every state-changing request must come from this app's own origin.
+pub async fn origin_check(State(app): State<AppState>, req: Request, next: Next) -> Response {
+    if !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
+        let ok = req
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|o| o == app.cfg.app_origin);
+        if !ok {
+            return (StatusCode::FORBIDDEN, "Cross-origin request refused.").into_response();
+        }
+    }
+    next.run(req).await
+}
+
+/// Pages need a signed-in session; the login page sends signed-in users to the dashboard.
+pub async fn page_guard(
+    State(app): State<AppState>,
+    session: Session,
+    req: Request,
+    next: Next,
+) -> Response {
+    let path = req.uri().path().to_string();
+    if is_static(&path)
+        || path.starts_with("/auth/")
+        || path.starts_with("/api/")
+        || path.starts_with("/ws/")
+        || path == "/healthz"
+        || path.starts_with("/dev/")
+        || path.starts_with("/__fixture")
+    {
+        return next.run(req).await;
+    }
+    let authed = session
+        .id()
+        .and_then(|i| app.vault.get(&i.to_string(), Instant::now()))
+        .is_some_and(|e| e.authed.load(std::sync::atomic::Ordering::SeqCst));
+    match (path.as_str(), authed) {
+        ("/login", true) => Redirect::to("/").into_response(),
+        ("/login", false) => next.run(req).await,
+        (_, true) => next.run(req).await,
+        (_, false) => Redirect::to("/login").into_response(),
+    }
+}
+
+/// Dynamic responses are private and never cached; static files get a short public cache.
+pub async fn cache_headers(req: Request, next: Next) -> Response {
+    let stat = is_static(req.uri().path());
+    let mut res = next.run(req).await;
+    let v = if stat {
+        "public, max-age=3600"
+    } else {
+        "private, no-store"
+    };
+    res.headers_mut()
+        .entry(header::CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static(v));
+    res
+}
+
+async fn server_fn_handler(State(s): State<RouterState>, req: Request<Body>) -> impl IntoResponse {
+    handle_server_fns_with_context(
+        {
+            let app = s.app.clone();
+            move || provide_context(app.clone())
+        },
+        req,
+    )
+    .await
+}
+
+fn security_headers(app: Router<RouterState>, origin: &str) -> Router<RouterState> {
+    let ws = origin.replacen("http", "ws", 1);
+    // Per-request script nonce is added by the page itself (see app::shell); these cover the rest.
+    let csp = format!("frame-ancestors 'none'; base-uri 'self'; form-action 'self' {origin}; object-src 'none'; connect-src 'self' {ws}");
+    let set = |n: &'static str, v: String| {
+        SetResponseHeaderLayer::overriding(
+            HeaderName::from_static(n),
+            HeaderValue::from_str(&v).expect("static header"),
+        )
+    };
+    app.layer(set("content-security-policy", csp))
+        .layer(set("x-content-type-options", "nosniff".into()))
+        .layer(set("x-frame-options", "DENY".into()))
+        .layer(set("referrer-policy", "same-origin".into()))
+        .layer(set(
+            "permissions-policy",
+            "camera=(), microphone=(), geolocation=(), payment=()".into(),
+        ))
+        .layer(set("cross-origin-opener-policy", "same-origin".into()))
+}
+
+pub fn build(app: AppState, leptos: LeptosOptions) -> Router {
+    let state = RouterState {
+        leptos: leptos.clone(),
+        app: app.clone(),
+    };
+    let routes = generate_route_list(App);
+    let ctx = {
+        let app = app.clone();
+        move || provide_context(app.clone())
+    };
+
+    let store = MemoryStore::default();
+    let idle = time::Duration::seconds(app.cfg.idle_ttl.as_secs() as i64);
+    let sessions = SessionManagerLayer::new(store)
+        .with_name(if app.cfg.cookie_secure {
+            "__Host-flarearc"
+        } else {
+            "flarearc_sid"
+        })
+        .with_secure(app.cfg.cookie_secure)
+        .with_http_only(true)
+        .with_same_site(SameSite::Lax)
+        .with_path("/")
+        .with_expiry(Expiry::OnInactivity(idle));
+
+    let mut router: Router<RouterState> = Router::new()
+        .route("/healthz", get(|| async { "ok" }))
+        .route("/auth/login", get(auth::login))
+        .route("/auth/callback", get(auth::callback))
+        .route("/auth/logout", post(auth::logout))
+        .route("/ws/ssh", get(ssh::upgrade))
+        .route("/api/{*fn_name}", post(server_fn_handler))
+        .leptos_routes_with_context(&state, routes, ctx.clone(), {
+            let o = leptos.clone();
+            move || shell(o.clone())
+        });
+
+    #[cfg(feature = "dev-fixture")]
+    if app.cfg.dev_fixture {
+        router = super::fixture::mount(router);
+    }
+
+    let router = router.fallback(file_and_error_handler_with_context::<RouterState, _>(
+        ctx, shell,
+    ));
+    let router = security_headers(router, &app.cfg.app_origin);
+    router
+        .layer(from_fn_with_state(app.clone(), page_guard))
+        .layer(from_fn_with_state(app.clone(), origin_check))
+        .layer(sessions)
+        .layer(axum::middleware::from_fn(cache_headers))
+        .layer(CompressionLayer::new())
+        .layer(TraceLayer::new_for_http().make_span_with(
+            |r: &Request| tracing::info_span!("http", method = %r.method(), path = %r.uri().path()),
+        ))
+        .with_state(state)
+}
+
+/// Background janitor: drops expired sessions and stops their terminals.
+pub fn spawn_cleanup(app: AppState) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            tick.tick().await;
+            for e in app.vault.purge(Instant::now()) {
+                e.kill().await;
+            }
+        }
+    });
+}

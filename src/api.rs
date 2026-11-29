@@ -1,0 +1,340 @@
+//! Server functions: the only door between the browser and Cloudflare. Each call re-checks the
+//! session, the CSRF token and that the account belongs to the OAuth grant.
+
+use crate::model::*;
+use leptos::prelude::*;
+use leptos::server_fn::codec::Json;
+
+macro_rules! guarded {
+    ($ctx:expr) => {
+        crate::server::guard::guard(&$ctx).await?
+    };
+}
+
+#[server(input = Json)]
+pub async fn get_session() -> Result<SessionInfo, AppError> {
+    let (app, a) = crate::server::guard::guard_session().await?;
+    let g = a.entry.auth.lock().await;
+    let auth = g.as_ref().ok_or(AppError::Unauthenticated)?;
+    let expires_in = auth
+        .expires_at
+        .map(|t| {
+            t.saturating_duration_since(std::time::Instant::now())
+                .as_secs()
+        })
+        .unwrap_or(0);
+    Ok(SessionInfo {
+        csrf: a.entry.csrf.clone(),
+        accounts: auth.accounts.clone(),
+        scopes: auth.scopes.clone(),
+        expires_in,
+        has_refresh: auth.refresh.is_some(),
+        dev_fixture: app.cfg.dev_fixture,
+    })
+}
+
+#[server(input = Json)]
+pub async fn list_zones(ctx: Ctx) -> Result<Vec<ZoneInfo>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::list_zones(&g).await
+}
+
+#[server(input = Json)]
+pub async fn ssh_targets(ctx: Ctx) -> Result<Vec<SshTargetInfo>, AppError> {
+    let g = guarded!(ctx);
+    Ok(crate::server::ssh::list_for(
+        &g.app.cfg.ssh_targets,
+        &g.authed.accounts,
+        &g.account,
+    ))
+}
+
+// ------------------------------------------------------------------ tunnels
+
+#[server(input = Json)]
+pub async fn list_tunnels(ctx: Ctx) -> Result<Vec<Tunnel>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::list(&g).await
+}
+
+#[server(input = Json)]
+pub async fn create_tunnel(ctx: Ctx, name: String) -> Result<Tunnel, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::create(&g, &name).await
+}
+
+#[server(input = Json)]
+pub async fn rename_tunnel(ctx: Ctx, id: String, name: String) -> Result<Tunnel, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::rename(&g, &id, &name).await
+}
+
+#[server(input = Json)]
+pub async fn deps_of_tunnel(ctx: Ctx, id: String) -> Result<TunnelDeps, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::dependencies(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn delete_tunnel(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::delete(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn tunnel_connectors(ctx: Ctx, id: String) -> Result<Vec<Connector>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::connectors(&g, &id).await
+}
+
+/// Returns the tunnel token only when the user asks to reveal or copy it.
+#[server(input = Json)]
+pub async fn reveal_tunnel_token(ctx: Ctx, id: String) -> Result<String, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::token(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn read_tunnel_config(ctx: Ctx, id: String) -> Result<TunnelConfig, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::get_config(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn save_ingress(
+    ctx: Ctx,
+    id: String,
+    base_version: Option<i64>,
+    op: IngressOp,
+    publish: Option<PublishOpts>,
+) -> Result<SaveIngressResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::save_ingress(&g, &id, base_version, op, publish).await
+}
+
+#[server(input = Json)]
+pub async fn list_private_routes(ctx: Ctx) -> Result<Vec<PrivateRoute>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::routes(&g).await
+}
+
+#[server(input = Json)]
+pub async fn virtual_networks(ctx: Ctx) -> Result<Vec<VirtualNetwork>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::virtual_networks(&g).await
+}
+
+#[server(input = Json)]
+pub async fn create_private_route(ctx: Ctx, input: PrivateRouteInput) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::create_route(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn update_private_route(
+    ctx: Ctx,
+    id: String,
+    input: PrivateRouteInput,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::update_route(&g, &id, input).await
+}
+
+#[server(input = Json)]
+pub async fn delete_private_route(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::tunnels::delete_route(&g, &id).await
+}
+
+// ------------------------------------------------------------------- access
+
+#[server(input = Json)]
+pub async fn access_options(ctx: Ctx) -> Result<AccessLookups, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::lookups(&g).await
+}
+
+#[server(input = Json)]
+pub async fn list_apps(ctx: Ctx) -> Result<Vec<AccessApp>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::list_apps(&g).await
+}
+
+#[server(input = Json)]
+pub async fn create_app(ctx: Ctx, input: AccessAppInput) -> Result<AccessApp, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::create_app(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn update_app(
+    ctx: Ctx,
+    id: String,
+    input: AccessAppInput,
+) -> Result<AccessApp, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::update_app(&g, &id, input).await
+}
+
+#[server(input = Json)]
+pub async fn delete_app(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::delete_app(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn list_policies(ctx: Ctx) -> Result<Vec<AccessPolicy>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::list_policies(&g).await
+}
+
+#[server(input = Json)]
+pub async fn create_policy(ctx: Ctx, input: AccessPolicyInput) -> Result<AccessPolicy, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::create_policy(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn update_policy(
+    ctx: Ctx,
+    id: String,
+    input: AccessPolicyInput,
+) -> Result<AccessPolicy, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::update_policy(&g, &id, input).await
+}
+
+#[server(input = Json)]
+pub async fn delete_policy(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::delete_policy(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn apps_using_policy(ctx: Ctx, id: String) -> Result<Vec<String>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::apps_using_policy(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn list_app_policies(ctx: Ctx, app_id: String) -> Result<Vec<AccessPolicy>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::app_policies(&g, &app_id).await
+}
+
+#[server(input = Json)]
+pub async fn save_app_policy(
+    ctx: Ctx,
+    app_id: String,
+    policy_id: Option<String>,
+    input: AccessPolicyInput,
+) -> Result<AccessPolicy, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::save_app_policy(&g, &app_id, policy_id.as_deref(), input).await
+}
+
+#[server(input = Json)]
+pub async fn delete_app_policy(
+    ctx: Ctx,
+    app_id: String,
+    policy_id: String,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::access::delete_app_policy(&g, &app_id, &policy_id).await
+}
+
+// ---------------------------------------------------------------------- dns
+
+#[server(input = Json)]
+pub async fn dns_list(ctx: Ctx, zone: String, query: DnsQuery) -> Result<DnsPage, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::dns::list(&g, &zone, &query).await
+}
+
+#[server(input = Json)]
+pub async fn dns_create(ctx: Ctx, zone: String, input: DnsInput) -> Result<DnsRecord, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::dns::create(&g, &zone, input).await
+}
+
+#[server(input = Json)]
+pub async fn dns_update(
+    ctx: Ctx,
+    zone: String,
+    id: String,
+    input: DnsInput,
+) -> Result<DnsRecord, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::dns::update(&g, &zone, &id, input).await
+}
+
+#[server(input = Json)]
+pub async fn dns_delete(ctx: Ctx, zone: String, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::dns::delete(&g, &zone, &id).await
+}
+
+// ---------------------------------------------------------------- redirects
+
+#[server(input = Json)]
+pub async fn redirects_list(ctx: Ctx, zone: String) -> Result<RedirectList, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::redirects::list(&g, &zone).await
+}
+
+#[server(input = Json)]
+pub async fn redirect_create(
+    ctx: Ctx,
+    zone: String,
+    input: RedirectInput,
+) -> Result<RedirectList, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::redirects::create(&g, &zone, input).await
+}
+
+#[server(input = Json)]
+pub async fn redirect_update(
+    ctx: Ctx,
+    zone: String,
+    id: String,
+    input: RedirectInput,
+) -> Result<RedirectList, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::redirects::update(&g, &zone, &id, input).await
+}
+
+#[server(input = Json)]
+pub async fn redirect_enable(
+    ctx: Ctx,
+    zone: String,
+    id: String,
+    enabled: bool,
+) -> Result<RedirectList, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::redirects::set_enabled(&g, &zone, &id, enabled).await
+}
+
+#[server(input = Json)]
+pub async fn redirect_move(
+    ctx: Ctx,
+    zone: String,
+    id: String,
+    position: u32,
+) -> Result<RedirectList, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::redirects::move_rule(&g, &zone, &id, position).await
+}
+
+#[server(input = Json)]
+pub async fn redirect_delete(ctx: Ctx, zone: String, id: String) -> Result<RedirectList, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::redirects::delete(&g, &zone, &id).await
+}
+
+// ------------------------------------------------------------------- deploy
+
+#[server(input = Json)]
+pub async fn quick_deploy(ctx: Ctx, input: DeployInput) -> Result<DeployReport, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::deploy::run(&g, input).await
+}

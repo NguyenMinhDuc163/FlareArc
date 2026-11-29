@@ -1,0 +1,22 @@
+services:
+  flarearc:
+    build: .
+    image: flarearc:latest
+    container_name: flarearc
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LEPTOS_SITE_ADDR: 0.0.0.0:8080
+    # Publish on loopback only. Put cloudflared or a reverse proxy in front for HTTPS.
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Optional: host keys for Web SSH. Uncomment and set SSH_KNOWN_HOSTS=/run/known_hosts in .env.
+    # volumes:
+    #   - ./known_hosts:/run/known_hosts:ro

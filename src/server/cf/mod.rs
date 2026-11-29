@@ -1,0 +1,158 @@
+//! Cloudflare API client. One pooled `reqwest::Client`; the bearer token is attached per request
+//! from the caller's session and never stored here.
+
+use crate::model::AppError;
+use reqwest::Method;
+use secrecy::{ExposeSecret, SecretString};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+pub mod envelope;
+pub use envelope::{parse_envelope, Envelope};
+
+/// Credentials for one request, cloned out of the session.
+#[derive(Clone)]
+pub struct Authz {
+    pub token: SecretString,
+}
+
+#[derive(Clone)]
+pub struct Cf {
+    http: reqwest::Client,
+    base: String,
+}
+
+pub const PER_PAGE: u32 = 50;
+const MAX_PAGES: u32 = 200;
+
+impl Cf {
+    pub fn new(http: reqwest::Client, base: String) -> Self {
+        Cf {
+            http,
+            base: base.trim_end_matches('/').to_string(),
+        }
+    }
+
+    /// `path` must start with `/` and is built by this crate from validated ids only.
+    pub async fn send(
+        &self,
+        az: &Authz,
+        method: Method,
+        path: &str,
+        query: &[(&str, String)],
+        body: Option<&Value>,
+    ) -> Result<Envelope, AppError> {
+        debug_assert!(path.starts_with('/'));
+        let url = format!("{}{}", self.base, path);
+        let mut rb = self
+            .http
+            .request(method, &url)
+            .bearer_auth(az.token.expose_secret());
+        if !query.is_empty() {
+            rb = rb.query(query);
+        }
+        if let Some(b) = body {
+            rb = rb.json(b);
+        }
+        let resp = rb.send().await.map_err(|e| {
+            if e.is_timeout() {
+                AppError::Upstream("Cloudflare did not answer in time.".into())
+            } else {
+                AppError::Upstream("Could not reach Cloudflare.".into())
+            }
+        })?;
+        let status = resp.status().as_u16();
+        let retry_after = resp
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<u64>().ok());
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|_| AppError::Upstream("Cloudflare response was cut off.".into()))?;
+        parse_envelope(status, retry_after, &bytes)
+    }
+
+    pub async fn get<T: DeserializeOwned>(
+        &self,
+        az: &Authz,
+        path: &str,
+        query: &[(&str, String)],
+    ) -> Result<T, AppError> {
+        self.send(az, Method::GET, path, query, None)
+            .await?
+            .result_as()
+    }
+
+    pub async fn get_value(
+        &self,
+        az: &Authz,
+        path: &str,
+        query: &[(&str, String)],
+    ) -> Result<Value, AppError> {
+        Ok(self.send(az, Method::GET, path, query, None).await?.result)
+    }
+
+    pub async fn post(&self, az: &Authz, path: &str, body: &Value) -> Result<Value, AppError> {
+        Ok(self
+            .send(az, Method::POST, path, &[], Some(body))
+            .await?
+            .result)
+    }
+
+    pub async fn put(&self, az: &Authz, path: &str, body: &Value) -> Result<Value, AppError> {
+        Ok(self
+            .send(az, Method::PUT, path, &[], Some(body))
+            .await?
+            .result)
+    }
+
+    pub async fn patch(&self, az: &Authz, path: &str, body: &Value) -> Result<Value, AppError> {
+        Ok(self
+            .send(az, Method::PATCH, path, &[], Some(body))
+            .await?
+            .result)
+    }
+
+    pub async fn delete(&self, az: &Authz, path: &str) -> Result<Value, AppError> {
+        Ok(self.send(az, Method::DELETE, path, &[], None).await?.result)
+    }
+
+    /// Walks `page`/`per_page` until `total_pages` is reached.
+    pub async fn get_all(
+        &self,
+        az: &Authz,
+        path: &str,
+        query: &[(&str, String)],
+    ) -> Result<Vec<Value>, AppError> {
+        let mut out = Vec::new();
+        let mut page = 1u32;
+        loop {
+            let mut q: Vec<(&str, String)> = query.to_vec();
+            q.push(("page", page.to_string()));
+            q.push(("per_page", PER_PAGE.to_string()));
+            let env = self.send(az, Method::GET, path, &q, None).await?;
+            let total_pages = env.total_pages();
+            match env.result {
+                Value::Array(a) => {
+                    let empty = a.is_empty();
+                    out.extend(a);
+                    if empty {
+                        break;
+                    }
+                }
+                Value::Null => break,
+                other => {
+                    out.push(other);
+                    break;
+                }
+            }
+            if page >= total_pages.unwrap_or(1) || page >= MAX_PAGES {
+                break;
+            }
+            page += 1;
+        }
+        Ok(out)
+    }
+}
