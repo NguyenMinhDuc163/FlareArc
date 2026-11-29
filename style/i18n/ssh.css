@@ -1,0 +1,3 @@
+/* Language-specific layout fixes for the SSH screen. */
+.term-bar .row { flex-wrap: wrap; }
+.term-shell .tabs button { white-space: normal; }

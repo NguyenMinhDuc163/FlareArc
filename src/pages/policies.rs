@@ -1,9 +1,10 @@
 use crate::api::*;
 use crate::components::*;
-use crate::logic::selectors::decision_label;
+use crate::i18n::{srv, t, td, ts};
 use crate::model::Selector;
 use crate::model::*;
 use crate::util::*;
+use crate::{tp, tx};
 use leptos::prelude::*;
 use leptos_meta::Title;
 use leptos_router::hooks::use_query_map;
@@ -11,14 +12,14 @@ use leptos_router::hooks::use_query_map;
 pub type Row = (u32, RwSignal<String>, RwSignal<String>);
 
 const KINDS: [(&str, &str); 8] = [
-    ("email", "Email"),
-    ("email_domain", "Email domain"),
-    ("group", "Access group"),
-    ("service_token", "Service token"),
-    ("any_service_token", "Any valid service token"),
-    ("ip", "IP range"),
-    ("country", "Country"),
-    ("everyone", "Everyone"),
+    ("email", "access.kind.email"),
+    ("email_domain", "access.kind.email_domain"),
+    ("group", "access.kind.group"),
+    ("service_token", "access.kind.service_token"),
+    ("any_service_token", "access.kind.any_service_token"),
+    ("ip", "access.kind.ip"),
+    ("country", "access.kind.country"),
+    ("everyone", "access.kind.everyone"),
 ];
 
 fn to_row(s: &Selector) -> Option<(&'static str, String)> {
@@ -53,21 +54,21 @@ fn to_selector(kind: &str, value: &str) -> Option<Selector> {
 fn rule_summary(p: &AccessPolicy) -> String {
     let mut parts = vec![];
     if !p.include.is_empty() {
-        parts.push(format!("{} include", p.include.len()));
+        parts.push(tx!("access.rule.include", n = p.include.len()));
     }
     if !p.require.is_empty() {
-        parts.push(format!("{} require", p.require.len()));
+        parts.push(tx!("access.rule.require", n = p.require.len()));
     }
     if !p.exclude.is_empty() {
-        parts.push(format!("{} exclude", p.exclude.len()));
+        parts.push(tx!("access.rule.exclude", n = p.exclude.len()));
     }
     parts.join(" · ")
 }
 
 #[component]
 fn SelectorList(
-    #[prop(into)] title: String,
-    #[prop(into)] hint: String,
+    #[prop(into)] title: Signal<String>,
+    #[prop(into)] hint: Signal<String>,
     rows: RwSignal<Vec<Row>>,
     raws: RwSignal<Vec<Selector>>,
     next: RwSignal<u32>,
@@ -93,37 +94,37 @@ fn SelectorList(
     };
     view! {
         <div class="sel-group">
-            <div class="row between"><div><span class="label">{title}</span><div class="hint muted" style="font-size:13px">{hint}</div></div><button type="button" class="btn btn--ghost btn--sm" on:click=add><Icon name="plus" small=true/>"Add rule"</button></div>
+            <div class="row between"><div><span class="label">{move || title.get()}</span><div class="hint muted" style="font-size:13px">{move || hint.get()}</div></div><button type="button" class="btn btn--ghost btn--sm" on:click=add><Icon name="plus" small=true/>{t("access.sel.add")}</button></div>
             <For each=move || rows.get() key=|r| r.0 let:r>
                 {let (id, kind, value) = r; view! {
                     <div class="sel-row">
-                        <select class="select" aria-label="Rule type" prop:value=move || kind.get() on:change=move |e| { kind.set(event_target_value(&e)); value.set(String::new()); }>
-                            {KINDS.iter().map(|(k, l)| view! { <option value=*k selected=move || kind.get() == *k>{*l}</option> }).collect_view()}
+                        <select class="select" aria-label=t("access.sel.type") prop:value=move || kind.get() on:change=move |e| { kind.set(event_target_value(&e)); value.set(String::new()); }>
+                            {KINDS.iter().map(|(k, l)| view! { <option value=*k selected=move || kind.get() == *k>{t(*l)}</option> }).collect_view()}
                         </select>
                         {move || match kind.get().as_str() {
-                            "any_service_token" | "everyone" => view! { <span class="muted" style="font-size:14px">{if kind.get() == "everyone" { "Matches every visitor" } else { "Any non-revoked token" }}</span> }.into_any(),
+                            "any_service_token" | "everyone" => view! { <span class="muted" style="font-size:14px">{t(if kind.get() == "everyone" { "access.sel.everyone_hint" } else { "access.sel.any_token_hint" })}</span> }.into_any(),
                             "group" | "service_token" => {
                                 let list = lookups.with_value(|l| if kind.get() == "group" { l.groups.clone() } else { l.service_tokens.clone() });
                                 if list.is_empty() {
-                                    view! { <input class="input input--mono" aria-label="Id" placeholder="Id" prop:value=move || value.get() on:input=move |e| value.set(event_target_value(&e))/> }.into_any()
+                                    view! { <input class="input input--mono" aria-label=t("access.sel.id") placeholder=t("access.sel.id") prop:value=move || value.get() on:input=move |e| value.set(event_target_value(&e))/> }.into_any()
                                 } else {
-                                    view! { <select class="select" aria-label="Choose" prop:value=move || value.get() on:change=move |e| value.set(event_target_value(&e))>
-                                        <option value="">"Choose…"</option>
+                                    view! { <select class="select" aria-label=t("access.sel.choose") prop:value=move || value.get() on:change=move |e| value.set(event_target_value(&e))>
+                                        <option value="">{t("access.sel.choose")}</option>
                                         {list.into_iter().map(|n| { let i = n.id.clone(); view! { <option value=i.clone() selected=move || value.get() == i>{n.name}</option> } }).collect_view()}
                                     </select> }.into_any()
                                 }
                             }
                             k => {
                                 let ph = match k { "email" => "name@example.com", "email_domain" => "example.com", "ip" => "203.0.113.0/24", _ => "VN" };
-                                view! { <input class="input" aria-label="Value" placeholder=ph prop:value=move || value.get() on:input=move |e| value.set(event_target_value(&e)) autocomplete="off"/> }.into_any()
+                                view! { <input class="input" aria-label=t("access.sel.value") placeholder=ph prop:value=move || value.get() on:input=move |e| value.set(event_target_value(&e)) autocomplete="off"/> }.into_any()
                             }
                         }}
-                        <button type="button" class="btn btn--icon" aria-label="Remove rule" on:click=move |_| rows.update(|r| r.retain(|x| x.0 != id))><Icon name="x" small=true/></button>
+                        <button type="button" class="btn btn--icon" aria-label=t("access.sel.remove") on:click=move |_| rows.update(|r| r.retain(|x| x.0 != id))><Icon name="x" small=true/></button>
                     </div>
                 }}
             </For>
             <For each=raw_items key=|(i, s)| (*i, format!("{:?}", s)) let:item>
-                {let (i, s) = item; view! { <div class="row between inline-note"><span class="mono" style="font-size:12.5px;overflow-wrap:anywhere">{serde_json::to_string(&s.to_json()).unwrap_or_default()}</span><button type="button" class="btn btn--icon" aria-label="Remove rule" on:click=move |_| raws.update(|r| { if i < r.len() { r.remove(i); } })><Icon name="x" small=true/></button></div> }}
+                {let (i, s) = item; view! { <div class="row between inline-note"><span class="mono" style="font-size:12.5px;overflow-wrap:anywhere">{serde_json::to_string(&s.to_json()).unwrap_or_default()}</span><button type="button" class="btn btn--icon" aria-label=t("access.sel.remove") on:click=move |_| raws.update(|r| { if i < r.len() { r.remove(i); } })><Icon name="x" small=true/></button></div> }}
             </For>
         </div>
     }
@@ -136,7 +137,7 @@ pub fn PolicyEditor(
     lookups: AccessLookups,
     #[prop(into)] busy: Signal<bool>,
     #[prop(into)] error: Signal<String>,
-    #[prop(into)] label: String,
+    #[prop(into)] label: Signal<String>,
     on_submit: Callback<AccessPolicyInput>,
     on_cancel: Callback<()>,
 ) -> impl IntoView {
@@ -193,7 +194,7 @@ pub fn PolicyEditor(
         e.prevent_default();
         let incl = collect(inc, inc_raw);
         if incl.is_empty() {
-            local_err.set("Add at least one Include rule with a value.".into());
+            local_err.set(ts("access.policy.need_include"));
             return;
         }
         local_err.set(String::new());
@@ -209,32 +210,32 @@ pub fn PolicyEditor(
     view! {
         <form class="stack" on:submit=submit>
             <div class="form-grid">
-                <Field label="Policy name"><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
-                <Field label="Action">
+                <Field label=t("access.policy.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
+                <Field label=t("access.policy.f_action")>
                     <select class="select" prop:value=move || decision.get() on:change=move |e| decision.set(event_target_value(&e))>
-                        {["allow", "deny", "bypass", "non_identity"].into_iter().map(|d| view! { <option value=d selected=move || decision.get() == d>{decision_label(d)}</option> }).collect_view()}
+                        {["allow", "deny", "bypass", "non_identity"].into_iter().map(|d| view! { <option value=d selected=move || decision.get() == d>{move || td("access.decision", d)}</option> }).collect_view()}
                     </select>
                 </Field>
             </div>
             <p class="muted" style="font-size:14px">{move || match decision.get().as_str() {
-                "allow" => "Allow people who match. Everyone else is denied.",
-                "deny" => "Block people who match, whatever other policies say.",
-                "bypass" => "Skip Access entirely for matches. Use for health checks and public paths only.",
-                _ => "Let machines in with a service token, with no login.",
+                "allow" => ts("access.policy.hint_allow"),
+"deny" => ts("access.policy.hint_deny"),
+"bypass" => ts("access.policy.hint_bypass"),
+_ => ts("access.policy.hint_service"),
             }}</p>
-            <SelectorList title="Include" hint="Someone must match at least one." rows=inc raws=inc_raw next lookups=lookups.get_value()/>
-            <SelectorList title="Require" hint="Someone must match every one of these as well." rows=req raws=req_raw next lookups=lookups.get_value()/>
-            <SelectorList title="Exclude" hint="Anyone matching these is turned away." rows=exc raws=exc_raw next lookups=lookups.get_value()/>
+            <SelectorList title=t("access.sel.include") hint=t("access.sel.include_hint") rows=inc raws=inc_raw next lookups=lookups.get_value()/>
+            <SelectorList title=t("access.sel.require") hint=t("access.sel.require_hint") rows=req raws=req_raw next lookups=lookups.get_value()/>
+            <SelectorList title=t("access.sel.exclude") hint=t("access.sel.exclude_hint") rows=exc raws=exc_raw next lookups=lookups.get_value()/>
             <Show when=opens>
                 <div class="inline-note inline-note--warn"><Icon name="alert"/><div>
-                    <p>"This policy lets people in without an identity check."</p>
-                    <label class="check" style="margin-top:var(--s-2)"><input type="checkbox" on:change=move |e| confirm_open.set(event_target_checked(&e))/>"I understand and want this"</label>
+                    <p>{t("access.policy.open_warn")}</p>
+                    <label class="check" style="margin-top:var(--s-2)"><input type="checkbox" on:change=move |e| confirm_open.set(event_target_checked(&e))/>{t("access.policy.open_confirm")}</label>
                 </div></div>
             </Show>
-            <p class="form-status" role="status" style="color:var(--bad)">{move || { let l = local_err.get(); if l.is_empty() { error.get() } else { l } }}</p>
+            <p class="form-status" role="status" style="color:var(--bad)">{move || { let l = local_err.get(); if l.is_empty() { srv(&error.get()) } else { l } }}</p>
             <div class="actions">
-                <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{label}</button>
-                <button class="btn btn--secondary" type="button" on:click=move |_| on_cancel.run(())>"Cancel"</button>
+                <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{move || label.get()}</button>
+                <button class="btn btn--secondary" type="button" on:click=move |_| on_cancel.run(())>{t("common.cancel")}</button>
             </div>
         </form>
     }
@@ -287,7 +288,7 @@ pub fn PoliciesPage() -> impl IntoView {
             };
             match r {
                 Ok(_) => {
-                    app.ok("Policy saved");
+                    app.ok(&ts("access.policy.saved"));
                     open.set(false);
                     policies.refetch();
                 }
@@ -305,7 +306,7 @@ pub fn PoliciesPage() -> impl IntoView {
             busy,
             async move { delete_policy(c, p.id).await },
             move |_| {
-                app.ok("Policy deleted");
+                app.ok(&ts("access.policy.deleted"));
                 del_open.set(false);
                 policies.refetch();
             },
@@ -313,41 +314,41 @@ pub fn PoliciesPage() -> impl IntoView {
     });
 
     view! {
-        <Title text="Policies | FlareArc"/>
-        <PageHead title="Policies" sub="Reusable rules that decide who gets through. Attach the same policy to many applications.">
-            <button class="btn btn--secondary" on:click=move |_| policies.refetch()><Icon name="refresh" small=true/>"Refresh"</button>
-            <button class="btn btn--primary" on:click=move |_| { editing.set(None); err.set(String::new()); open.set(true); }><Icon name="plus" small=true/>"New policy"</button>
+        <Title text=move || format!("{} | FlareArc", ts("access.policies.title"))/>
+        <PageHead title=t("access.policies.title") sub=t("access.policies.sub")>
+            <button class="btn btn--secondary" on:click=move |_| policies.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
+            <button class="btn btn--primary" on:click=move |_| { editing.set(None); err.set(String::new()); open.set(true); }><Icon name="plus" small=true/>{t("access.policy.new")}</button>
         </PageHead>
-        <section class="panel" aria-label="Reusable policies">
+        <section class="panel" aria-label=t("access.policies.reusable")>
             {load(policies, 5, move |list| if list.is_empty() {
-                view! { <EmptyState icon="policy" title="No reusable policies" body="A policy names who may pass: emails, domains, groups or service tokens. Nothing is allowed until you write one."><button class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }>"Create a policy"</button></EmptyState> }.into_any()
+                view! { <EmptyState icon="policy" title=t("access.policies.empty_title") body=t("access.policies.empty_body")><button class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }>{t("access.policies.create")}</button></EmptyState> }.into_any()
             } else {
                 view! { <div class="table-wrap"><table class="table">
-                    <thead><tr><th>"Name"</th><th>"Action"</th><th>"Rules"</th><th>"Used by"</th><th></th></tr></thead>
-                    <tbody>{list.into_iter().map(|p| { let (p1, p2, p3) = (p.clone(), p.clone(), p.clone()); view! { <tr>
+                    <thead><tr><th>{t("common.name")}</th><th>{t("access.policy.f_action")}</th><th>{t("access.policies.col_rules")}</th><th>{t("access.policies.col_used")}</th><th></th></tr></thead>
+                    <tbody>{list.into_iter().map(|p| { let (p1, p2, p3, p4) = (p.clone(), p.clone(), p.clone(), p.clone()); let dec = p.decision.clone(); view! { <tr>
                         <td><button class="row-link" on:click=move |_| edit(p1.clone())>{p.name.clone()}</button><div class="cell-sub">{p.id.clone()}</div></td>
-                        <td><Badge tone=match p.decision.as_str() { "allow" => "ok", "deny" => "bad", "bypass" => "warn", _ => "info" } text=decision_label(&p.decision)/></td>
-                        <td class="muted">{rule_summary(&p)}</td>
-                        <td class="muted">{plural(p3.app_count.unwrap_or(0), "application", "applications")}</td>
-                        <td class="cell-actions"><button class="btn btn--icon" aria-label="Edit policy" on:click=move |_| edit(p2.clone())><Icon name="edit" small=true/></button>
-                            <button class="btn btn--icon" aria-label="Delete policy" on:click=move |_| { del.set(Some(p.clone())); del_open.set(true); }><Icon name="trash" small=true/></button></td>
+                        <td><Badge tone=match p.decision.as_str() { "allow" => "ok", "deny" => "bad", "bypass" => "warn", _ => "info" } text=Signal::derive(move || td("access.decision", &dec))/></td>
+                        <td class="muted">{move || rule_summary(&p4)}</td>
+                        <td class="muted">{move || tp!("access.policies.used", p3.app_count.unwrap_or(0))}</td>
+                        <td class="cell-actions"><button class="btn btn--icon" aria-label=t("access.policy.edit") on:click=move |_| edit(p2.clone())><Icon name="edit" small=true/></button>
+                            <button class="btn btn--icon" aria-label=t("access.policy.delete") on:click=move |_| { del.set(Some(p.clone())); del_open.set(true); }><Icon name="trash" small=true/></button></td>
                     </tr> }}).collect_view()}</tbody></table></div> }.into_any()
             })}
         </section>
-        <Drawer open title=Signal::derive(move || if editing.get().is_some() { "Edit policy".to_string() } else { "New policy".to_string() }) sub=String::new() wide=true>
+        <Drawer open title=Signal::derive(move || if editing.get().is_some() { ts("access.policy.edit") } else { ts("access.policy.new") }) sub=String::new() wide=true>
             <div class="drawer__body">
-                {move || { let a = affected.get(); (!a.is_empty()).then(|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>"Saving changes this policy for: "<b>{a.join(", ")}</b></div></div> }) }}
+                {move || { let a = affected.get(); (!a.is_empty()).then(|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{t("access.policy.affects")}<b>{a.join(", ")}</b></div></div> }) }}
                 <Suspense fallback=|| view! { <SkeletonRows n=4/> }>
                     {move || lookups.get().map(|r| {
                         let l = r.unwrap_or_default();
                         let init = editing.get();
-                        view! { <PolicyEditor initial=init lookups=l busy=busy error=err label="Save policy" on_submit=submit on_cancel=Callback::new(move |_| open.set(false))/> }
+                        view! { <PolicyEditor initial=init lookups=l busy=busy error=err label=t("access.policy.save") on_submit=submit on_cancel=Callback::new(move |_| open.set(false))/> }
                     })}
                 </Suspense>
             </div>
         </Drawer>
-        <Confirm open=del_open title="Delete this policy?" confirm="Delete policy" danger=true pending=busy on_confirm=do_delete>
-            <p><b>{move || del.get().map(|p| p.name).unwrap_or_default()}</b>" will be removed. Cloudflare blocks the delete if an application still uses it."</p>
+        <Confirm open=del_open title=t("access.policy.del_title") confirm=t("access.policy.delete") danger=true pending=busy on_confirm=do_delete>
+            <p><b>{move || del.get().map(|p| p.name).unwrap_or_default()}</b>" "{t("access.policy.del_body")}</p>
         </Confirm>
     }
 }

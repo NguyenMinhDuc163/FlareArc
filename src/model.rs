@@ -77,6 +77,13 @@ impl fmt::Display for AppError {
 
 impl std::error::Error for AppError {}
 
+impl AppError {
+    /// Text for the UI in the active language. `Display` stays English for logs.
+    pub fn text(&self) -> String {
+        crate::i18n::error_text(self)
+    }
+}
+
 impl leptos::server_fn::error::FromServerFnError for AppError {
     type Encoder = leptos::server_fn::codec::JsonEncoding;
     fn from_server_fn_error(value: leptos::server_fn::error::ServerFnErrorErr) -> Self {

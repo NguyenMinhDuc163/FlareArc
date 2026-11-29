@@ -1,10 +1,10 @@
-use crate::api::get_session;
+﻿use crate::api::get_session;
 use crate::components::*;
 use crate::model::*;
 use crate::pages;
 use crate::util::*;
 use leptos::prelude::*;
-use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
+use leptos_meta::{provide_meta_context, Meta, MetaTags, Stylesheet, Title};
 use leptos_router::components::{Outlet, ParentRoute, Route, Router, Routes, A};
 use leptos_router::path;
 
@@ -14,9 +14,11 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
     let nonce = leptos::nonce::use_nonce();
     let n = nonce.as_ref().map(|n| n.to_string()).unwrap_or_default();
     let csp = format!("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'nonce-{n}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'");
+    // The server picks the language once per request; the browser reads this same attribute before hydrating.
+    let lang = initial_lang();
     view! {
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang=lang.code()>
             <head>
                 <meta charset="utf-8"/>
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
@@ -39,10 +41,12 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
 #[component]
 pub fn App() -> impl IntoView {
     provide_meta_context();
+    provide_i18n();
     view! {
         <Stylesheet id="app-css" href="/app.css"/>
         <Stylesheet id="xterm-css" href="/vendor/xterm.css"/>
-        <Title text="FlareArc: Connect. Control. Simplify."/>
+        <Title text=t("meta.title")/>
+        <Meta name="description" content=t("meta.description")/>
         <Router>
             <Routes fallback=|| view! { <NotFound/> }>
                 <Route path=path!("/login") view=pages::login::LoginPage/>
@@ -66,8 +70,8 @@ pub fn App() -> impl IntoView {
 fn NotFound() -> impl IntoView {
     view! {
         <main class="login" style="justify-content:center;align-items:flex-start;padding:var(--s-8)">
-            <EmptyState icon="search" title="Page not found" body="That address does not exist in FlareArc.">
-                <a class="btn btn--primary" href="/">"Back to overview"</a>
+            <EmptyState icon="search" title=t("app.not_found_title") body=t("app.not_found_body")>
+                <a class="btn btn--primary" href="/">{t("app.back_overview")}</a>
             </EmptyState>
         </main>
     }
@@ -75,7 +79,7 @@ fn NotFound() -> impl IntoView {
 
 #[component]
 fn Splash() -> impl IntoView {
-    view! { <div class="login" role="status" aria-label="Loading"><SkeletonRows n=4/></div> }
+    view! { <div class="login" role="status" aria-label=t("common.loading")><SkeletonRows n=4/></div> }
 }
 
 /// Signed-in frame. Loads the session once; every page below reads it from context.
@@ -83,7 +87,7 @@ fn Splash() -> impl IntoView {
 fn Shell() -> impl IntoView {
     let session = Resource::new(|| (), |_| get_session());
     view! {
-        <Title text="FlareArc"/>
+        <Title text=t("meta.title_short")/>
         <Suspense fallback=|| view! { <Splash/> }>
             {move || session.get().map(|r| match r {
                 Ok(info) => view! { <Dashboard info/> }.into_any(),
@@ -129,51 +133,51 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
     let account = app.account;
     let close = move |_| menu.set(false);
     view! {
-        <a class="skip-link" href="#main">"Skip to content"</a>
-        <Show when=move || offline.get()><div class="offline" role="alert">"You are offline. Changes will not save until the connection returns."</div></Show>
+        <a class="skip-link" href="#main">{t("app.skip")}</a>
+        <Show when=move || offline.get()><div class="offline" role="alert">{t("app.offline")}</div></Show>
         <div class="app">
-            <aside class="rail" data-open=move || menu.get().to_string() aria-label="Primary">
+            <aside class="rail" data-open=move || menu.get().to_string() aria-label=t("app.primary_nav")>
                 <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
                 <div class="acct">
-                    <label class="sr-only" for="acct-select">"Cloudflare account"</label>
+                    <label class="sr-only" for="acct-select">{t("app.cloudflare_account")}</label>
                     <select id="acct-select" class="select" prop:value=move || account.get() on:change=move |e| { let v = event_target_value(&e); local_set("flarearc.account", &v); account.set(v); }>
                         {accounts.into_iter().map(|a| { let id = a.id.clone(); let sel = id.clone(); view! { <option value=id selected=move || account.get() == sel>{a.name}</option> } }).collect_view()}
                     </select>
                 </div>
                 <nav class="nav" on:click=close>
-                    <A href="/" exact=true><Icon name="overview"/>"Overview"</A>
-                    <div class="nav__label">"Connect"</div>
-                    <A href="/tunnels"><Icon name="tunnel"/>"Tunnels"</A>
-                    <A href="/deploy"><Icon name="rocket"/>"Quick Deploy"</A>
-                    <A href="/ssh"><Icon name="terminal"/>"SSH"</A>
-                    <div class="nav__label">"Protect"</div>
-                    <A href="/applications"><Icon name="shield"/>"Applications"</A>
-                    <A href="/policies"><Icon name="policy"/>"Policies"</A>
-                    <div class="nav__label">"Zones"</div>
-                    <A href="/dns"><Icon name="globe"/>"DNS"</A>
-                    <A href="/rules"><Icon name="redirect"/>"Rules"</A>
-                    <div class="nav__label">"Account"</div>
-                    <A href="/settings"><Icon name="settings"/>"Settings"</A>
+                    <A href="/" exact=true><Icon name="overview"/>{t("nav.overview")}</A>
+                    <div class="nav__label">{t("nav.connect")}</div>
+                    <A href="/tunnels"><Icon name="tunnel"/>{t("nav.tunnels")}</A>
+                    <A href="/deploy"><Icon name="rocket"/>{t("nav.deploy")}</A>
+                    <A href="/ssh"><Icon name="terminal"/>{t("nav.ssh")}</A>
+                    <div class="nav__label">{t("nav.protect")}</div>
+                    <A href="/applications"><Icon name="shield"/>{t("nav.applications")}</A>
+                    <A href="/policies"><Icon name="policy"/>{t("nav.policies")}</A>
+                    <div class="nav__label">{t("nav.zones")}</div>
+                    <A href="/dns"><Icon name="globe"/>{t("nav.dns")}</A>
+                    <A href="/rules"><Icon name="redirect"/>{t("nav.rules")}</A>
+                    <div class="nav__label">{t("nav.account")}</div>
+                    <A href="/settings"><Icon name="settings"/>{t("nav.settings")}</A>
                 </nav>
                 <div class="rail__foot">
-                    <button class="btn btn--ghost" type="button" aria-label="Toggle light and dark theme" on:click=move |_| {
+                    <button class="btn btn--ghost" type="button" aria-label=t("app.theme_toggle") on:click=move |_| {
                         let next = if theme.get_untracked() == "light" { "dark" } else { "light" };
                         set_theme(next);
                         theme.set(next.to_string());
                     }>
                         {move || if theme.get() == "light" { view! { <Icon name="moon"/> }.into_any() } else { view! { <Icon name="sun"/> }.into_any() }}
-                        {move || if theme.get() == "light" { "Dark" } else { "Light" }}
+                        {move || if theme.get() == "light" { ts("app.theme_dark") } else { ts("app.theme_light") }}
                     </button>
                     <form method="post" action="/auth/logout">
                         <input type="hidden" name="csrf" value=csrf/>
-                        <button class="btn btn--ghost" type="submit"><Icon name="logout"/>"Disconnect"</button>
+                        <button class="btn btn--ghost" type="submit"><Icon name="logout"/>{t("app.disconnect")}</button>
                     </form>
                 </div>
             </aside>
             <Show when=move || menu.get()><div class="scrim scrim--rail" on:click=close></div></Show>
             <div class="main">
                 <div class="topbar">
-                    <button class="btn btn--icon" aria-label="Open menu" aria-expanded=move || menu.get().to_string() on:click=move |_| menu.update(|m| *m = !*m)><Icon name="menu"/></button>
+                    <button class="btn btn--icon" aria-label=t("app.open_menu") aria-expanded=move || menu.get().to_string() on:click=move |_| menu.update(|m| *m = !*m)><Icon name="menu"/></button>
                     <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
                     <span style="width:36px"></span>
                 </div>
