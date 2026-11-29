@@ -270,7 +270,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .badge--info { color: var(--info); border-color: color-mix(in srgb, var(--info) 45%, transparent); }
 .badge--accent { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .dot-live { position: relative; }
-.dot-live::after { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; border: 1px solid currentColor; animation: ring 2.4s var(--ease) infinite; }
+.dot-live::after { content: ""; position: absolute; left: var(--s-2); box-sizing: border-box; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; border: 1px solid currentColor; animation: ring 2.4s var(--ease) infinite; }
 @keyframes ring { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(3); opacity: 0; } }
 
 .copybox { display: flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); overflow: hidden; }
