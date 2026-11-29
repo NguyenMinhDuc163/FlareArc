@@ -92,7 +92,7 @@ pub fn LoginPage() -> impl IntoView {
                 <span>{t("login.foot_tagline")}</span>
                 <a class="link" href="https://developers.cloudflare.com/fundamentals/oauth/authorizing-an-application/" rel="noopener noreferrer" target="_blank">{t("login.foot_manage")}</a>
             </footer>
-            <script type="module" src="/js/login-fx.js" nonce=nonce></script>
+            <script type="module" src=crate::assets::versioned("/js/login-fx.js") nonce=nonce></script>
         </div>
     }
 }

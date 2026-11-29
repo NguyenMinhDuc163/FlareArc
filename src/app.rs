@@ -5,7 +5,7 @@ use crate::model::*;
 use crate::pages;
 use crate::util::*;
 use leptos::prelude::*;
-use leptos_meta::{provide_meta_context, Meta, MetaTags, Stylesheet, Title};
+use leptos_meta::{provide_meta_context, Meta, MetaTags, Title};
 use leptos_router::components::{Outlet, ParentRoute, Route, Router, Routes, A};
 use leptos_router::path;
 
@@ -27,6 +27,9 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <meta name="theme-color" content="#18191b"/>
                 <meta name="color-scheme" content="dark light"/>
                 <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+                <meta name="asset-ver" content=crate::assets::asset_ver()/>
+                <link rel="stylesheet" href=crate::assets::versioned("/app.css")/>
+                <link rel="stylesheet" href=crate::assets::versioned("/vendor/xterm.css")/>
                 <script nonce=n.clone()>{INIT_SCRIPT}</script>
                 <AutoReload options=options.clone()/>
                 <HydrationScripts options/>
@@ -44,8 +47,6 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
     provide_i18n();
     view! {
-        <Stylesheet id="app-css" href="/app.css"/>
-        <Stylesheet id="xterm-css" href="/vendor/xterm.css"/>
         <Title text=t("meta.title")/>
         <Meta name="description" content=t("meta.description")/>
         <Router>

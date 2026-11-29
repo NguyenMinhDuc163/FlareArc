@@ -7,6 +7,7 @@
 #![recursion_limit = "1024"]
 
 pub mod api;
+pub mod assets;
 pub mod app;
 pub mod components;
 pub mod i18n;

@@ -22,13 +22,14 @@ mod js {
     use wasm_bindgen::prelude::*;
 
     #[wasm_bindgen(
-        inline_js = "export async function term_open(el, cb) { const m = await import('/js/terminal.js'); return m.open(el, cb); }"
+        inline_js = "export async function term_open(el, cb, url) { const m = await import(url); return m.open(el, cb); }"
     )]
     extern "C" {
         #[wasm_bindgen(catch)]
         async fn term_open(
             el: &web_sys::HtmlElement,
             cb: &js_sys::Function,
+            url: &str,
         ) -> Result<JsValue, JsValue>;
     }
 
@@ -40,7 +41,7 @@ mod js {
             on_event: impl FnMut(String) + 'static,
         ) -> Option<Term> {
             let cb = Closure::<dyn FnMut(String)>::new(on_event);
-            let h = term_open(&el, cb.as_ref().unchecked_ref()).await.ok()?;
+            let h = term_open(&el, cb.as_ref().unchecked_ref(), &crate::assets::versioned("/js/terminal.js")).await.ok()?;
             cb.forget();
             Some(Term(h))
         }
