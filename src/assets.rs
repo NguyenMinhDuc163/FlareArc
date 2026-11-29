@@ -9,7 +9,9 @@ fn compute() -> String {
     use std::hash::{Hash, Hasher};
     use std::path::{Path, PathBuf};
     fn walk(dir: &Path, root: &Path, out: &mut Vec<PathBuf>) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
         for e in rd.flatten() {
             let p = e.path();
             if p.is_dir() {
@@ -23,7 +25,8 @@ fn compute() -> String {
             }
         }
     }
-    let root = PathBuf::from(std::env::var("LEPTOS_SITE_ROOT").unwrap_or_else(|_| "target/site".into()));
+    let root =
+        PathBuf::from(std::env::var("LEPTOS_SITE_ROOT").unwrap_or_else(|_| "target/site".into()));
     let mut files = Vec::new();
     walk(&root, &root, &mut files);
     files.sort();

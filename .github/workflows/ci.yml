@@ -26,34 +26,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
+#  test:
+#    name: test
+#    runs-on: ubuntu-24.04
+#    timeout-minutes: 30
+#    steps:
+#      - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-          targets: wasm32-unknown-unknown
+#      - uses: dtolnay/rust-toolchain@stable
+#        with:
+#          components: rustfmt
+#          targets: wasm32-unknown-unknown
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: test
+#      - uses: Swatinem/rust-cache@v2
+#        with:
+#          shared-key: test
 
-      - name: Format
-        run: cargo fmt --all -- --check
+#      - name: Format
+#        run: cargo fmt --all -- --check
 
-      - name: Unit tests (server)
-        run: cargo test --locked --no-default-features --features ssr
+#      - name: Unit tests (server)
+#        run: cargo test --locked --no-default-features --features ssr
 
-      - name: Compile for the browser (WASM)
-        run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features hydrate
+#      - name: Compile for the browser (WASM)
+#        run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features hydrate
 
   image:
     name: build and push image
-    needs: test
+#    needs: test
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 45

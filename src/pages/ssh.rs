@@ -41,7 +41,13 @@ mod js {
             on_event: impl FnMut(String) + 'static,
         ) -> Option<Term> {
             let cb = Closure::<dyn FnMut(String)>::new(on_event);
-            let h = term_open(&el, cb.as_ref().unchecked_ref(), &crate::assets::versioned("/js/terminal.js")).await.ok()?;
+            let h = term_open(
+                &el,
+                cb.as_ref().unchecked_ref(),
+                &crate::assets::versioned("/js/terminal.js"),
+            )
+            .await
+            .ok()?;
             cb.forget();
             Some(Term(h))
         }
