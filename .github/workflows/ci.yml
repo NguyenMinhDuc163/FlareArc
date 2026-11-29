@@ -14,7 +14,7 @@ on:
 
 env:
   IMAGE: nguyenduc1603/flarearc
-  VERSION: "1.0.1"
+  VERSION: "1.0.2"
   CARGO_TERM_COLOR: always
   CARGO_LEPTOS_VERSION: "0.3.12"
 
@@ -69,6 +69,7 @@ jobs:
         with:
           shared-key: release
           cache-bin: "true"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # wasm-bindgen and wasm-opt that cargo-leptos downloads.
       - uses: actions/cache@v4

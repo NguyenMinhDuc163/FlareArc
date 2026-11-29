@@ -1,12 +1,13 @@
 services:
   flarearc:
-    image: nguyenduc1603/flarearc:1.0.0
+    image: nguyenduc1603/flarearc:1.0.2
     pull_policy: if_not_present
     container_name: flarearc
     restart: unless-stopped
     env_file: .env
     environment:
       LEPTOS_SITE_ADDR: 0.0.0.0:8080
+      LEPTOS_SITE_ROOT: /app/site
     # Cổng 3334 mở cho máy khác trong mạng. HTTPS: đặt cloudflared hoặc reverse proxy phía trước.
     ports:
       - "3334:8080"

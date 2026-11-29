@@ -77,8 +77,8 @@ debug = "line-tables-only"
 
 [profile.release]
 opt-level = 3
-lto = "thin"
-codegen-units = 4
+lto = "off"
+codegen-units = 16
 strip = true
 
 # Size-optimised profile for the WASM bundle
