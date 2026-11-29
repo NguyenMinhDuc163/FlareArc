@@ -1,7 +1,7 @@
 //! In-memory session vault. OAuth tokens live here, behind `SecretString`, keyed by the opaque
 //! session id from the cookie. Nothing is written to disk and nothing is sent to the browser.
 
-use crate::model::AccountInfo;
+use crate::model::{AccountInfo, ZoneInfo};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use rand::RngCore;
 use secrecy::SecretString;
@@ -14,6 +14,7 @@ use tokio::sync::watch;
 pub const MAX_SESSIONS: usize = 2000;
 pub const PENDING_TTL: Duration = Duration::from_secs(600);
 pub const MAX_SSH_PER_SESSION: usize = 3;
+pub const ZONE_CACHE_TTL: Duration = Duration::from_secs(60);
 
 pub fn random_token(bytes: usize) -> String {
     let mut b = vec![0u8; bytes];
@@ -41,6 +42,8 @@ pub struct Auth {
     pub expires_at: Option<Instant>,
     pub accounts: Vec<AccountInfo>,
     pub scopes: Vec<String>,
+    /// True only when Cloudflare's token response listed the granted scopes.
+    pub scopes_known: bool,
     /// (account, zone) pairs already proven to belong together for this grant.
     pub verified_zones: HashSet<(String, String)>,
 }
@@ -55,6 +58,10 @@ pub struct Entry {
     dead: AtomicBool,
     pub authed: AtomicBool,
     pub ssh_active: AtomicUsize,
+    /// One diagnostic run at a time per session.
+    pub diag_running: AtomicBool,
+    /// Zone lists per account for a short time, never shared across sessions.
+    zone_cache: Mutex<HashMap<String, (Instant, Vec<ZoneInfo>)>>,
     pub close: watch::Sender<bool>,
     req_window: Mutex<(Instant, u32)>,
 }
@@ -70,8 +77,28 @@ impl Entry {
             dead: AtomicBool::new(false),
             authed: AtomicBool::new(false),
             ssh_active: AtomicUsize::new(0),
+            diag_running: AtomicBool::new(false),
+            zone_cache: Mutex::new(HashMap::new()),
             close: watch::channel(false).0,
             req_window: Mutex::new((now, 0)),
+        }
+    }
+
+    pub fn cached_zones(&self, account: &str, now: Instant) -> Option<Vec<ZoneInfo>> {
+        let c = self.zone_cache.lock().ok()?;
+        let (at, zones) = c.get(account)?;
+        (now.duration_since(*at) < ZONE_CACHE_TTL).then(|| zones.clone())
+    }
+
+    pub fn store_zones(&self, account: &str, zones: Vec<ZoneInfo>, now: Instant) {
+        if let Ok(mut c) = self.zone_cache.lock() {
+            c.insert(account.to_string(), (now, zones));
+        }
+    }
+
+    pub fn clear_zone_cache(&self) {
+        if let Ok(mut c) = self.zone_cache.lock() {
+            c.clear();
         }
     }
 
@@ -110,6 +137,7 @@ impl Entry {
         if let Ok(mut p) = self.pending.lock() {
             *p = None;
         }
+        self.clear_zone_cache();
         *self.auth.lock().await = None;
     }
 }
@@ -260,6 +288,7 @@ mod tests {
             expires_at: None,
             accounts: vec![],
             scopes: vec![],
+            scopes_known: false,
             verified_zones: HashSet::new(),
         });
         let rx = e.close.subscribe();
@@ -294,6 +323,31 @@ mod tests {
         }
         assert!(!e.allow_request(t, 3));
         assert!(e.allow_request(t + Duration::from_secs(61), 3));
+    }
+
+    #[test]
+    fn zone_cache_is_per_session_per_account_and_expires() {
+        let v = Vault::new(H, H);
+        let t = Instant::now();
+        let a = v.get_or_create("a", t).unwrap();
+        let b = v.get_or_create("b", t).unwrap();
+        let z = vec![ZoneInfo {
+            id: "1".into(),
+            name: "example.com".into(),
+            status: "active".into(),
+        }];
+        a.store_zones("acc1", z.clone(), t);
+        assert_eq!(a.cached_zones("acc1", t + Duration::from_secs(59)), Some(z));
+        assert_eq!(
+            a.cached_zones("acc1", t + ZONE_CACHE_TTL),
+            None,
+            "expired after 60s"
+        );
+        assert_eq!(a.cached_zones("acc2", t), None, "other account");
+        assert_eq!(b.cached_zones("acc1", t), None, "other session");
+        a.store_zones("acc1", vec![], t);
+        a.clear_zone_cache();
+        assert_eq!(a.cached_zones("acc1", t), None);
     }
 
     #[test]

@@ -18,6 +18,7 @@ use tower_sessions::Session;
 
 const ACCOUNT: &str = "0123456789abcdef0123456789abcdef";
 const ZONE: &str = "fedcba9876543210fedcba9876543210";
+const HOME_ZONE: &str = "11112222333344445555666677778888";
 const T1: &str = "11111111-1111-4111-8111-111111111111";
 const T2: &str = "22222222-2222-4222-8222-222222222222";
 const T3: &str = "33333333-3333-4333-8333-333333333333";
@@ -48,6 +49,7 @@ async fn dev_login(State(s): State<RouterState>, session: Session) -> Response {
             "tunnel.write".into(),
             "access.write".into(),
         ],
+        scopes_known: true,
         verified_zones: HashSet::new(),
     });
     entry
@@ -70,7 +72,19 @@ async fn api(Path(rest): Path<String>, method: axum::http::Method) -> Response {
     let v = match p {
         "accounts" => json!([{"id": ACCOUNT, "name": "Studio Nguyen", "type": "standard"}]),
         "zones" => {
-            json!([{"id": ZONE, "name": "example.com", "status": "active", "account": {"id": ACCOUNT, "name": "Studio Nguyen"}}, {"id": "abcdefabcdefabcdefabcdefabcdefab", "name": "nguyen.dev", "status": "active", "account": {"id": ACCOUNT, "name": "Studio Nguyen"}}])
+            json!([{"id": HOME_ZONE, "name": "home.example.com", "status": "active", "account": {"id": ACCOUNT, "name": "Studio Nguyen"}}, {"id": ZONE, "name": "example.com", "status": "active", "account": {"id": ACCOUNT, "name": "Studio Nguyen"}}, {"id": "abcdefabcdefabcdefabcdefabcdefab", "name": "nguyen.dev", "status": "active", "account": {"id": ACCOUNT, "name": "Studio Nguyen"}}])
+        }
+        x if x == format!("zones/{HOME_ZONE}") => {
+            json!({"id": HOME_ZONE, "name": "home.example.com", "status": "active", "account": {"id": ACCOUNT, "name": "Studio Nguyen"}})
+        }
+        x if x.contains("/cfd_tunnel/") && [T1, T2, T3].iter().any(|t| x.ends_with(t)) => {
+            let id = x.rsplit('/').next().unwrap_or(T1);
+            let (name, status) = match id {
+                T1 => ("home-lab", "healthy"),
+                T2 => ("edge-api", "healthy"),
+                _ => ("staging", "degraded"),
+            };
+            json!({"id": id, "name": name, "status": status, "config_src": "cloudflare", "tun_type": "cfd_tunnel", "created_at": "2026-09-02T09:14:00Z", "conns_active_at": "2026-11-29T06:41:12Z"})
         }
         x if x == format!("zones/{ZONE}") => {
             json!({"id": ZONE, "name": "example.com", "status": "active", "account": {"id": ACCOUNT, "name": "Studio Nguyen"}})

@@ -444,3 +444,16 @@ html.m-enter:not(.m-enter-done) .hero .e-up { opacity: 0; transform: translateY(
 .stack { display: flex; flex-direction: column; gap: var(--s-3); }
 .row { display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; }
+
+/* zone detection, preflight, diagnostics */
+.zone-hint { display: flex; flex-direction: column; gap: var(--s-2); font-size: 14px; min-height: 0; }
+.zone-hint p { margin: 0; display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); border-right-color: transparent; display: inline-block; animation: spin 1s linear infinite; }
+.check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-md); }
+.check-list li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); align-items: start; }
+.check-list li:last-child { border-bottom: 0; }
+.check-list b { font-weight: 500; display: block; }
+.check-list span { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .check-list li { grid-template-columns: 1fr; } }
+.step--warn .step__mark { background: var(--warn); border-color: var(--warn); color: #101214; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

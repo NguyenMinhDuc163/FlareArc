@@ -1089,6 +1089,7 @@ dependencies = [
  "dotenvy",
  "futures-util",
  "http",
+ "idna",
  "ipnet",
  "js-sys",
  "leptos",

@@ -16,6 +16,7 @@ leptos_router = { version = "0.8.17" }
 leptos_meta = { version = "0.8.7" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+idna = { version = "1", default-features = false, features = ["std", "compiled_data"] }
 
 # Server only (feature `ssr`)
 axum = { version = "0.8.9", features = ["ws", "macros"], optional = true }
@@ -93,6 +94,7 @@ output-name = "flarearc"
 site-root = "target/site"
 site-pkg-dir = "pkg"
 assets-dir = "public"
+hash-files = true
 site-addr = "127.0.0.1:3000"
 reload-port = 3001
 browserquery = "defaults"

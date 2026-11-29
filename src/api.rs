@@ -338,3 +338,34 @@ pub async fn quick_deploy(ctx: Ctx, input: DeployInput) -> Result<DeployReport, 
     let g = guarded!(ctx);
     crate::server::ops::deploy::run(&g, input).await
 }
+
+// ------------------------------------------------- zone detection, preflight, diagnostics
+
+/// Read-only: finds the zone that covers a hostname. Safe to call while the user types.
+#[server(input = Json)]
+pub async fn detect_zone(
+    ctx: Ctx,
+    hostname: String,
+    allow_url: bool,
+) -> Result<ZoneDetection, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::detect_zone(&g, &hostname, allow_url).await
+}
+
+/// Read-only checks before a deploy. Never creates or changes anything.
+#[server(input = Json)]
+pub async fn preflight_deploy(ctx: Ctx, input: DeployInput) -> Result<Preflight, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::preflight::deploy(&g, input).await
+}
+
+/// On-demand, layer by layer connection check for a tunnel or one of its hostnames.
+#[server(input = Json)]
+pub async fn diagnose_connection(
+    ctx: Ctx,
+    tunnel_id: String,
+    hostname: Option<String>,
+) -> Result<Diagnosis, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::diagnose::run(&g, &tunnel_id, hostname).await
+}

@@ -475,3 +475,86 @@ pub struct SshTargetInfo {
     pub id: String,
     pub label: String,
 }
+
+// ---------------------------------------------------------------- Zone detection
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DetectState {
+    /// A zone was found.
+    Found,
+    /// No zone of this account covers the hostname.
+    NotFound,
+    /// The input is not a usable hostname.
+    Invalid,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ZoneDetection {
+    pub state: DetectState,
+    /// Hostname after normalisation (lowercase, no trailing dot, punycode).
+    pub host: String,
+    /// Best match: the zone with the most matching labels.
+    pub best: Option<ZoneInfo>,
+    /// Every zone of the account that covers the host, best first.
+    pub candidates: Vec<ZoneInfo>,
+    pub message: String,
+}
+
+// ---------------------------------------------------------------- Preflight
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CheckStatus {
+    Ready,
+    ReadOnly,
+    UnverifiedWrite,
+    MissingPermission,
+    Conflict,
+    NotFound,
+    ExpiredSession,
+    RateLimited,
+    Unavailable,
+    NotRequired,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PreflightCheck {
+    pub key: String,
+    pub label: String,
+    pub status: CheckStatus,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Preflight {
+    pub checks: Vec<PreflightCheck>,
+    /// False when at least one check makes the operation certain to fail.
+    pub can_continue: bool,
+}
+
+// ---------------------------------------------------------------- Diagnostics
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DiagStatus {
+    Ok,
+    Warning,
+    Failed,
+    Skipped,
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DiagStep {
+    pub key: String,
+    pub label: String,
+    pub status: DiagStatus,
+    pub detail: String,
+    pub hint: String,
+    pub ms: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Diagnosis {
+    pub tunnel_id: String,
+    pub hostname: Option<String>,
+    pub steps: Vec<DiagStep>,
+}

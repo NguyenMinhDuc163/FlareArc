@@ -31,10 +31,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=build /app/target/release/flarearc /app/flarearc
 COPY --from=build /app/target/site /app/site
+COPY --from=build /app/target/release/hash.txt /app/hash.txt
 ENV LEPTOS_OUTPUT_NAME=flarearc \
     LEPTOS_SITE_ROOT=/app/site \
     LEPTOS_SITE_PKG_DIR=pkg \
     LEPTOS_SITE_ADDR=0.0.0.0:8080 \
+    LEPTOS_HASH_FILES=true \
+    LEPTOS_HASH_FILE_NAME=hash.txt \
     LEPTOS_ENV=PROD \
     RUST_LOG=info
 USER 10001

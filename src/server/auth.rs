@@ -205,6 +205,7 @@ pub async fn callback(
         .refresh_token()
         .map(|r| SecretString::from(r.secret().clone()));
     let expires_at = tok.expires_in().map(|d| now + d);
+    let scopes_known = tok.scopes().is_some();
     let scopes: Vec<String> = tok
         .scopes()
         .map(|s| s.iter().map(|x| x.to_string()).collect())
@@ -246,6 +247,7 @@ pub async fn callback(
         expires_at,
         accounts,
         scopes,
+        scopes_known,
         verified_zones: HashSet::new(),
     });
     entry
@@ -343,6 +345,8 @@ pub struct Authed {
     pub entry: Arc<Entry>,
     pub az: Authz,
     pub accounts: Vec<AccountInfo>,
+    pub scopes: Vec<String>,
+    pub scopes_known: bool,
 }
 
 /// Resolves the session to usable credentials, refreshing the access token when it is about to
@@ -395,8 +399,11 @@ pub async fn authorize(app: &AppState, session: &Session) -> Result<Authed, AppE
         token: auth.access.clone(),
     };
     let accounts = auth.accounts.clone();
+    let (scopes, scopes_known) = (auth.scopes.clone(), auth.scopes_known);
     drop(guard);
     Ok(Authed {
+        scopes,
+        scopes_known,
         sid,
         entry,
         az,

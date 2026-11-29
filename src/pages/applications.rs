@@ -242,6 +242,7 @@ fn AppForm(
                 </Field>
                 <Field label="Hostnames" hint="One per line. Add a path after the host to protect only that path, for example app.example.com/admin." class="span-2">
                     <textarea class="textarea input--mono" rows="3" prop:value=move || hosts.get() on:input=move |e| hosts.set(event_target_value(&e))></textarea>
+                    <ZoneHint hostname=Signal::derive(move || hosts.get().lines().next().unwrap_or("").trim().split('/').next().unwrap_or("").to_string()) selected=RwSignal::new(String::new()) quiet=true/>
                 </Field>
                 <Field label="Session duration">
                     <select class="select" prop:value=move || duration.get() on:change=move |e| duration.set(event_target_value(&e))>

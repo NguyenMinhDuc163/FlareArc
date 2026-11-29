@@ -9,6 +9,48 @@ FlareArc là một web app để quản lý hạ tầng Cloudflare từ một gi
 - Token và session chỉ nằm trong RAM của server. Không database, không Redis, không lưu token vào cookie, đĩa hay localStorage.
 - Không có form nhập API Token, không có biến `CF_API_TOKEN` hay `CF_ACCOUNT_ID` toàn cục.
 
+## Chức năng
+
+Chọn account ở góc trên bên trái; mọi màn hình làm việc trên account đó. Tất cả dữ liệu lấy trực tiếp từ Cloudflare, thay đổi chỉ được báo thành công sau khi Cloudflare xác nhận.
+
+| Màn hình | Bạn làm được gì |
+|---|---|
+| **Overview** | Trạng thái kết nối, số tunnel (và bao nhiêu đang healthy), ứng dụng Access, policy, zone; lối tắt tạo mới. Một module lỗi chỉ hiện lỗi ở khung của nó. |
+| **Tunnels** | Xem, tìm, tạo, đổi tên, xóa tunnel (hiện trước các hostname, private route, connector sẽ bị ảnh hưởng). Tab **Install**: lệnh cài `cloudflared` cho Debian/Ubuntu, RHEL/Fedora, Windows, macOS, Docker, Docker Compose, chọn kiến trúc CPU, hiện hoặc copy token khi bạn yêu cầu. **Published routes**: thêm, sửa, xóa, đổi thứ tự hostname → origin (HTTP, HTTPS, SSH, RDP, TCP, VNC), tùy chọn origin nâng cao, xem cấu hình thô, tự tạo CNAME proxied. **Connectors**, **Diagnose**, **Manage**. Tab **Private routes**: CIDR và virtual network. |
+| **Quick Deploy** | Một form: chọn hoặc tạo tunnel, nhập hostname và origin, tùy chọn bảo vệ bằng Access. Thứ tự luôn là tunnel → Access → route → DNS, nên dịch vụ được bảo vệ không bao giờ public trước khi có Access. Có bước kiểm tra trước và báo cáo từng bước. |
+| **SSH** | Terminal trong trình duyệt tới các đích operator đã cho phép; hoặc mở Browser SSH của Cloudflare. |
+| **Applications** | Access Applications (web, SSH, VNC trong trình duyệt): hostname/đường dẫn, thời hạn phiên, identity provider, App Launcher, gắn policy dùng chung theo thứ tự và policy riêng của app. |
+| **Policies** | Policy dùng chung: Allow, Block, Bypass, Service Auth với Include, Require, Exclude (email, domain email, group, service token, IP, quốc gia). Rule lạ được giữ nguyên. Policy cho phép mọi người hoặc bypass đòi bạn xác nhận. |
+| **DNS** | A, AAAA, CNAME, TXT, MX, SRV, CAA, NS: tìm, lọc, phân trang, thêm, sửa, xóa đúng bản ghi bạn chọn. CNAME trỏ tới tunnel được nhận diện. |
+| **Rules** | Single Redirect: form đơn giản (host, path, đích, giữ path và query, 301/302/307/308) có xem trước và cảnh báo vòng lặp, hoặc chế độ expression; bật/tắt, đổi thứ tự, xóa. |
+| **Settings** | Account và quyền đang được cấp, làm mới, ngắt kết nối và thu hồi token, đường dẫn tới Manage OAuth authorizations. |
+
+### Tự tìm zone (Automatic Zone Detection)
+
+Khi bạn nhập hostname ở Published route, Quick Deploy, DNS, Access Application hay Redirect, FlareArc tự tìm zone trong account hiện tại và hiện ngay dưới ô nhập. Bạn không cần nhập Zone ID.
+
+- `ssh.home.example.com` chọn `home.example.com` nếu account có zone đó, ngược lại chọn `example.com`. `badexample.com` không thuộc `example.com`.
+- Hỗ trợ chữ hoa, dấu chấm cuối, tên miền quốc tế (IDN), wildcard `*.example.com`; từ chối IP và URL sai.
+- Nếu có nhiều zone phù hợp thì bạn chọn lại được; nếu không có zone nào thì hiện hướng dẫn kiểm tra account hoặc quyền, và không có gì được tạo.
+- Chỉ đọc: gõ hostname không tạo thay đổi nào. Khi bấm lưu, server kiểm tra lại zone thuộc account của bạn.
+
+### Kiểm tra quyền trước khi làm (Permission Preflight)
+
+Trước khi Deploy (và khi bấm **Run checks**), FlareArc kiểm tra: phiên đăng nhập, account, zone, quyền ghi cho tunnel, DNS và Access, trạng thái tunnel, route trùng, bản ghi DNS xung đột, Access đã phủ hostname chưa. Mỗi mục là một trong: **Ready**, **Read only**, **Write not verified**, **Missing permission**, **Conflict**, **Not found**, **Session ended**, **Rate limited**, **Unavailable**, **Not required**.
+
+- Chỉ đọc, không tạo thử tài nguyên nào. Đây là ảnh chụp tại thời điểm kiểm tra, không đảm bảo thao tác ghi sau đó chắc chắn thành công.
+- Quyền chỉ đọc không được coi là quyền ghi. Nếu Cloudflare không liệt kê scope, mục đó là **Write not verified** và không chặn bạn tiếp tục.
+- Conflict, thiếu quyền, hết phiên chặn Deploy; lỗi mạng hoặc rate limit chỉ cảnh báo.
+
+### Chẩn đoán kết nối (Connection Diagnostics)
+
+Trong chi tiết tunnel có tab **Diagnose** (kiểm tra cả tunnel), và mỗi route có nút **Diagnose** (kiểm tra một hostname từ đầu đến cuối). Kết quả theo từng lớp, có thời gian và gợi ý: **Cloudflare API**, **Tunnel và connector**, **Route (ingress)**, **DNS**, **HTTPS**, **Origin**. Mỗi bước là OK, Warning, Failed, Skipped hoặc Unknown.
+
+- Tunnel online không có nghĩa dịch vụ online: hai kết quả được báo riêng. Hostname được Access bảo vệ trả 401/403 hoặc chuyển hướng tới trang đăng nhập cũng không bị báo là hỏng.
+- HTTPS chỉ được thử với hostname mà dữ liệu Cloudflare chứng minh là CNAME proxied của chính tunnel đó và phân giải ra địa chỉ công khai. Kết nối vào đúng IP đã kiểm tra, chứng chỉ được xác minh, không theo redirect, không gửi cookie hay token, đọc tối đa 16 KiB, timeout ngắn.
+- Origin chỉ được thử TCP khi operator đã liệt kê đúng account, host và port trong `SSH_ALLOWED_TARGETS`. Ngoài đó là **Not testable from FlareArc**, vì origin thường chỉ `cloudflared` mới tới được.
+- Mỗi phiên chạy một lần kiểm tra tại một thời điểm; kiểm tra dừng khi bạn đăng xuất.
+
 ## Chạy nhanh
 
 ### 1. Đăng ký OAuth client trên Cloudflare
@@ -130,6 +172,8 @@ SSH_KNOWN_HOSTS=/run/known_hosts
 
 - Cloudflare không có API xoay tunnel token. FlareArc không giả lập chức năng này.
 - Browser RDP không được triển khai (tùy chọn theo spec).
+- Chẩn đoán không chạm mạng nội bộ của bạn: nó chạy từ máy chủ FlareArc, nên lỗi mạng giữa `cloudflared` và origin không thấy được.
+- Chưa có Live Tunnel Logs, Temporary Routes, Webhook Inspector, CLI và MCP (spec chỉ yêu cầu khi được giao riêng).
 - Quick Deploy không tự rollback. Nó dừng ở bước lỗi, giữ nguyên ID tài nguyên đã tạo, và chạy lại sẽ nhận ra các bước đã khớp.
 - Tunnel quản lý cục bộ (local config) chỉ xem, đổi tên, xóa; không sửa ingress từ xa.
 - Application loại SaaS, bookmark, infrastructure... chỉ đọc và xóa; sửa trong dashboard.
@@ -140,7 +184,8 @@ SSH_KNOWN_HOSTS=/run/known_hosts
 2. Tạo tunnel thử, bấm *Reveal token*, chạy lệnh cài trên máy thử, xem connector. Thêm/sửa/xóa route và private route, đối chiếu dashboard.
 3. Tạo Application và Policy, thử người được phép và người bị chặn; chạy Quick Deploy với dịch vụ có bảo vệ.
 4. Tạo/sửa/xóa DNS record và Redirect Rule thử, mở URL thật kiểm tra status, path, query.
-5. Khai báo một đích SSH, kết nối, đổi kích thước cửa sổ, ngắt; thử host key lạ và key đã đổi.
+5. Nhập hostname ở Quick Deploy, kiểm tra zone tự nhận đúng, bấm **Run checks**, rồi dùng **Diagnose** trên một route thật (thử cả hostname có Access và không có).
+6. Khai báo một đích SSH, kết nối, đổi kích thước cửa sổ, ngắt; thử host key lạ và key đã đổi.
 
 ## Giấy phép
 

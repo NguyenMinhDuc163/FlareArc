@@ -95,9 +95,18 @@ pub async fn page_guard(
 
 /// Dynamic responses are private and never cached; static files get a short public cache.
 pub async fn cache_headers(req: Request, next: Next) -> Response {
-    let stat = is_static(req.uri().path());
+    let path = req.uri().path().to_string();
+    let stat = is_static(&path);
+    // The WASM and JS must always match the HTML the server renders, so they are revalidated on
+    // every load (cheap 304 when unchanged). Fonts and images may be cached.
+    let code = path.starts_with("/pkg/")
+        || path.starts_with("/js/")
+        || path.starts_with("/vendor/")
+        || path == "/app.css";
     let mut res = next.run(req).await;
-    let v = if stat {
+    let v = if code {
+        "no-cache"
+    } else if stat {
         "public, max-age=3600"
     } else {
         "private, no-store"

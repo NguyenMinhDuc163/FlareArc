@@ -1,5 +1,7 @@
 //! Small UI kit shared by every page.
 
+use crate::api::{detect_zone, diagnose_connection};
+use crate::logic::zonematch::Latest;
 use crate::model::*;
 use crate::util::*;
 use leptos::prelude::*;
@@ -77,6 +79,7 @@ pub fn icon_paths(name: &str) -> &'static str {
         "link" => {
             r#"<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>"#
         }
+        "activity" => r#"<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>"#,
         "menu" => r#"<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>"#,
         "fullscreen" => {
             r#"<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>"#
@@ -377,5 +380,212 @@ where
                 })
             }}
         </Suspense>
+    }
+}
+
+// ------------------------------------------------------------------ zone detection
+
+#[derive(Clone, PartialEq)]
+enum Hint {
+    Idle,
+    Searching,
+    Done(ZoneDetection),
+    Failed(String),
+}
+
+/// Looks up the zone for a hostname as the user types (300 ms debounce) and shows what it found.
+/// With `quiet`, a miss shows nothing (relative DNS names and private Access destinations are legitimate).
+/// Only the newest answer counts, so a slow older reply can never overwrite a newer one.
+/// `auto` picks the best zone for you; otherwise it offers a button when the page's zone differs.
+/// Detection is read-only: it never creates anything.
+#[component]
+pub fn ZoneHint(
+    #[prop(into)] hostname: Signal<String>,
+    selected: RwSignal<String>,
+    #[prop(optional)] auto: bool,
+    #[prop(optional)] allow_url: bool,
+    #[prop(optional)] quiet: bool,
+) -> impl IntoView {
+    let app = use_ap();
+    let state = RwSignal::new(Hint::Idle);
+    let latest = StoredValue::new(Latest::default());
+    Effect::new(move |_| {
+        let h = hostname.get();
+        // Reading the context subscribes to the account, so switching account restarts the lookup.
+        let c = app.ctx();
+        let id = latest.try_update_value(|l| l.next()).unwrap_or(0);
+        if h.trim().is_empty() {
+            state.set(Hint::Idle);
+            return;
+        }
+        state.set(Hint::Searching);
+        later(300, move || {
+            if !latest.with_value(|l| l.is_current(id)) {
+                return;
+            }
+            leptos::task::spawn_local(async move {
+                let r = detect_zone(c, h, allow_url).await;
+                if !latest.with_value(|l| l.is_current(id)) {
+                    return;
+                }
+                match r {
+                    Ok(d) => {
+                        if auto {
+                            if let Some(b) = &d.best {
+                                if !d
+                                    .candidates
+                                    .iter()
+                                    .any(|z| z.id == selected.get_untracked())
+                                {
+                                    selected.set(b.id.clone());
+                                }
+                            }
+                        }
+                        state.set(Hint::Done(d));
+                    }
+                    Err(e) => {
+                        if matches!(e, AppError::Unauthenticated) {
+                            app.fail(&e);
+                        }
+                        state.set(Hint::Failed(e.to_string()));
+                    }
+                }
+            });
+        });
+    });
+    view! {
+        <div class="zone-hint" aria-live="polite">
+            {move || match state.get() {
+                Hint::Idle => ().into_any(),
+                Hint::Searching => view! { <p class="muted"><span class="spinner" aria-hidden="true"></span>"Looking for the zone…"</p> }.into_any(),
+                Hint::Failed(m) => view! { <p class="muted">{format!("Zone lookup failed: {m}")}</p> }.into_any(),
+                Hint::Done(d) => match d.state {
+                    DetectState::Found => {
+                        let best = d.best.clone().unwrap_or_else(|| d.candidates[0].clone());
+                        let many = d.candidates.len() > 1;
+                        let other = selected.get() != best.id && !auto;
+                        let account = app.with_value(|a| a.account_name());
+                        let cands = d.candidates.clone();
+                        let best2 = best.clone();
+                        view! {
+                            <p><span class="badge badge--ok">"Zone found"</span>" "<b>{best.name.clone()}</b><span class="muted">{format!(" in {account}")}</span></p>
+                            {many.then(|| view! {
+                                <div class="field"><label class="sr-only" for="zone-pick">"Zone"</label>
+                                <select id="zone-pick" class="select" aria-label="Zone" prop:value=move || selected.get() on:change=move |e| selected.set(event_target_value(&e))>
+                                    {cands.iter().map(|z| { let id = z.id.clone(); let sel = id.clone(); view! { <option value=id selected=move || selected.get() == sel>{z.name.clone()}</option> } }).collect_view()}
+                                </select></div>
+                            })}
+                            {other.then(|| { let id = best2.id.clone(); view! { <button type="button" class="btn btn--secondary btn--sm" on:click=move |_| selected.set(id.clone())>{format!("Use {}", best2.name)}</button> } })}
+                        }.into_any()
+                    }
+                    // `quiet` forms (DNS names, Access destinations) may hold relative or private names, so a miss is not an error there.
+                    _ if quiet => ().into_any(),
+                    _ => view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{d.message.clone()}</div></div> }.into_any(),
+                },
+            }}
+        </div>
+    }
+}
+
+// ------------------------------------------------------------------ status badges
+
+/// Tone and wording for a preflight result. `UnverifiedWrite` says so plainly.
+pub fn check_badge(s: CheckStatus) -> (&'static str, &'static str) {
+    match s {
+        CheckStatus::Ready => ("ok", "Ready"),
+        CheckStatus::ReadOnly => ("bad", "Read only"),
+        CheckStatus::UnverifiedWrite => ("warn", "Write not verified"),
+        CheckStatus::MissingPermission => ("bad", "Missing permission"),
+        CheckStatus::Conflict => ("bad", "Conflict"),
+        CheckStatus::NotFound => ("bad", "Not found"),
+        CheckStatus::ExpiredSession => ("bad", "Session ended"),
+        CheckStatus::RateLimited => ("warn", "Rate limited"),
+        CheckStatus::Unavailable => ("warn", "Unavailable"),
+        CheckStatus::NotRequired => ("plain", "Not required"),
+    }
+}
+
+pub fn diag_badge(s: DiagStatus) -> (&'static str, &'static str, &'static str) {
+    // (badge tone, label, step class)
+    match s {
+        DiagStatus::Ok => ("ok", "OK", "step step--done"),
+        DiagStatus::Warning => ("warn", "Warning", "step step--warn"),
+        DiagStatus::Failed => ("bad", "Failed", "step step--failed"),
+        DiagStatus::Skipped => ("plain", "Skipped", "step"),
+        DiagStatus::Unknown => ("plain", "Unknown", "step"),
+    }
+}
+
+/// Results of a preflight, one row per check.
+#[component]
+pub fn PreflightView(result: Preflight) -> impl IntoView {
+    let can = result.can_continue;
+    view! {
+        <div class="stack" style="gap:var(--s-3)">
+            <div class="row between"><b style="font-weight:500">"Checks"</b><Badge tone=if can { "ok" } else { "bad" } text=if can { "Can continue" } else { "Fix the items marked red" }/></div>
+            <ul class="check-list">
+                {result.checks.into_iter().map(|c| { let (tone, text) = check_badge(c.status); view! {
+                    <li><Badge tone=tone text=text/><div><b>{c.label}</b><span>{c.detail}</span></div></li>
+                }}).collect_view()}
+            </ul>
+            <p class="muted" style="font-size:13px">"A snapshot from a moment ago. It reads only and cannot promise the write will succeed."</p>
+        </div>
+    }
+}
+
+// ------------------------------------------------------------------ diagnostics
+
+/// On-demand connection check. Tunnel level when `hostname` is None, end to end for one hostname otherwise.
+#[component]
+pub fn DiagnosePanel(
+    tunnel_id: String,
+    #[prop(optional)] hostname: Option<String>,
+    #[prop(optional)] autorun: bool,
+) -> impl IntoView {
+    let app = use_ap();
+    let busy = RwSignal::new(false);
+    let result: RwSignal<Option<Diagnosis>> = RwSignal::new(None);
+    let error = RwSignal::new(String::new());
+    let tid = StoredValue::new(tunnel_id);
+    let host = StoredValue::new(hostname);
+    let go = move || {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(String::new());
+        let c = app.ctx();
+        let (t, h) = (tid.get_value(), host.get_value());
+        leptos::task::spawn_local(async move {
+            match diagnose_connection(c, t, h).await {
+                Ok(d) => result.set(Some(d)),
+                Err(AppError::Unauthenticated) => app.fail(&AppError::Unauthenticated),
+                Err(e) => error.set(e.to_string()),
+            }
+            busy.set(false);
+        });
+    };
+    if autorun {
+        Effect::new(move |_| go());
+    }
+    view! {
+        <div class="stack" style="gap:var(--s-3)">
+            <div class="row between">
+                <span class="muted">{move || match host.get_value() { Some(h) => format!("Checks {h} layer by layer."), None => "Checks this tunnel's link and routes.".to_string() }}</span>
+                <button class="btn btn--secondary btn--sm" class:is-busy=move || busy.get() disabled=move || busy.get() on:click=move |_| go()><Icon name="activity" small=true/>{move || if result.with(|r| r.is_some()) { "Run again" } else { "Check connection" }}</button>
+            </div>
+            <p class="form-status" role="status" style="color:var(--bad)">{move || error.get()}</p>
+            {move || result.get().map(|d| view! {
+                <div class="steps panel panel__body">
+                    {d.steps.into_iter().map(|s| { let (tone, label, cls) = diag_badge(s.status); let mark = match s.status { DiagStatus::Ok => "✓", DiagStatus::Failed => "!", DiagStatus::Warning => "!", DiagStatus::Skipped => "–", DiagStatus::Unknown => "?" }; view! {
+                        <div class=cls><span class="step__mark">{mark}</span><div>
+                            <div class="row between"><b>{s.label}</b><span class="row"><Badge tone=tone text=label/>{(s.ms > 0).then(|| view! { <span class="muted mono" style="font-size:12px">{format!("{} ms", s.ms)}</span> })}</span></div>
+                            <span>{s.detail}</span>
+                            {(!s.hint.is_empty()).then(|| view! { <span class="muted" style="display:block;margin-top:2px">{s.hint}</span> })}
+                        </div></div> }}).collect_view()}
+                </div>
+            })}
+            <p class="muted" style="font-size:13px">"A connected tunnel does not prove the service is up, and a protected hostname may answer 401 or redirect to login. FlareArc probes only from its own server."</p>
+        </div>
     }
 }

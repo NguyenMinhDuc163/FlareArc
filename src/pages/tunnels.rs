@@ -147,12 +147,14 @@ fn TunnelDetail(
                 <button role="tab" aria-selected=move || (tab.get() == "install").to_string() on:click=move |_| tab.set("install")>"Install"</button>
                 <button role="tab" aria-selected=move || (tab.get() == "routes").to_string() on:click=move |_| tab.set("routes")>"Published routes"</button>
                 <button role="tab" aria-selected=move || (tab.get() == "connectors").to_string() on:click=move |_| tab.set("connectors")>"Connectors"</button>
+                <button role="tab" aria-selected=move || (tab.get() == "diagnose").to_string() on:click=move |_| tab.set("diagnose")>"Diagnose"</button>
                 <button role="tab" aria-selected=move || (tab.get() == "manage").to_string() on:click=move |_| tab.set("manage")>"Manage"</button>
             </div>
             {move || match tab.get() {
                 "install" => if remote { view! { <InstallPanel id=id.clone()/> }.into_any() } else { view! { <LocalNote/> }.into_any() },
                 "routes" => if remote { view! { <RoutesPanel id=id.clone()/> }.into_any() } else { view! { <LocalNote/> }.into_any() },
                 "connectors" => view! { <ConnectorsPanel id=id.clone()/> }.into_any(),
+                "diagnose" => view! { <DiagnosePanel tunnel_id=id.clone()/> }.into_any(),
                 _ => view! { <ManagePanel t=t.clone() tunnels open/> }.into_any(),
             }}
         </div>
@@ -443,7 +445,8 @@ fn RoutesPanel(id: String) -> impl IntoView {
         move || (app.ctx(), bump.get()),
         move |(c, _)| read_tunnel_config(c, id.get_value()),
     );
-    let zones = Resource::new(move || app.ctx(), |c| list_zones(c));
+    let zone_sel = RwSignal::new(String::new());
+    let diag_host: RwSignal<Option<String>> = RwSignal::new(None);
     let form_open = RwSignal::new(false);
     let form = RwSignal::new(RuleForm {
         protocol: "http".into(),
@@ -572,8 +575,12 @@ fn RoutesPanel(id: String) -> impl IntoView {
             replace: f.editing.as_ref().map(ingress::key_of),
             rule,
         };
-        let publish = (f.publish && !f.zone.is_empty()).then(|| PublishOpts {
-            zone_id: Some(f.zone.clone()),
+        if f.publish && zone_sel.get_untracked().is_empty() {
+            status.set("No zone was found for this hostname, so no DNS record can be published. Fix the hostname or untick the DNS option.".into());
+            return;
+        }
+        let publish = f.publish.then(|| PublishOpts {
+            zone_id: Some(zone_sel.get_untracked()),
             replace_conflicting_dns: replace_dns || f.replace,
         });
         status.set(String::new());
@@ -673,15 +680,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
                     <div class="stack">
                         <label class="check"><input type="checkbox" prop:checked=move || form.with(|f| f.publish) on:change=move |e| form.update(|f| f.publish = event_target_checked(&e))/>"Also publish a proxied DNS record for this hostname"</label>
                         <Show when=move || form.with(|f| f.publish)>
-                            <Suspense>{move || zones.get().map(|r| match r {
-                                Ok(list) => view! {
-                                    <Field label="Zone"><select class="select" prop:value=move || form.with(|f| f.zone.clone()) on:change=move |e| form.update(|f| f.zone = event_target_value(&e))>
-                                        <option value="">"Choose a zone"</option>
-                                        {list.into_iter().map(|z| { let id = z.id.clone(); view! { <option value=id.clone() selected=move || form.with(|f| f.zone == id)>{z.name}</option> } }).collect_view()}
-                                    </select></Field>
-                                }.into_any(),
-                                Err(e) => view! { <p class="muted">{e.to_string()}</p> }.into_any(),
-                            })}</Suspense>
+                            <ZoneHint hostname=Signal::derive(move || form.with(|f| f.hostname.clone())) selected=zone_sel auto=true/>
                         </Show>
                     </div>
                     <p class="form-status" role="status" style="color:var(--bad)">{move || status.get()}</p>
@@ -710,6 +709,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
                                             let key = ingress::key_of(&r);
                                             let (k1, k2, k3) = (key.clone(), key.clone(), key.clone());
                                             let r2 = r.clone();
+                                            let host_d = r.hostname.clone().unwrap_or_default();
                                             let o = r.origin_request.clone().unwrap_or_default();
                                             view! { <tr>
                                                 <td><span class="cell-main">{r.hostname.clone().unwrap_or_default()}</span><div class="cell-sub">{r.path.clone().unwrap_or_default()}</div></td>
@@ -722,6 +722,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
                                                 <td class="cell-actions">
                                                     <button class="btn btn--icon" aria-label="Move up" disabled=(i == 0) on:click=move |_| mv(k1.clone(), i.saturating_sub(1))><Icon name="arrow-up" small=true/></button>
                                                     <button class="btn btn--icon" aria-label="Move down" disabled=(i + 1 >= n) on:click=move |_| mv(k2.clone(), i + 1)><Icon name="arrow-down" small=true/></button>
+                                                    <button class="btn btn--icon" aria-label="Diagnose route" title="Check connection" on:click=move |_| diag_host.set(Some(host_d.clone()))><Icon name="activity" small=true/></button>
                                                     <button class="btn btn--icon" aria-label="Edit route" on:click=move |_| edit_rule(r2.clone())><Icon name="edit" small=true/></button>
                                                     <button class="btn btn--icon" aria-label="Delete route" on:click=move |_| { del_target.set(Some(k3.clone())); del_open.set(true); }><Icon name="trash" small=true/></button>
                                                 </td>
@@ -737,6 +738,12 @@ fn RoutesPanel(id: String) -> impl IntoView {
                 }}
             </div>
         </div>
+        {move || diag_host.get().map(|h| view! {
+            <section class="panel panel__body stack" aria-label="Connection check">
+                <div class="row between"><b style="font-weight:500">{format!("Diagnose {h}")}</b><button class="btn btn--icon" aria-label="Close check" on:click=move |_| diag_host.set(None)><Icon name="x" small=true/></button></div>
+                <DiagnosePanel tunnel_id=id.get_value() hostname=h autorun=true/>
+            </section>
+        })}
         <Confirm open=del_open title="Remove this route?" confirm="Remove route" danger=true pending=busy on_confirm=do_delete>
             <p>{move || del_target.get().map(|k| ingress::describe(&k)).unwrap_or_default()}" will stop reaching your origin. Its DNS record is not deleted."</p>
         </Confirm>

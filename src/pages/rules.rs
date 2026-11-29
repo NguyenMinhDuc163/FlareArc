@@ -323,7 +323,8 @@ pub fn RulesPage() -> impl IntoView {
                 }>
                     <div class="form-grid">
                         <Field label="Name (optional)" class="span-2"><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.simple.description.clone()) on:input=move |e| draft.update(|d| d.simple.description = event_target_value(&e))/></Field>
-                        <Field label="Source host" hint="Use *.example.com to match every subdomain."><input class="input" placeholder="old.example.com" prop:value=move || draft.with(|d| d.simple.host.clone()) on:input=move |e| draft.update(|d| d.simple.host = event_target_value(&e)) on:blur=move |_| check_dns() autocomplete="off"/></Field>
+                        <Field label="Source host" hint="Use *.example.com to match every subdomain."><input class="input" placeholder="old.example.com" prop:value=move || draft.with(|d| d.simple.host.clone()) on:input=move |e| draft.update(|d| d.simple.host = event_target_value(&e)) on:blur=move |_| check_dns() autocomplete="off"/>
+                            <ZoneHint hostname=Signal::derive(move || draft.with(|d| if d.advanced { String::new() } else { d.simple.host.clone() })) selected=zone/></Field>
                         <Field label="Path">
                             <div class="row" style="flex-wrap:nowrap">
                                 <select class="select" style="width:150px;flex:none" aria-label="Path match" prop:value=move || match draft.with(|d| d.simple.path_match) { PathMatch::Any => "any", PathMatch::Exact => "exact", PathMatch::Prefix => "prefix" } on:change=move |e| draft.update(|d| d.simple.path_match = match event_target_value(&e).as_str() { "exact" => PathMatch::Exact, "prefix" => PathMatch::Prefix, _ => PathMatch::Any })>

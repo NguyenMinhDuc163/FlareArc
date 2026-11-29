@@ -21,12 +21,13 @@ pub fn DeployPage() -> impl IntoView {
     let tunnels = Resource::new(move || app.ctx(), |c| list_tunnels(c));
     let lookups = Resource::new(move || app.ctx(), |c| access_options(c));
     let zone = RwSignal::new(String::new());
-    default_zone(zone, zones);
 
     let tunnel = RwSignal::new(String::from("new"));
     let new_name = RwSignal::new(String::new());
     let service = RwSignal::new(String::new());
-    let sub = RwSignal::new(String::new());
+    let host = RwSignal::new(String::new());
+    let pre: RwSignal<Option<Preflight>> = RwSignal::new(None);
+    let checking = RwSignal::new(false);
     let protocol = RwSignal::new(String::from("http"));
     let origin_host = RwSignal::new(String::from("localhost"));
     let origin_port = RwSignal::new(String::from("8080"));
@@ -50,17 +51,7 @@ pub fn DeployPage() -> impl IntoView {
             .map(|z| z.name)
             .unwrap_or_default()
     });
-    let hostname = move || {
-        let s = sub.get().trim().trim_end_matches('.').to_ascii_lowercase();
-        let z = zone_name.get();
-        if s.is_empty() || s == "@" {
-            z
-        } else if s.ends_with(&format!(".{z}")) || s == z {
-            s
-        } else {
-            format!("{s}.{z}")
-        }
-    };
+    let hostname = move || host.get().trim().trim_end_matches('.').to_ascii_lowercase();
     let input = move || DeployInput {
         tunnel_id: (tunnel.get() != "new").then(|| tunnel.get()),
         new_tunnel_name: new_name.get(),
@@ -155,29 +146,62 @@ pub fn DeployPage() -> impl IntoView {
         v
     };
 
-    let deploy = move |e: leptos::ev::SubmitEvent| {
-        e.prevent_default();
+    // Read-only checks. Returns the result, or reports why it could not run.
+    let run_checks = move |then_deploy: bool| {
         if let Some(p) = problem() {
             status.set(p);
             return;
         }
+        if checking.get_untracked() || busy.get_untracked() {
+            return;
+        }
         status.set(String::new());
+        checking.set(true);
         let (c, i) = (app.ctx(), input());
-        run(
-            app,
-            busy,
-            async move { quick_deploy(c, i).await },
-            move |r| {
-                if r.ok {
-                    app.ok("Deployed");
-                } else {
-                    app.toast(false, "Deploy stopped part way. See the steps below.");
+        leptos::task::spawn_local(async move {
+            match preflight_deploy(c.clone(), i.clone()).await {
+                Ok(p) => {
+                    let go = p.can_continue;
+                    pre.set(Some(p));
+                    checking.set(false);
+                    if then_deploy {
+                        if go {
+                            run(
+                                app,
+                                busy,
+                                async move { quick_deploy(c, i).await },
+                                move |r| {
+                                    if r.ok {
+                                        app.ok("Deployed");
+                                    } else {
+                                        app.toast(
+                                            false,
+                                            "Deploy stopped part way. See the steps below.",
+                                        );
+                                    }
+                                    report.set(Some(r));
+                                },
+                            );
+                        } else {
+                            status.set("Fix the checks marked red, then deploy again.".into());
+                        }
+                    }
                 }
-                report.set(Some(r));
-            },
-        );
+                Err(AppError::Invalid(m)) => {
+                    status.set(m);
+                    checking.set(false);
+                }
+                Err(e) => {
+                    app.fail(&e);
+                    checking.set(false);
+                }
+            }
+        });
     };
-
+    let deploy = move |e: leptos::ev::SubmitEvent| {
+        e.prevent_default();
+        run_checks(true);
+    };
     view! {
         <Title text="Quick Deploy | FlareArc"/>
         <PageHead title="Quick Deploy" sub="Publish a service in one pass: tunnel, protection, route and DNS, in that order."/>
@@ -195,8 +219,10 @@ pub fn DeployPage() -> impl IntoView {
                         })}</Suspense>
                     </Field>
                     <Show when=move || tunnel.get() == "new"><Field label="New tunnel name" class="span-2"><input class="input" maxlength="100" placeholder="home-lab" prop:value=move || new_name.get() on:input=move |e| new_name.set(event_target_value(&e)) autocomplete="off"/></Field></Show>
-                    <Field label="Zone"><ZonePicker zone zones/></Field>
-                    <Field label="Subdomain" hint="Use @ for the zone root."><input class="input" placeholder="grafana" prop:value=move || sub.get() on:input=move |e| sub.set(event_target_value(&e)) autocomplete="off"/></Field>
+                    <Field label="Hostname" hint="The full address people will visit. The zone is found for you." class="span-2">
+                        <input class="input" placeholder="grafana.example.com" prop:value=move || host.get() on:input=move |e| host.set(event_target_value(&e)) autocomplete="off" spellcheck="false"/>
+                        <ZoneHint hostname=Signal::derive(hostname) selected=zone auto=true/>
+                    </Field>
                     <Field label="Protocol"><select class="select" prop:value=move || protocol.get() on:change=move |e| { let p = event_target_value(&e); origin_port.set(match p.as_str() { "https" => "443", "ssh" => "22", "rdp" => "3389", "vnc" => "5900", "http" => "80", _ => "" }.into()); if !matches!(p.as_str(), "ssh" | "vnc") { browser.set(false); } protocol.set(p); }>
                         {ingress::PROTOCOLS.iter().map(|p| view! { <option value=*p selected=move || protocol.get() == *p>{p.to_uppercase()}</option> }).collect_view()}</select></Field>
                     <Field label="Origin host or IP"><input class="input" prop:value=move || origin_host.get() on:input=move |e| origin_host.set(event_target_value(&e)) autocomplete="off"/></Field>
@@ -224,13 +250,17 @@ pub fn DeployPage() -> impl IntoView {
                 </div>
                 <label class="check"><input type="checkbox" prop:checked=move || replace_dns.get() on:change=move |e| replace_dns.set(event_target_checked(&e))/>"If the hostname already has a CNAME, replace it"</label>
                 <p class="form-status" role="status" style="color:var(--bad)">{move || status.get()}</p>
-                <div class="actions"><button class="btn btn--primary btn--xl" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()><Icon name="rocket"/>"Deploy"</button></div>
+                <div class="actions">
+                    <button class="btn btn--primary btn--xl" type="submit" class:is-busy=move || busy.get() || checking.get() disabled=move || busy.get() || checking.get()><Icon name="rocket"/>"Deploy"</button>
+                    <button class="btn btn--secondary btn--xl" type="button" disabled=move || busy.get() || checking.get() on:click=move |_| run_checks(false)><Icon name="shield" small=true/>"Run checks"</button>
+                </div>
             </form>
 
             <aside class="stack" style="gap:var(--s-5)">
                 <section class="panel" aria-labelledby="dp-plan"><div class="panel__head"><h2 id="dp-plan">"What will happen"</h2></div>
                     <div class="panel__body"><ul class="preview-list">{move || preview().into_iter().map(|(t, s)| view! { <li><span class="tag">{t}</span><span style="overflow-wrap:anywhere">{s}</span></li> }).collect_view()}</ul>
                     {move || problem().map(|p| view! { <p class="muted" style="margin-top:var(--s-4);font-size:14px">{p}</p> })}</div></section>
+                {move || pre.get().map(|p| view! { <section class="panel panel__body" aria-label="Preflight checks"><PreflightView result=p/></section> })}
                 {move || report.get().map(|r| view! { <ReportView r/> })}
             </aside>
         </div>

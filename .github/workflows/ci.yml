@@ -99,6 +99,7 @@ jobs:
           mkdir -p dist
           cp target/release/flarearc dist/flarearc
           cp -r target/site dist/site
+          cp target/release/hash.txt dist/hash.txt
 
       - uses: docker/setup-buildx-action@v3
 

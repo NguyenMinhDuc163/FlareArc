@@ -288,7 +288,8 @@ pub fn DnsPage() -> impl IntoView {
                 <div class="form-grid">
                     <Field label="Type"><select class="select" prop:value=move || form.with(|f| f.rtype.clone()) on:change=move |e| form.update(|f| { f.rtype = event_target_value(&e); if !can_proxy(&f.rtype) { f.proxied = false; } })>
                         {TYPES.iter().map(|t| view! { <option value=*t selected=move || form.with(|f| f.rtype == *t)>{*t}</option> }).collect_view()}</select></Field>
-                    <Field label="Name" hint="Use @ for the zone root. Names are relative to the zone."><input class="input" placeholder="@ or www" prop:value=move || form.with(|f| f.name.clone()) on:input=move |e| form.update(|f| f.name = event_target_value(&e)) autocomplete="off"/></Field>
+                    <Field label="Name" hint="Use @ for the zone root. Names are relative to the zone."><input class="input" placeholder="@ or www" prop:value=move || form.with(|f| f.name.clone()) on:input=move |e| form.update(|f| f.name = event_target_value(&e)) autocomplete="off"/>
+                        <ZoneHint hostname=Signal::derive(move || { let n = form.with(|f| f.name.trim().to_ascii_lowercase()); let z = zone_name.get(); if n.contains('.') && !n.ends_with(&format!(".{z}")) && n != z { n } else { String::new() } }) selected=zone quiet=true/></Field>
                     {move || { let rt = form.with(|f| f.rtype.clone()); match rt.as_str() {
                         "SRV" => view! {
                             <Field label="Priority"><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.priority.clone()) on:input=move |e| form.update(|f| f.priority = event_target_value(&e))/></Field>
