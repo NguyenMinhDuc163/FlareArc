@@ -66,7 +66,7 @@ Cổng `127.0.0.1:8080`. Compose lấy `nguyenduc1603/flarearc:latest`.
 
 ## Build và push image (GitHub Actions)
 
-Workflow `.github/workflows/docker.yml` tự chạy khi push lên `main` (bỏ qua thay đổi chỉ có file `.md`) và khi push tag `v*`. Mỗi lần push `:latest` và `:sha-<commit>`; tag `v*` thêm `:<tag>`. Chạy tay: tab Actions → docker → Run workflow.
+Workflow `.github/workflows/ci.yml` tự chạy khi push lên `main` (bỏ qua thay đổi chỉ có file `.md`) và khi push tag `v*`. Mỗi lần push `:latest` và `:sha-<commit>`; tag `v*` thêm `:<tag>`. Chạy tay: tab Actions → ci → Run workflow.
 
 Cần secret `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN` trong Settings → Secrets and variables → Actions.
 
