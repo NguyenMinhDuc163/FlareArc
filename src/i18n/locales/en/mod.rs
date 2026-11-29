@@ -1,0 +1,41 @@
+//! EN catalogue. One file per area; keys are prefixed with the area name.
+
+mod access;
+mod checks;
+mod common;
+mod deploy;
+mod dns;
+mod login;
+mod overview;
+mod rules;
+mod settings;
+mod srv_access;
+mod srv_checks;
+mod srv_core;
+mod srv_deploy;
+mod srv_dns;
+mod srv_tunnels;
+mod ssh;
+mod tunnels;
+
+use super::Entries;
+
+pub const ALL: &[Entries] = &[
+    common::ENTRIES,
+    login::ENTRIES,
+    overview::ENTRIES,
+    tunnels::ENTRIES,
+    access::ENTRIES,
+    dns::ENTRIES,
+    rules::ENTRIES,
+    deploy::ENTRIES,
+    ssh::ENTRIES,
+    settings::ENTRIES,
+    checks::ENTRIES,
+    srv_core::ENTRIES,
+    srv_tunnels::ENTRIES,
+    srv_access::ENTRIES,
+    srv_dns::ENTRIES,
+    srv_deploy::ENTRIES,
+    srv_checks::ENTRIES,
+];

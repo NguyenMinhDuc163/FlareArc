@@ -1,0 +1,5 @@
+/* Language-specific layout fixes for the deploy screens (mostly Vietnamese, which runs longer than English). */
+.preview-list li { align-items: flex-start; }
+.preview-list .tag { flex: none; }
+.steps .step > div { min-width: 0; overflow-wrap: anywhere; }
+.actions .btn { white-space: normal; }

@@ -1,8 +1,10 @@
 //! Small UI kit shared by every page.
 
 use crate::api::{detect_zone, diagnose_connection};
+use crate::i18n::{srv, t, use_i18n, Lang};
 use crate::logic::zonematch::Latest;
 use crate::model::*;
+use crate::tx;
 use crate::util::*;
 use leptos::prelude::*;
 
@@ -107,15 +109,15 @@ pub fn Mark() -> impl IntoView {
 
 #[component]
 pub fn PageHead(
-    #[prop(into)] title: String,
-    #[prop(into)] sub: String,
+    #[prop(into)] title: Signal<String>,
+    #[prop(into)] sub: Signal<String>,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <header class="page-head">
             <div>
-                <h1>{title}</h1>
-                <p>{sub}</p>
+                <h1>{move || title.get()}</h1>
+                <p>{move || sub.get()}</p>
             </div>
             {children.map(|c| view! { <div class="actions">{c()}</div> })}
         </header>
@@ -125,17 +127,17 @@ pub fn PageHead(
 #[component]
 pub fn Badge(
     #[prop(into)] tone: String,
-    #[prop(into)] text: String,
+    #[prop(into)] text: Signal<String>,
     #[prop(optional)] live: bool,
 ) -> impl IntoView {
     let class = format!("badge badge--{tone}{}", if live { " dot-live" } else { "" });
-    view! { <span class=class>{text}</span> }
+    view! { <span class=class>{move || text.get()}</span> }
 }
 
 #[component]
 pub fn SkeletonRows(#[prop(default = 5)] n: usize) -> impl IntoView {
     view! {
-        <div class="sk-rows" role="status" aria-label="Loading">
+        <div class="sk-rows" role="status" aria-label=t("common.loading")>
             {(0..n).map(|i| view! { <span class="skeleton" style=format!("width:{}%", 92 - (i * 13) % 40)></span> }).collect_view()}
         </div>
     }
@@ -144,42 +146,43 @@ pub fn SkeletonRows(#[prop(default = 5)] n: usize) -> impl IntoView {
 #[component]
 pub fn EmptyState(
     icon: &'static str,
-    #[prop(into)] title: String,
-    #[prop(into)] body: String,
+    #[prop(into)] title: Signal<String>,
+    #[prop(into)] body: Signal<String>,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <div class="state">
             <div class="icon-box"><Icon name=icon/></div>
-            <h3>{title}</h3>
-            <p>{body}</p>
+            <h3>{move || title.get()}</h3>
+            <p>{move || body.get()}</p>
             {children.map(|c| view! { <div class="actions">{c()}</div> })}
         </div>
     }
 }
 
 /// Error panel for one module. Permission problems get their own wording and a reconnect hint.
+/// The message follows the language; text that came from Cloudflare is shown as received.
 #[component]
 pub fn ErrorState(
     err: AppError,
     #[prop(optional)] on_retry: Option<Callback<()>>,
 ) -> impl IntoView {
-    let (icon, title) = match &err {
-        AppError::Forbidden(_) => ("lock", "Permission needed"),
-        AppError::RateLimited(_) => ("alert", "Slow down a moment"),
-        AppError::NotFound(_) => ("search", "Nothing here"),
-        _ => ("alert", "This could not be loaded"),
+    let (icon, title_key) = match &err {
+        AppError::Forbidden(_) => ("lock", "err.title.forbidden"),
+        AppError::RateLimited(_) => ("alert", "err.title.rate_limited"),
+        AppError::NotFound(_) => ("search", "err.title.not_found"),
+        _ => ("alert", "err.title.generic"),
     };
     let forbidden = matches!(err, AppError::Forbidden(_));
     view! {
         <div class="state state--bad" role="alert">
             <div class="icon-box"><Icon name=icon/></div>
-            <h3>{title}</h3>
-            <p>{err.to_string()}</p>
-            {forbidden.then(|| view! { <p>"Your OAuth grant may not include this permission. Disconnect and connect again to review what is granted."</p> })}
+            <h3>{t(title_key)}</h3>
+            <p>{move || err.text()}</p>
+            {forbidden.then(|| view! { <p>{t("err.forbidden_hint")}</p> })}
             <div class="actions">
-                {on_retry.map(|r| view! { <button class="btn btn--secondary" on:click=move |_| r.run(())><Icon name="refresh" small=true/>"Try again"</button> })}
-                {forbidden.then(|| view! { <a class="btn btn--ghost" href="/settings">"Open settings"</a> })}
+                {on_retry.map(|r| view! { <button class="btn btn--secondary" on:click=move |_| r.run(())><Icon name="refresh" small=true/>{t("common.try_again")}</button> })}
+                {forbidden.then(|| view! { <a class="btn btn--ghost" href="/settings">{t("common.open_settings")}</a> })}
             </div>
         </div>
     }
@@ -188,12 +191,12 @@ pub fn ErrorState(
 #[component]
 pub fn CopyButton(
     #[prop(into)] text: Signal<String>,
-    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional, into)] label: Option<Signal<String>>,
 ) -> impl IntoView {
     let done = RwSignal::new(false);
-    let label = label.unwrap_or_else(|| "Copy".into());
+    let label: Signal<String> = label.unwrap_or_else(|| Signal::derive(t("common.copy")));
     view! {
-        <button class="btn btn--icon" type="button" aria-label=label.clone() title=label on:click=move |_| {
+        <button class="btn btn--icon" type="button" aria-label=move || label.get() title=move || label.get() on:click=move |_| {
             copy_text(text.get_untracked());
             done.set(true);
             later(1800, move || done.set(false));
@@ -206,12 +209,13 @@ pub fn CopyButton(
 #[component]
 pub fn CopyBox(
     #[prop(into)] text: Signal<String>,
-    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional, into)] label: Option<Signal<String>>,
 ) -> impl IntoView {
+    let label: Signal<String> = label.unwrap_or_else(|| Signal::derive(t("common.copy_command")));
     view! {
         <div class="copybox">
             <pre tabindex="0"><code>{move || text.get()}</code></pre>
-            <CopyButton text=text label=label.unwrap_or_else(|| "Copy command".into())/>
+            <CopyButton text=text label=label/>
         </div>
     }
 }
@@ -252,7 +256,7 @@ pub fn Drawer(
                             <h2>{move || title.get()}</h2>
                             {sub.clone().map(|s| view! { <p class="muted mono" style="font-size:13px;margin-top:6px">{s}</p> })}
                         </div>
-                        <button class="btn btn--icon" aria-label="Close panel" on:click=move |_| open.set(false)><Icon name="x"/></button>
+                        <button class="btn btn--icon" aria-label=t("common.close_panel") on:click=move |_| open.set(false)><Icon name="x"/></button>
                     </div>
                     {children.with_value(|c| c())}
                 </div>
@@ -265,8 +269,8 @@ pub fn Drawer(
 #[component]
 pub fn Confirm(
     open: RwSignal<bool>,
-    #[prop(into)] title: String,
-    #[prop(into)] confirm: String,
+    #[prop(into)] title: Signal<String>,
+    #[prop(into)] confirm: Signal<String>,
     #[prop(optional)] danger: bool,
     #[prop(into)] pending: Signal<bool>,
     on_confirm: Callback<()>,
@@ -279,18 +283,16 @@ pub fn Confirm(
     });
     on_cleanup(move || esc.remove());
     let children = StoredValue::new(children);
-    let title = StoredValue::new(title);
-    let confirm = StoredValue::new(confirm);
     view! {
         <Show when=move || open.get()>
             <div class="layer">
                 <div class="layer__scrim" on:click=move |_| open.set(false)></div>
-                <div class="modal" role="alertdialog" aria-modal="true" aria-label=title.get_value()>
-                    <h2>{title.get_value()}</h2>
+                <div class="modal" role="alertdialog" aria-modal="true" aria-label=move || title.get()>
+                    <h2>{move || title.get()}</h2>
                     <div class="stack">{children.with_value(|c| c())}</div>
                     <div class="modal__foot">
-                        <button class="btn btn--secondary" on:click=move |_| open.set(false)>"Cancel"</button>
-                        <button class=if danger { "btn btn--danger" } else { "btn btn--primary" } disabled=move || pending.get() class:is-busy=move || pending.get() on:click=move |_| on_confirm.run(())>{confirm.get_value()}</button>
+                        <button class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
+                        <button class=if danger { "btn btn--danger" } else { "btn btn--primary" } disabled=move || pending.get() class:is-busy=move || pending.get() on:click=move |_| on_confirm.run(())>{move || confirm.get()}</button>
                     </div>
                 </div>
             </div>
@@ -300,16 +302,16 @@ pub fn Confirm(
 
 #[component]
 pub fn Field(
-    #[prop(into)] label: String,
-    #[prop(optional, into)] hint: Option<String>,
+    #[prop(into)] label: Signal<String>,
+    #[prop(optional, into)] hint: Option<Signal<String>>,
     #[prop(optional)] class: &'static str,
     children: Children,
 ) -> impl IntoView {
     view! {
         <div class=format!("field {class}")>
-            <span class="label">{label}</span>
+            <span class="label">{move || label.get()}</span>
             {children()}
-            {hint.map(|h| view! { <span class="hint">{h}</span> })}
+            {hint.map(|h| view! { <span class="hint">{move || h.get()}</span> })}
         </div>
     }
 }
@@ -329,6 +331,40 @@ pub fn Toasts() -> impl IntoView {
     }
 }
 
+/// Switches the interface language. `compact` shows EN / VI (sidebar, login bar), the full form
+/// shows each language's own name (Settings). `block` stretches it to the container width.
+/// The choice goes to a cookie only; it never touches the session.
+#[component]
+pub fn LangSwitcher(
+    #[prop(optional)] compact: bool,
+    #[prop(optional)] block: bool,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let class = format!(
+        "langsw{}{}",
+        if compact { " langsw--compact" } else { "" },
+        if block { " langsw--block" } else { "" }
+    );
+    view! {
+        <div class=class role="group" aria-label=t("lang.label")>
+            {Lang::ALL.into_iter().map(|l| view! {
+                <button
+                    type="button"
+                    class="langsw__opt"
+                    lang=l.code()
+                    aria-label=l.native_name()
+                    title=l.native_name()
+                    aria-pressed=move || (i18n.lang.get() == l).to_string()
+                    on:click=move |_| i18n.set(l)
+                >
+                    <span class="langsw__short" aria-hidden="true">{l.short()}</span>
+                    <span class="langsw__name">{l.native_name()}</span>
+                </button>
+            }).collect_view()}
+        </div>
+    }
+}
+
 /// Zone dropdown for DNS and Rules. Reloads with the account.
 #[component]
 pub fn ZonePicker(
@@ -338,13 +374,13 @@ pub fn ZonePicker(
     view! {
         <Suspense fallback=|| view! { <span class="skeleton" style="width:200px;height:40px"></span> }>
             {move || zones.get().map(|r| match r {
-                Ok(list) if list.is_empty() => view! { <span class="muted">"No zones in this account"</span> }.into_any(),
+                Ok(list) if list.is_empty() => view! { <span class="muted">{t("zone.none")}</span> }.into_any(),
                 Ok(list) => view! {
-                    <select class="select" aria-label="Zone" prop:value=move || zone.get() on:change=move |e| zone.set(event_target_value(&e))>
+                    <select class="select" aria-label=t("zone.label") prop:value=move || zone.get() on:change=move |e| zone.set(event_target_value(&e))>
                         {list.into_iter().map(|z| { let id = z.id.clone(); let sel = id.clone(); view! { <option value=id selected=move || zone.get() == sel>{z.name}</option> } }).collect_view()}
                     </select>
                 }.into_any(),
-                Err(e) => view! { <span class="muted">{e.to_string()}</span> }.into_any(),
+                Err(e) => view! { <span class="muted">{move || e.text()}</span> }.into_any(),
             })}
         </Suspense>
     }
@@ -390,7 +426,7 @@ enum Hint {
     Idle,
     Searching,
     Done(ZoneDetection),
-    Failed(String),
+    Failed(AppError),
 }
 
 /// Looks up the zone for a hostname as the user types (300 ms debounce) and shows what it found.
@@ -447,7 +483,7 @@ pub fn ZoneHint(
                         if matches!(e, AppError::Unauthenticated) {
                             app.fail(&e);
                         }
-                        state.set(Hint::Failed(e.to_string()));
+                        state.set(Hint::Failed(e));
                     }
                 }
             });
@@ -457,8 +493,8 @@ pub fn ZoneHint(
         <div class="zone-hint" aria-live="polite">
             {move || match state.get() {
                 Hint::Idle => ().into_any(),
-                Hint::Searching => view! { <p class="muted"><span class="spinner" aria-hidden="true"></span>"Looking for the zone…"</p> }.into_any(),
-                Hint::Failed(m) => view! { <p class="muted">{format!("Zone lookup failed: {m}")}</p> }.into_any(),
+                Hint::Searching => view! { <p class="muted"><span class="spinner" aria-hidden="true"></span>{t("zone.searching")}</p> }.into_any(),
+                Hint::Failed(e) => view! { <p class="muted">{tx!("zone.failed", detail = e.text())}</p> }.into_any(),
                 Hint::Done(d) => match d.state {
                     DetectState::Found => {
                         let best = d.best.clone().unwrap_or_else(|| d.candidates[0].clone());
@@ -468,19 +504,19 @@ pub fn ZoneHint(
                         let cands = d.candidates.clone();
                         let best2 = best.clone();
                         view! {
-                            <p><span class="badge badge--ok">"Zone found"</span>" "<b>{best.name.clone()}</b><span class="muted">{format!(" in {account}")}</span></p>
+                            <p><span class="badge badge--ok">{t("zone.found")}</span>" "<b>{best.name.clone()}</b><span class="muted">{tx!("zone.in_account", account = account)}</span></p>
                             {many.then(|| view! {
-                                <div class="field"><label class="sr-only" for="zone-pick">"Zone"</label>
-                                <select id="zone-pick" class="select" aria-label="Zone" prop:value=move || selected.get() on:change=move |e| selected.set(event_target_value(&e))>
+                                <div class="field"><label class="sr-only" for="zone-pick">{t("zone.label")}</label>
+                                <select id="zone-pick" class="select" aria-label=t("zone.label") prop:value=move || selected.get() on:change=move |e| selected.set(event_target_value(&e))>
                                     {cands.iter().map(|z| { let id = z.id.clone(); let sel = id.clone(); view! { <option value=id selected=move || selected.get() == sel>{z.name.clone()}</option> } }).collect_view()}
                                 </select></div>
                             })}
-                            {other.then(|| { let id = best2.id.clone(); view! { <button type="button" class="btn btn--secondary btn--sm" on:click=move |_| selected.set(id.clone())>{format!("Use {}", best2.name)}</button> } })}
+                            {other.then(|| { let id = best2.id.clone(); view! { <button type="button" class="btn btn--secondary btn--sm" on:click=move |_| selected.set(id.clone())>{tx!("zone.use", zone = best2.name.clone())}</button> } })}
                         }.into_any()
                     }
                     // `quiet` forms (DNS names, Access destinations) may hold relative or private names, so a miss is not an error there.
                     _ if quiet => ().into_any(),
-                    _ => view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{d.message.clone()}</div></div> }.into_any(),
+                    _ => view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{srv(&d.message)}</div></div> }.into_any(),
                 },
             }}
         </div>
@@ -489,46 +525,49 @@ pub fn ZoneHint(
 
 // ------------------------------------------------------------------ status badges
 
-/// Tone and wording for a preflight result. `UnverifiedWrite` says so plainly.
+/// Tone and catalogue key for a preflight result. `UnverifiedWrite` says so plainly.
+/// Show the text with `t(key)`.
 pub fn check_badge(s: CheckStatus) -> (&'static str, &'static str) {
     match s {
-        CheckStatus::Ready => ("ok", "Ready"),
-        CheckStatus::ReadOnly => ("bad", "Read only"),
-        CheckStatus::UnverifiedWrite => ("warn", "Write not verified"),
-        CheckStatus::MissingPermission => ("bad", "Missing permission"),
-        CheckStatus::Conflict => ("bad", "Conflict"),
-        CheckStatus::NotFound => ("bad", "Not found"),
-        CheckStatus::ExpiredSession => ("bad", "Session ended"),
-        CheckStatus::RateLimited => ("warn", "Rate limited"),
-        CheckStatus::Unavailable => ("warn", "Unavailable"),
-        CheckStatus::NotRequired => ("plain", "Not required"),
+        CheckStatus::Ready => ("ok", "check.ready"),
+        CheckStatus::ReadOnly => ("bad", "check.read_only"),
+        CheckStatus::UnverifiedWrite => ("warn", "check.unverified_write"),
+        CheckStatus::MissingPermission => ("bad", "check.missing_permission"),
+        CheckStatus::Conflict => ("bad", "check.conflict"),
+        CheckStatus::NotFound => ("bad", "check.not_found"),
+        CheckStatus::ExpiredSession => ("bad", "check.expired_session"),
+        CheckStatus::RateLimited => ("warn", "check.rate_limited"),
+        CheckStatus::Unavailable => ("warn", "check.unavailable"),
+        CheckStatus::NotRequired => ("plain", "check.not_required"),
     }
 }
 
+/// `(badge tone, catalogue key, step class)`. Show the text with `t(key)`.
 pub fn diag_badge(s: DiagStatus) -> (&'static str, &'static str, &'static str) {
-    // (badge tone, label, step class)
     match s {
-        DiagStatus::Ok => ("ok", "OK", "step step--done"),
-        DiagStatus::Warning => ("warn", "Warning", "step step--warn"),
-        DiagStatus::Failed => ("bad", "Failed", "step step--failed"),
-        DiagStatus::Skipped => ("plain", "Skipped", "step"),
-        DiagStatus::Unknown => ("plain", "Unknown", "step"),
+        DiagStatus::Ok => ("ok", "diag.ok", "step step--done"),
+        DiagStatus::Warning => ("warn", "diag.warning", "step step--warn"),
+        DiagStatus::Failed => ("bad", "diag.failed", "step step--failed"),
+        DiagStatus::Skipped => ("plain", "diag.skipped", "step"),
+        DiagStatus::Unknown => ("plain", "diag.unknown", "step"),
     }
 }
 
-/// Results of a preflight, one row per check.
+/// Results of a preflight, one row per check. Labels and details come from the server in English
+/// and are mapped to the active language here.
 #[component]
 pub fn PreflightView(result: Preflight) -> impl IntoView {
     let can = result.can_continue;
+    let checks = StoredValue::new(result.checks);
     view! {
         <div class="stack" style="gap:var(--s-3)">
-            <div class="row between"><b style="font-weight:500">"Checks"</b><Badge tone=if can { "ok" } else { "bad" } text=if can { "Can continue" } else { "Fix the items marked red" }/></div>
+            <div class="row between"><b style="font-weight:500">{t("preflight.checks")}</b><Badge tone=if can { "ok" } else { "bad" } text=if can { t("preflight.can_continue") } else { t("preflight.fix_red") }/></div>
             <ul class="check-list">
-                {result.checks.into_iter().map(|c| { let (tone, text) = check_badge(c.status); view! {
-                    <li><Badge tone=tone text=text/><div><b>{c.label}</b><span>{c.detail}</span></div></li>
-                }}).collect_view()}
+                {move || checks.with_value(|list| list.iter().map(|c| { let (tone, key) = check_badge(c.status); view! {
+                    <li><Badge tone=tone text=t(key)/><div><b>{srv(&c.label)}</b><span>{srv(&c.detail)}</span></div></li>
+                }}).collect_view())}
             </ul>
-            <p class="muted" style="font-size:13px">"A snapshot from a moment ago. It reads only and cannot promise the write will succeed."</p>
+            <p class="muted" style="font-size:13px">{t("preflight.snapshot")}</p>
         </div>
     }
 }
@@ -545,7 +584,7 @@ pub fn DiagnosePanel(
     let app = use_ap();
     let busy = RwSignal::new(false);
     let result: RwSignal<Option<Diagnosis>> = RwSignal::new(None);
-    let error = RwSignal::new(String::new());
+    let error: RwSignal<Option<AppError>> = RwSignal::new(None);
     let tid = StoredValue::new(tunnel_id);
     let host = StoredValue::new(hostname);
     let go = move || {
@@ -553,14 +592,14 @@ pub fn DiagnosePanel(
             return;
         }
         busy.set(true);
-        error.set(String::new());
+        error.set(None);
         let c = app.ctx();
         let (t, h) = (tid.get_value(), host.get_value());
         leptos::task::spawn_local(async move {
             match diagnose_connection(c, t, h).await {
                 Ok(d) => result.set(Some(d)),
                 Err(AppError::Unauthenticated) => app.fail(&AppError::Unauthenticated),
-                Err(e) => error.set(e.to_string()),
+                Err(e) => error.set(Some(e)),
             }
             busy.set(false);
         });
@@ -571,21 +610,21 @@ pub fn DiagnosePanel(
     view! {
         <div class="stack" style="gap:var(--s-3)">
             <div class="row between">
-                <span class="muted">{move || match host.get_value() { Some(h) => format!("Checks {h} layer by layer."), None => "Checks this tunnel's link and routes.".to_string() }}</span>
-                <button class="btn btn--secondary btn--sm" class:is-busy=move || busy.get() disabled=move || busy.get() on:click=move |_| go()><Icon name="activity" small=true/>{move || if result.with(|r| r.is_some()) { "Run again" } else { "Check connection" }}</button>
+                <span class="muted">{move || match host.get_value() { Some(h) => tx!("diag.checks_host", host = h), None => crate::i18n::ts("diag.checks_tunnel") }}</span>
+                <button class="btn btn--secondary btn--sm" class:is-busy=move || busy.get() disabled=move || busy.get() on:click=move |_| go()><Icon name="activity" small=true/>{move || if result.with(|r| r.is_some()) { crate::i18n::ts("diag.run_again") } else { crate::i18n::ts("diag.check_connection") }}</button>
             </div>
-            <p class="form-status" role="status" style="color:var(--bad)">{move || error.get()}</p>
+            <p class="form-status" role="status" style="color:var(--bad)">{move || error.get().map(|e| e.text()).unwrap_or_default()}</p>
             {move || result.get().map(|d| view! {
                 <div class="steps panel panel__body">
-                    {d.steps.into_iter().map(|s| { let (tone, label, cls) = diag_badge(s.status); let mark = match s.status { DiagStatus::Ok => "✓", DiagStatus::Failed => "!", DiagStatus::Warning => "!", DiagStatus::Skipped => "–", DiagStatus::Unknown => "?" }; view! {
+                    {d.steps.into_iter().map(|s| { let (tone, key, cls) = diag_badge(s.status); let mark = match s.status { DiagStatus::Ok => "✓", DiagStatus::Failed => "!", DiagStatus::Warning => "!", DiagStatus::Skipped => "–", DiagStatus::Unknown => "?" }; view! {
                         <div class=cls><span class="step__mark">{mark}</span><div>
-                            <div class="row between"><b>{s.label}</b><span class="row"><Badge tone=tone text=label/>{(s.ms > 0).then(|| view! { <span class="muted mono" style="font-size:12px">{format!("{} ms", s.ms)}</span> })}</span></div>
-                            <span>{s.detail}</span>
-                            {(!s.hint.is_empty()).then(|| view! { <span class="muted" style="display:block;margin-top:2px">{s.hint}</span> })}
+                            <div class="row between"><b>{srv(&s.label)}</b><span class="row"><Badge tone=tone text=t(key)/>{(s.ms > 0).then(|| view! { <span class="muted mono" style="font-size:12px">{tx!("diag.ms", ms = s.ms)}</span> })}</span></div>
+                            <span>{srv(&s.detail)}</span>
+                            {(!s.hint.is_empty()).then(|| view! { <span class="muted" style="display:block;margin-top:2px">{srv(&s.hint)}</span> })}
                         </div></div> }}).collect_view()}
                 </div>
             })}
-            <p class="muted" style="font-size:13px">"A connected tunnel does not prove the service is up, and a protected hostname may answer 401 or redirect to login. FlareArc probes only from its own server."</p>
+            <p class="muted" style="font-size:13px">{t("diag.footnote")}</p>
         </div>
     }
 }

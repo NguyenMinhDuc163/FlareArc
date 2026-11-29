@@ -91,7 +91,7 @@ impl AppCtx {
         if matches!(e, AppError::Unauthenticated) {
             navigate("/login?e=expired");
         } else {
-            self.toast(false, e.to_string());
+            self.toast(false, e.text());
         }
     }
 }
@@ -259,22 +259,10 @@ pub fn is_online() -> bool {
 
 // --------------------------------------------------------------- formatting
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-/// `2026-11-29T08:12:44.1Z` -> `29 Nov 2026, 08:12 UTC`. Unknown shapes come back unchanged.
+/// `2026-11-29T08:12:44.1Z` -> `29 Nov 2026, 08:12 UTC` (English) or `08:12 29/11/2026 UTC`
+/// (Vietnamese). Unknown shapes come back unchanged. Call it inside a view closure.
 pub fn short_time(iso: &str) -> String {
-    let b = iso.as_bytes();
-    if b.len() < 16 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' {
-        return iso.to_string();
-    }
-    let month: usize = iso[5..7].parse().unwrap_or(0);
-    let day = iso[8..10].trim_start_matches('0');
-    match MONTHS.get(month.wrapping_sub(1)) {
-        Some(m) => format!("{day} {m} {}, {} UTC", &iso[0..4], &iso[11..16]),
-        None => iso.to_string(),
-    }
+    crate::i18n::fmt_datetime(iso)
 }
 
 pub fn status_tone(status: &str) -> &'static str {

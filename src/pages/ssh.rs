@@ -1,5 +1,6 @@
 use crate::api::*;
 use crate::components::*;
+use crate::i18n::{srv, t, ts};
 use crate::model::*;
 use crate::util::*;
 use leptos::prelude::*;
@@ -21,13 +22,14 @@ mod js {
     use wasm_bindgen::prelude::*;
 
     #[wasm_bindgen(
-        inline_js = "export async function term_open(el, cb) { const m = await import('/js/terminal.js'); return m.open(el, cb); }"
+        inline_js = "export async function term_open(el, cb, url) { const m = await import(url); return m.open(el, cb); }"
     )]
     extern "C" {
         #[wasm_bindgen(catch)]
         async fn term_open(
             el: &web_sys::HtmlElement,
             cb: &js_sys::Function,
+            url: &str,
         ) -> Result<JsValue, JsValue>;
     }
 
@@ -39,7 +41,7 @@ mod js {
             on_event: impl FnMut(String) + 'static,
         ) -> Option<Term> {
             let cb = Closure::<dyn FnMut(String)>::new(on_event);
-            let h = term_open(&el, cb.as_ref().unchecked_ref()).await.ok()?;
+            let h = term_open(&el, cb.as_ref().unchecked_ref(), &crate::assets::versioned("/js/terminal.js")).await.ok()?;
             cb.forget();
             Some(Term(h))
         }
@@ -94,8 +96,8 @@ pub fn SshPage() -> impl IntoView {
     let apps = Resource::new(move || app.ctx(), |c| list_apps(c));
 
     view! {
-        <Title text="SSH | FlareArc"/>
-        <PageHead title="SSH" sub="A terminal in your browser for the hosts your operator approved. Credentials go straight to the SSH server and are never stored."/>
+        <Title text=move || format!("{} | FlareArc", ts("ssh.title"))/>
+        <PageHead title=t("ssh.title") sub=t("ssh.sub")/>
         {load(targets, 3, move |list| if list.is_empty() {
             view! { <NoTargets apps/> }.into_any()
         } else {
@@ -108,18 +110,18 @@ pub fn SshPage() -> impl IntoView {
 fn NoTargets(apps: Resource<Result<Vec<AccessApp>, AppError>>) -> impl IntoView {
     view! {
         <section class="panel">
-            <EmptyState icon="terminal" title="No SSH target is enabled for this account" body="The integrated terminal only connects to hosts the server operator lists in SSH_ALLOWED_TARGETS for your Cloudflare account. Nothing is open by default, and you cannot add a host from the browser. If you run this server yourself, see the README, section Web SSH."/>
+            <EmptyState icon="terminal" title=t("ssh.none_title") body=t("ssh.none_body")/>
         </section>
         <section class="panel" aria-labelledby="ssh-browser">
-            <div class="panel__head"><h2 id="ssh-browser">"Cloudflare browser SSH"</h2></div>
+            <div class="panel__head"><h2 id="ssh-browser">{t("ssh.browser_title")}</h2></div>
             {load(apps, 3, |list| {
                 let ssh: Vec<AccessApp> = list.into_iter().filter(|a| a.app_type == "ssh").collect();
                 if ssh.is_empty() {
-                    view! { <EmptyState icon="shield" title="No browser SSH applications" body="Create an Access application of type SSH and Cloudflare serves a terminal at its hostname, with no connector on your side beyond the tunnel."><a class="btn btn--primary" href="/applications?new=1">"Add an SSH application"</a></EmptyState> }.into_any()
+                    view! { <EmptyState icon="shield" title=t("ssh.browser_none_title") body=t("ssh.browser_none_body")><a class="btn btn--primary" href="/applications?new=1">{t("ssh.add_app")}</a></EmptyState> }.into_any()
                 } else {
                     view! { <div class="table-wrap"><table class="table"><tbody>{ssh.into_iter().map(|a| { let host = a.destinations.first().cloned().unwrap_or_default().split('/').next().unwrap_or("").to_string(); view! { <tr>
                         <td><span class="cell-main">{a.name}</span><div class="cell-sub">{host.clone()}</div></td>
-                        <td class="cell-actions"><a class="btn btn--secondary btn--sm" href=format!("https://{host}") target="_blank" rel="noopener noreferrer"><Icon name="external" small=true/>"Open browser SSH"</a></td></tr> }}).collect_view()}</tbody></table></div> }.into_any()
+                        <td class="cell-actions"><a class="btn btn--secondary btn--sm" href=format!("https://{host}") target="_blank" rel="noopener noreferrer"><Icon name="external" small=true/>{t("ssh.open_browser")}</a></td></tr> }}).collect_view()}</tbody></table></div> }.into_any()
                 }
             })}
         </section>
@@ -176,7 +178,7 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
                 host_prompt.set(Some(ev.fingerprint));
                 host_open.set(true);
                 state.set("idle".into());
-                message.set("Confirm the host key to continue.".into());
+                message.set("Confirm the host key to continue.".into()); // srv.ssh.confirm_key
             }
             "ready" => {
                 state.set("ready".into());
@@ -270,43 +272,43 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
     view! {
         <div class="term-shell">
             <form class="panel panel__body stack" on:submit=move |e| { e.prevent_default(); connect(()); }>
-                <Field label="Target"><select class="select" prop:value=move || target.get() on:change=move |e| { target.set(event_target_value(&e)); accepted.set(None); }>
+                <Field label=t("ssh.target")><select class="select" prop:value=move || target.get() on:change=move |e| { target.set(event_target_value(&e)); accepted.set(None); }>
                     {list.into_iter().map(|t| { let id = t.id.clone(); view! { <option value=id.clone() selected=move || target.get() == id>{t.label}</option> } }).collect_view()}</select></Field>
-                <Field label="Username"><input class="input" autocomplete="off" spellcheck="false" prop:value=move || username.get() on:input=move |e| username.set(event_target_value(&e))/></Field>
-                <div class="tabs" role="tablist" aria-label="Authentication">
-                    <button type="button" role="tab" aria-selected=move || (method.get() == "password").to_string() on:click=move |_| method.set("password")>"Password"</button>
-                    <button type="button" role="tab" aria-selected=move || (method.get() == "key").to_string() on:click=move |_| method.set("key")>"Private key"</button>
+                <Field label=t("ssh.username")><input class="input" autocomplete="off" spellcheck="false" prop:value=move || username.get() on:input=move |e| username.set(event_target_value(&e))/></Field>
+                <div class="tabs" role="tablist" aria-label=t("ssh.auth")>
+                    <button type="button" role="tab" aria-selected=move || (method.get() == "password").to_string() on:click=move |_| method.set("password")>{t("ssh.password")}</button>
+                    <button type="button" role="tab" aria-selected=move || (method.get() == "key").to_string() on:click=move |_| method.set("key")>{t("ssh.private_key")}</button>
                 </div>
                 <Show when=move || method.get() == "password" fallback=move || view! {
-                    <Field label="Private key" hint="OpenSSH, PEM or PuTTY format. Used once, kept only in memory."><textarea class="textarea input--mono" rows="5" spellcheck="false" autocomplete="off" prop:value=move || key.get() on:input=move |e| key.set(event_target_value(&e))></textarea></Field>
-                    <Field label="Passphrase (if any)"><input class="input" type="password" autocomplete="off" prop:value=move || passphrase.get() on:input=move |e| passphrase.set(event_target_value(&e))/></Field>
+                    <Field label=t("ssh.private_key") hint=t("ssh.key_hint")><textarea class="textarea input--mono" rows="5" spellcheck="false" autocomplete="off" prop:value=move || key.get() on:input=move |e| key.set(event_target_value(&e))></textarea></Field>
+                    <Field label=t("ssh.passphrase")><input class="input" type="password" autocomplete="off" prop:value=move || passphrase.get() on:input=move |e| passphrase.set(event_target_value(&e))/></Field>
                 }>
-                    <Field label="Password"><input class="input" type="password" autocomplete="off" prop:value=move || password.get() on:input=move |e| password.set(event_target_value(&e))/></Field>
+                    <Field label=t("ssh.password")><input class="input" type="password" autocomplete="off" prop:value=move || password.get() on:input=move |e| password.set(event_target_value(&e))/></Field>
                 </Show>
-                <p class="form-status" role="status" style="color:var(--bad)">{move || message.get()}</p>
+                <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&message.get())}</p>
                 <div class="actions">
-                    <Show when=move || state.get() != "ready" fallback=move || view! { <button class="btn btn--danger" type="button" on:click=disconnect>"Disconnect"</button> }>
-                        <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()><Icon name="terminal" small=true/>"Connect"</button>
+                    <Show when=move || state.get() != "ready" fallback=move || view! { <button class="btn btn--danger" type="button" on:click=disconnect>{t("ssh.disconnect")}</button> }>
+                        <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()><Icon name="terminal" small=true/>{t("ssh.connect")}</button>
                     </Show>
                 </div>
-                <div class="inline-note"><Icon name="lock"/><div>"The server checks the host key against its known_hosts file. A new host asks you to confirm its fingerprint, and a changed key is refused."</div></div>
+                <div class="inline-note"><Icon name="lock"/><div>{t("ssh.hostkey_note")}</div></div>
             </form>
             <div class="term-frame" data-full=move || full.get().to_string()>
                 <div class="term-bar">
-                    <span class="row"><Badge tone=if false { "ok" } else { "plain" } text="Terminal" live=false/>{move || match state.get().as_str() { "ready" => "Connected", "connecting" => "Connecting…", _ => "Not connected" }}</span>
+                    <span class="row"><Badge tone="plain" text=t("ssh.terminal") live=false/>{move || match state.get().as_str() { "ready" => ts("ssh.st_connected"), "connecting" => ts("ssh.st_connecting"), _ => ts("ssh.st_idle") }}</span>
                     <span class="row" style="gap:2px">
-                        <button class="btn btn--icon" aria-label="Copy selection" on:click=move |_| term.with_value(|t| if let Some(t) = t { t.copy(); })><Icon name="copy" small=true/></button>
-                        <button class="btn btn--icon" aria-label="Paste" on:click=move |_| term.with_value(|t| if let Some(t) = t { t.paste(); })><Icon name="link" small=true/></button>
-                        <button class="btn btn--icon" aria-label="Toggle full screen" on:click=move |_| full.update(|f| *f = !*f)><Icon name="fullscreen" small=true/></button>
+                        <button class="btn btn--icon" aria-label=t("ssh.copy_sel") on:click=move |_| term.with_value(|t| if let Some(t) = t { t.copy(); })><Icon name="copy" small=true/></button>
+                        <button class="btn btn--icon" aria-label=t("ssh.paste") on:click=move |_| term.with_value(|t| if let Some(t) = t { t.paste(); })><Icon name="link" small=true/></button>
+                        <button class="btn btn--icon" aria-label=t("ssh.fullscreen") on:click=move |_| full.update(|f| *f = !*f)><Icon name="fullscreen" small=true/></button>
                     </span>
                 </div>
                 <div class="term-body" node_ref=el></div>
             </div>
         </div>
-        <Confirm open=host_open title="Trust this host key?" confirm="Trust and connect" pending=false on_confirm=trust>
-            <p>"This host is not in the server's known_hosts. Compare the fingerprint with one you got from a trusted source, such as the host's console or your provisioning notes."</p>
+        <Confirm open=host_open title=t("ssh.trust_title") confirm=t("ssh.trust_confirm") pending=false on_confirm=trust>
+            <p>{t("ssh.trust_body")}</p>
             <pre class="copybox mono" style="padding:var(--s-3);overflow-wrap:anywhere;white-space:pre-wrap">{move || host_prompt.get().unwrap_or_default()}</pre>
-            <p class="muted" style="font-size:14px">"Only this connection is pinned. Add the key to known_hosts on the server to remember it."</p>
+            <p class="muted" style="font-size:14px">{t("ssh.trust_pin")}</p>
         </Confirm>
     }
 }

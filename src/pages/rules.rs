@@ -1,7 +1,9 @@
 use crate::api::*;
 use crate::components::*;
+use crate::i18n::{srv, t, ts};
 use crate::logic::redirect;
 use crate::model::*;
+use crate::tx;
 use crate::util::*;
 use leptos::prelude::*;
 use leptos_meta::Title;
@@ -87,13 +89,8 @@ fn to_input(d: &Draft) -> RedirectInput {
     }
 }
 
-fn describe(r: &RedirectRule) -> (String, String) {
-    let dest = r
-        .target_value
-        .clone()
-        .or_else(|| r.target_expression.clone().map(|e| format!("dynamic: {e}")))
-        .unwrap_or_else(|| "from a list".into());
-    let src = match &r.simple {
+fn source(r: &RedirectRule) -> String {
+    match &r.simple {
         Some(f) => format!(
             "{}{}",
             f.host,
@@ -104,8 +101,18 @@ fn describe(r: &RedirectRule) -> (String, String) {
             }
         ),
         None => r.expression.clone(),
-    };
-    (src, dest)
+    }
+}
+
+fn dest(r: &RedirectRule) -> String {
+    r.target_value
+        .clone()
+        .or_else(|| {
+            r.target_expression
+                .clone()
+                .map(|e| tx!("rules.dest_dynamic", e = e))
+        })
+        .unwrap_or_else(|| ts("rules.dest_list"))
 }
 
 #[component]
@@ -168,7 +175,7 @@ pub fn RulesPage() -> impl IntoView {
                     .iter()
                     .any(|r| r.name.eq_ignore_ascii_case(&host) && r.proxied == Some(true));
                 if !proxied {
-                    dns_note.set(format!("{host} has no proxied DNS record in this zone. Redirect Rules only run on traffic that goes through Cloudflare, so this rule would not fire until the record is proxied."));
+                    dns_note.set(host);
                 }
             }
         });
@@ -194,7 +201,7 @@ pub fn RulesPage() -> impl IntoView {
             };
             match r {
                 Ok(_) => {
-                    app.ok("Redirect saved");
+                    app.ok(&ts("rules.saved"));
                     open.set(false);
                     rules.refetch();
                 }
@@ -211,11 +218,11 @@ pub fn RulesPage() -> impl IntoView {
             busy,
             async move { redirect_enable(c, z, r.id, on).await },
             move |_| {
-                app.ok(if on {
-                    "Redirect enabled"
+                app.ok(&ts(if on {
+                    "rules.enabled"
                 } else {
-                    "Redirect disabled"
-                });
+                    "rules.disabled"
+                }));
                 rules.refetch();
             },
         );
@@ -237,7 +244,7 @@ pub fn RulesPage() -> impl IntoView {
             busy,
             async move { redirect_delete(c, z, r.id).await },
             move |_| {
-                app.ok("Redirect deleted");
+                app.ok(&ts("rules.deleted"));
                 del_open.set(false);
                 rules.refetch();
             },
@@ -256,7 +263,7 @@ pub fn RulesPage() -> impl IntoView {
         Some(match redirect::validate_form(d.simple.clone()) {
             Ok(f) => match redirect::preview(&f, &s) {
                 Some(out) => Ok(out),
-                None => Err("This rule would not match that URL.".to_string()),
+                None => Err(ts("rules.no_match")),
             },
             Err(e) => Err(e),
         })
@@ -272,91 +279,91 @@ pub fn RulesPage() -> impl IntoView {
     };
 
     view! {
-        <Title text="Rules | FlareArc"/>
-        <PageHead title="Rules" sub="Single Redirects, evaluated top to bottom before a request reaches your origin.">
+        <Title text=move || format!("{} | FlareArc", ts("rules.title"))/>
+        <PageHead title=t("rules.title") sub=t("rules.sub")>
             <ZonePicker zone zones/>
-            <button class="btn btn--primary" disabled=move || zone.get().is_empty() on:click=move |_| { status.set(String::new()); sample.set(String::new()); dns_note.set(String::new()); draft.set(blank()); open.set(true); }><Icon name="plus" small=true/>"New redirect"</button>
+            <button class="btn btn--primary" disabled=move || zone.get().is_empty() on:click=move |_| { status.set(String::new()); sample.set(String::new()); dns_note.set(String::new()); draft.set(blank()); open.set(true); }><Icon name="plus" small=true/>{t("rules.new")}</button>
         </PageHead>
-        <section class="panel" aria-label="Redirect rules">
+        <section class="panel" aria-label=t("rules.aria")>
             {load(rules, 5, move |list| if list.rules.is_empty() {
-                view! { <EmptyState icon="redirect" title="No redirect rules" body="Send an old hostname or path to a new URL with a 301, 302, 307 or 308."><button class="btn btn--primary" on:click=move |_| { draft.set(blank()); open.set(true); }>"Create a redirect"</button></EmptyState> }.into_any()
+                view! { <EmptyState icon="redirect" title=t("rules.empty_title") body=t("rules.empty_body")><button class="btn btn--primary" on:click=move |_| { draft.set(blank()); open.set(true); }>{t("rules.create")}</button></EmptyState> }.into_any()
             } else {
                 let n = list.rules.len();
                 view! { <div class="table-wrap"><table class="table">
-                    <thead><tr><th>"#"</th><th>"Rule"</th><th>"Destination"</th><th>"Status"</th><th>"On"</th><th></th></tr></thead>
-                    <tbody>{list.rules.into_iter().enumerate().map(|(i, r)| { let (a, b, c, d2, e2) = (r.clone(), r.clone(), r.clone(), r.clone(), r.clone()); let (src, dest) = describe(&r); view! { <tr>
+                    <thead><tr><th>"#"</th><th>{t("rules.col_rule")}</th><th>{t("rules.col_dest")}</th><th>{t("common.status")}</th><th>{t("common.on")}</th><th></th></tr></thead>
+                    <tbody>{list.rules.into_iter().enumerate().map(|(i, r)| { let (a, b, c, d2, e2, f2) = (r.clone(), r.clone(), r.clone(), r.clone(), r.clone(), r.clone()); let src = source(&r); view! { <tr>
                         <td class="muted mono">{i + 1}</td>
                         <td><span class="cell-main" style="overflow-wrap:anywhere">{if r.description.is_empty() { src.clone() } else { r.description.clone() }}</span><div class="cell-sub" style="overflow-wrap:anywhere">{src}</div></td>
-                        <td class="mono" style="font-size:13.5px;overflow-wrap:anywhere;max-width:320px">{dest}</td>
+                        <td class="mono" style="font-size:13.5px;overflow-wrap:anywhere;max-width:320px">{move || dest(&f2)}</td>
                         <td><span class="badge badge--plain mono">{r.status_code}</span></td>
-                        <td><span class="switch"><input type="checkbox" role="switch" aria-label="Enable rule" prop:checked=r.enabled on:change=move |ev| toggle(a.clone(), event_target_checked(&ev))/></span></td>
+                        <td><span class="switch"><input type="checkbox" role="switch" aria-label=t("rules.enable_aria") prop:checked=r.enabled on:change=move |ev| toggle(a.clone(), event_target_checked(&ev))/></span></td>
                         <td class="cell-actions">
-                            <button class="btn btn--icon" aria-label="Move up" disabled=(i == 0) on:click=move |_| mv(b.clone(), i as u32)><Icon name="arrow-up" small=true/></button>
-                            <button class="btn btn--icon" aria-label="Move down" disabled=(i + 1 >= n) on:click=move |_| mv(c.clone(), i as u32 + 2)><Icon name="arrow-down" small=true/></button>
-                            <button class="btn btn--icon" aria-label="Edit rule" on:click=move |_| { status.set(String::new()); sample.set(String::new()); draft.set(from_rule(&d2)); check_dns(); open.set(true); }><Icon name="edit" small=true/></button>
-                            <button class="btn btn--icon" aria-label="Delete rule" on:click=move |_| { del.set(Some(e2.clone())); del_open.set(true); }><Icon name="trash" small=true/></button>
+                            <button class="btn btn--icon" aria-label=t("rules.move_up") disabled=(i == 0) on:click=move |_| mv(b.clone(), i as u32)><Icon name="arrow-up" small=true/></button>
+                            <button class="btn btn--icon" aria-label=t("rules.move_down") disabled=(i + 1 >= n) on:click=move |_| mv(c.clone(), i as u32 + 2)><Icon name="arrow-down" small=true/></button>
+                            <button class="btn btn--icon" aria-label=t("rules.edit_aria") on:click=move |_| { status.set(String::new()); sample.set(String::new()); draft.set(from_rule(&d2)); check_dns(); open.set(true); }><Icon name="edit" small=true/></button>
+                            <button class="btn btn--icon" aria-label=t("rules.delete_aria") on:click=move |_| { del.set(Some(e2.clone())); del_open.set(true); }><Icon name="trash" small=true/></button>
                         </td></tr> }}).collect_view()}</tbody></table></div> }.into_any()
             })}
         </section>
 
-        <Drawer open title=Signal::derive(move || if draft.with(|d| d.id.is_some()) { "Edit redirect".to_string() } else { "New redirect".to_string() }) sub=String::new() wide=true>
+        <Drawer open title=Signal::derive(move || ts(if draft.with(|d| d.id.is_some()) { "rules.edit_title" } else { "rules.new_title" })) sub=String::new() wide=true>
             <form class="drawer__body" on:submit=submit>
-                <div class="tabs" role="tablist" aria-label="Editor mode">
-                    <button type="button" role="tab" aria-selected=move || (!draft.with(|d| d.advanced)).to_string() on:click=move |_| draft.update(|d| d.advanced = false)>"Simple"</button>
-                    <button type="button" role="tab" aria-selected=move || draft.with(|d| d.advanced).to_string() on:click=move |_| draft.update(|d| d.advanced = true)>"Expression"</button>
+                <div class="tabs" role="tablist" aria-label=t("rules.mode_aria")>
+                    <button type="button" role="tab" aria-selected=move || (!draft.with(|d| d.advanced)).to_string() on:click=move |_| draft.update(|d| d.advanced = false)>{t("rules.mode_simple")}</button>
+                    <button type="button" role="tab" aria-selected=move || draft.with(|d| d.advanced).to_string() on:click=move |_| draft.update(|d| d.advanced = true)>{t("rules.mode_expr")}</button>
                 </div>
                 <Show when=move || !draft.with(|d| d.advanced) fallback=move || view! {
                     <div class="stack" style="gap:var(--s-4)">
-                        <div class="inline-note"><Icon name="info"/><div>"Write the Cloudflare rule expression yourself. Rules edited here keep everything you type exactly as written."</div></div>
-                        <Field label="Name (optional)"><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.adv_name.clone()) on:input=move |e| draft.update(|d| d.adv_name = event_target_value(&e))/></Field>
-                        <Field label="When incoming requests match" hint="Example: (http.host eq &quot;old.example.com&quot; and starts_with(http.request.uri.path, &quot;/blog&quot;))"><textarea class="textarea input--mono" rows="4" prop:value=move || draft.with(|d| d.expression.clone()) on:input=move |e| draft.update(|d| d.expression = event_target_value(&e))></textarea></Field>
+                        <div class="inline-note"><Icon name="info"/><div>{t("rules.adv_note")}</div></div>
+                        <Field label=t("rules.f_name")><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.adv_name.clone()) on:input=move |e| draft.update(|d| d.adv_name = event_target_value(&e))/></Field>
+                        <Field label=t("rules.f_when") hint=t("rules.f_when_hint")><textarea class="textarea input--mono" rows="4" prop:value=move || draft.with(|d| d.expression.clone()) on:input=move |e| draft.update(|d| d.expression = event_target_value(&e))></textarea></Field>
                         <div class="form-grid">
-                            <Field label="Destination type"><select class="select" prop:value=move || if draft.with(|d| d.dynamic) { "dynamic" } else { "static" } on:change=move |e| draft.update(|d| d.dynamic = event_target_value(&e) == "dynamic")>
-                                <option value="static" selected=move || !draft.with(|d| d.dynamic)>"Static URL"</option><option value="dynamic" selected=move || draft.with(|d| d.dynamic)>"Dynamic expression"</option></select></Field>
-                            <Field label="Status"><select class="select" prop:value=move || draft.with(|d| d.adv_status.to_string()) on:change=move |e| draft.update(|d| d.adv_status = event_target_value(&e).parse().unwrap_or(301))>
+                            <Field label=t("rules.f_dest_type")><select class="select" prop:value=move || if draft.with(|d| d.dynamic) { "dynamic" } else { "static" } on:change=move |e| draft.update(|d| d.dynamic = event_target_value(&e) == "dynamic")>
+                                <option value="static" selected=move || !draft.with(|d| d.dynamic)>{t("rules.dest_static")}</option><option value="dynamic" selected=move || draft.with(|d| d.dynamic)>{t("rules.dest_dyn")}</option></select></Field>
+                            <Field label=t("rules.f_status")><select class="select" prop:value=move || draft.with(|d| d.adv_status.to_string()) on:change=move |e| draft.update(|d| d.adv_status = event_target_value(&e).parse().unwrap_or(301))>
                                 {redirect::STATUS_CODES.iter().map(|c| view! { <option value=c.to_string() selected=move || draft.with(|d| d.adv_status == *c)>{*c}</option> }).collect_view()}</select></Field>
-                            <Field label="Destination (URL or expression)" class="span-2"><input class="input input--mono" prop:value=move || draft.with(|d| d.target.clone()) on:input=move |e| draft.update(|d| d.target = event_target_value(&e))/></Field>
-                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.adv_preserve_query) on:change=move |e| draft.update(|d| d.adv_preserve_query = event_target_checked(&e))/>"Keep the query string"</label>
-                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.adv_enabled) on:change=move |e| draft.update(|d| d.adv_enabled = event_target_checked(&e))/>"Enabled"</label>
+                            <Field label=t("rules.f_dest_adv") class="span-2"><input class="input input--mono" prop:value=move || draft.with(|d| d.target.clone()) on:input=move |e| draft.update(|d| d.target = event_target_value(&e))/></Field>
+                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.adv_preserve_query) on:change=move |e| draft.update(|d| d.adv_preserve_query = event_target_checked(&e))/>{t("rules.keep_query")}</label>
+                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.adv_enabled) on:change=move |e| draft.update(|d| d.adv_enabled = event_target_checked(&e))/>{t("common.enabled")}</label>
                         </div>
                     </div>
                 }>
                     <div class="form-grid">
-                        <Field label="Name (optional)" class="span-2"><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.simple.description.clone()) on:input=move |e| draft.update(|d| d.simple.description = event_target_value(&e))/></Field>
-                        <Field label="Source host" hint="Use *.example.com to match every subdomain."><input class="input" placeholder="old.example.com" prop:value=move || draft.with(|d| d.simple.host.clone()) on:input=move |e| draft.update(|d| d.simple.host = event_target_value(&e)) on:blur=move |_| check_dns() autocomplete="off"/>
+                        <Field label=t("rules.f_name") class="span-2"><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.simple.description.clone()) on:input=move |e| draft.update(|d| d.simple.description = event_target_value(&e))/></Field>
+                        <Field label=t("rules.f_host") hint=t("rules.f_host_hint")><input class="input" placeholder="old.example.com" prop:value=move || draft.with(|d| d.simple.host.clone()) on:input=move |e| draft.update(|d| d.simple.host = event_target_value(&e)) on:blur=move |_| check_dns() autocomplete="off"/>
                             <ZoneHint hostname=Signal::derive(move || draft.with(|d| if d.advanced { String::new() } else { d.simple.host.clone() })) selected=zone/></Field>
-                        <Field label="Path">
+                        <Field label=t("rules.f_path")>
                             <div class="row" style="flex-wrap:nowrap">
-                                <select class="select" style="width:150px;flex:none" aria-label="Path match" prop:value=move || match draft.with(|d| d.simple.path_match) { PathMatch::Any => "any", PathMatch::Exact => "exact", PathMatch::Prefix => "prefix" } on:change=move |e| draft.update(|d| d.simple.path_match = match event_target_value(&e).as_str() { "exact" => PathMatch::Exact, "prefix" => PathMatch::Prefix, _ => PathMatch::Any })>
-                                    <option value="any">"Any path"</option><option value="exact">"Exactly"</option><option value="prefix">"Starts with"</option></select>
+                                <select class="select path-match" aria-label=t("rules.path_aria") prop:value=move || match draft.with(|d| d.simple.path_match) { PathMatch::Any => "any", PathMatch::Exact => "exact", PathMatch::Prefix => "prefix" } on:change=move |e| draft.update(|d| d.simple.path_match = match event_target_value(&e).as_str() { "exact" => PathMatch::Exact, "prefix" => PathMatch::Prefix, _ => PathMatch::Any })>
+                                    <option value="any">{t("rules.path_any")}</option><option value="exact">{t("rules.path_exact")}</option><option value="prefix">{t("rules.path_prefix")}</option></select>
                                 <input class="input input--mono" placeholder="/blog" disabled=move || draft.with(|d| d.simple.path_match == PathMatch::Any) prop:value=move || draft.with(|d| d.simple.path.clone()) on:input=move |e| draft.update(|d| d.simple.path = event_target_value(&e))/>
                             </div>
                         </Field>
-                        <Field label="Destination URL" class="span-2"><input class="input input--mono" placeholder="https://new.example.com" prop:value=move || draft.with(|d| d.simple.target_url.clone()) on:input=move |e| draft.update(|d| d.simple.target_url = event_target_value(&e)) autocomplete="off"/></Field>
-                        <Field label="Status"><select class="select" prop:value=move || draft.with(|d| d.simple.status_code.to_string()) on:change=move |e| draft.update(|d| d.simple.status_code = event_target_value(&e).parse().unwrap_or(301))>
-                            {redirect::STATUS_CODES.iter().map(|c| view! { <option value=c.to_string() selected=move || draft.with(|d| d.simple.status_code == *c)>{format!("{c} {}", match c { 301 => "permanent", 302 => "temporary", 307 => "temporary, keeps method", _ => "permanent, keeps method" })}</option> }).collect_view()}</select></Field>
+                        <Field label=t("rules.f_dest_url") class="span-2"><input class="input input--mono" placeholder="https://new.example.com" prop:value=move || draft.with(|d| d.simple.target_url.clone()) on:input=move |e| draft.update(|d| d.simple.target_url = event_target_value(&e)) autocomplete="off"/></Field>
+                        <Field label=t("rules.f_status")><select class="select" prop:value=move || draft.with(|d| d.simple.status_code.to_string()) on:change=move |e| draft.update(|d| d.simple.status_code = event_target_value(&e).parse().unwrap_or(301))>
+                            {redirect::STATUS_CODES.iter().map(|c| view! { <option value=c.to_string() selected=move || draft.with(|d| d.simple.status_code == *c)>{move || ts(match c { 301 => "rules.st_301", 302 => "rules.st_302", 307 => "rules.st_307", _ => "rules.st_308" })}</option> }).collect_view()}</select></Field>
                         <div class="stack" style="gap:var(--s-2);justify-content:flex-end">
-                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.simple.preserve_path) on:change=move |e| draft.update(|d| d.simple.preserve_path = event_target_checked(&e))/>"Keep the path"</label>
-                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.simple.preserve_query) on:change=move |e| draft.update(|d| d.simple.preserve_query = event_target_checked(&e))/>"Keep the query string"</label>
-                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.simple.enabled) on:change=move |e| draft.update(|d| d.simple.enabled = event_target_checked(&e))/>"Enabled"</label>
+                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.simple.preserve_path) on:change=move |e| draft.update(|d| d.simple.preserve_path = event_target_checked(&e))/>{t("rules.keep_path")}</label>
+                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.simple.preserve_query) on:change=move |e| draft.update(|d| d.simple.preserve_query = event_target_checked(&e))/>{t("rules.keep_query")}</label>
+                            <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.simple.enabled) on:change=move |e| draft.update(|d| d.simple.enabled = event_target_checked(&e))/>{t("common.enabled")}</label>
                         </div>
                     </div>
-                    {move || warns().into_iter().map(|(block, m)| view! { <div class=if block { "inline-note inline-note--bad" } else { "inline-note inline-note--warn" }><Icon name="alert"/><div>{m}</div></div> }).collect_view()}
-                    {move || { let n = dns_note.get(); (!n.is_empty()).then(|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{n}</div></div> }) }}
+                    {move || warns().into_iter().map(|(block, m)| view! { <div class=if block { "inline-note inline-note--bad" } else { "inline-note inline-note--warn" }><Icon name="alert"/><div>{srv(&m)}</div></div> }).collect_view()}
+                    {move || { let n = dns_note.get(); (!n.is_empty()).then(|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{tx!("rules.dns_note", host = n)}</div></div> }) }}
                     <div class="panel panel__body stack" style="gap:var(--s-3)">
-                        <Field label="Try a URL" hint="See where a visitor would land."><input class="input input--mono" placeholder="https://old.example.com/blog/post?x=1" prop:value=move || sample.get() on:input=move |e| sample.set(event_target_value(&e))/></Field>
-                        {move || preview().map(|r| match r { Ok(u) => view! { <p class="mono" style="font-size:13.5px;overflow-wrap:anywhere"><Icon name="arrow-right" small=true/>" "{u}</p> }.into_any(), Err(m) => view! { <p class="muted" style="font-size:14px">{m}</p> }.into_any() })}
+                        <Field label=t("rules.try_url") hint=t("rules.try_hint")><input class="input input--mono" placeholder="https://old.example.com/blog/post?x=1" prop:value=move || sample.get() on:input=move |e| sample.set(event_target_value(&e))/></Field>
+                        {move || preview().map(|r| match r { Ok(u) => view! { <p class="mono" style="font-size:13.5px;overflow-wrap:anywhere"><Icon name="arrow-right" small=true/>" "{u}</p> }.into_any(), Err(m) => view! { <p class="muted" style="font-size:14px">{srv(&m)}</p> }.into_any() })}
                     </div>
                 </Show>
-                <p class="form-status" role="status" style="color:var(--bad)">{move || status.get()}</p>
+                <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&status.get())}</p>
                 <div class="drawer__foot" style="margin:auto calc(-1 * var(--s-5)) calc(-1 * var(--s-5))">
-                    <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>"Cancel"</button>
-                    <button type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>"Save redirect"</button>
+                    <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
+                    <button type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("rules.save")}</button>
                 </div>
             </form>
         </Drawer>
-        <Confirm open=del_open title="Delete this redirect?" confirm="Delete redirect" danger=true pending=busy on_confirm=do_delete>
-            <p>"Visitors will no longer be redirected by "<b>{move || del.get().map(|r| if r.description.is_empty() { describe(&r).0 } else { r.description }).unwrap_or_default()}</b>". Other rules are untouched."</p>
+        <Confirm open=del_open title=t("rules.del_title") confirm=t("rules.del_confirm") danger=true pending=busy on_confirm=do_delete>
+            <p>{t("rules.del_body_a")}<b>{move || del.get().map(|r| if r.description.is_empty() { source(&r) } else { r.description }).unwrap_or_default()}</b>{t("rules.del_body_b")}</p>
         </Confirm>
     }
 }
