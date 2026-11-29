@@ -2,7 +2,10 @@ use crate::i18n::locales::Entries;
 
 pub const ENTRIES: Entries = &[
     ("dns.title", "DNS"),
-    ("dns.sub", "Thêm, sửa và xóa bản ghi. Thay đổi chỉ áp dụng đúng bản ghi bạn chọn."),
+    (
+        "dns.sub",
+        "Thêm, sửa và xóa bản ghi. Thay đổi chỉ áp dụng đúng bản ghi bạn chọn.",
+    ),
     ("dns.add_record", "Thêm bản ghi"),
     ("dns.search_ph", "Tìm theo tên hoặc nội dung"),
     ("dns.search_aria", "Tìm bản ghi"),
@@ -11,7 +14,10 @@ pub const ENTRIES: Entries = &[
     ("dns.search", "Tìm kiếm"),
     ("dns.records_aria", "Bản ghi DNS"),
     ("dns.empty_title", "Không có bản ghi"),
-    ("dns.empty_body", "Không có gì khớp trong Zone này. Hãy xóa bộ lọc tìm kiếm hoặc thêm bản ghi."),
+    (
+        "dns.empty_body",
+        "Không có gì khớp trong Zone này. Hãy xóa bộ lọc tìm kiếm hoặc thêm bản ghi.",
+    ),
     ("dns.col_type", "Loại"),
     ("dns.col_name", "Tên"),
     ("dns.col_content", "Nội dung"),
@@ -41,7 +47,10 @@ pub const ENTRIES: Entries = &[
     ("dns.add_title", "Thêm bản ghi"),
     ("dns.f_type", "Loại"),
     ("dns.f_name", "Tên"),
-    ("dns.f_name_hint", "Dùng @ cho gốc của Zone. Tên được tính tương đối so với Zone."),
+    (
+        "dns.f_name_hint",
+        "Dùng @ cho gốc của Zone. Tên được tính tương đối so với Zone.",
+    ),
     ("dns.f_name_ph", "@ hoặc www"),
     ("dns.f_priority", "Độ ưu tiên"),
     ("dns.f_weight", "Trọng số"),
@@ -63,6 +72,9 @@ pub const ENTRIES: Entries = &[
     ("dns.deleted", "Đã xóa bản ghi DNS"),
     ("dns.del_title", "Xóa bản ghi này?"),
     ("dns.del_confirm", "Xóa bản ghi"),
-    ("dns.del_body", "sẽ không còn phân giải. Chỉ bản ghi này bị xóa."),
+    (
+        "dns.del_body",
+        "sẽ không còn phân giải. Chỉ bản ghi này bị xóa.",
+    ),
     ("dns.err_number", "{label} phải là một số."),
 ];

@@ -1,6 +1,6 @@
 use crate::api::*;
 use crate::components::*;
-use crate::i18n::{srv, t, td, ts, t as tt};
+use crate::i18n::{srv, t, t as tt, td, ts};
 use crate::logic::{
     ingress, install,
     install::{Arch, Os},

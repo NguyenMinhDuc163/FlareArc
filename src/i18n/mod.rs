@@ -425,9 +425,12 @@ pub fn fmt_datetime(iso: &str) -> String {
     if b.len() < 16 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' {
         return iso.to_string();
     }
-    let (Some(year), Some(mm), Some(dd), Some(hm)) =
-        (iso.get(0..4), iso.get(5..7), iso.get(8..10), iso.get(11..16))
-    else {
+    let (Some(year), Some(mm), Some(dd), Some(hm)) = (
+        iso.get(0..4),
+        iso.get(5..7),
+        iso.get(8..10),
+        iso.get(11..16),
+    ) else {
         return iso.to_string();
     };
     let month = match mm.parse::<usize>() {
@@ -464,11 +467,10 @@ fn parse_tpl(key: &'static str, text: &'static str) -> Tpl {
     let mut names = Vec::new();
     let mut rest = text;
     loop {
-        match rest.find('{').and_then(|s| {
-            rest[s + 1..]
-                .find('}')
-                .map(|e| (s, s + 1 + e))
-        }) {
+        match rest
+            .find('{')
+            .and_then(|s| rest[s + 1..].find('}').map(|e| (s, s + 1 + e)))
+        {
             Some((s, e)) => {
                 parts.push(&rest[..s]);
                 names.push(&rest[s + 1..e]);
@@ -605,7 +607,10 @@ mod tests {
     #[test]
     fn interpolates_variables() {
         let a = [("n", "3".to_string()), ("name", "web".to_string())];
-        assert_eq!(interpolate("{n} tunnels for {name}", &a), "3 tunnels for web");
+        assert_eq!(
+            interpolate("{n} tunnels for {name}", &a),
+            "3 tunnels for web"
+        );
         assert_eq!(interpolate("keep {unknown}", &a), "keep {unknown}");
         assert_eq!(interpolate("open { brace", &a), "open { brace");
     }
@@ -614,7 +619,10 @@ mod tests {
     fn formats_numbers_and_dates_for_default_language() {
         assert_eq!(fmt_num(1234567), "1,234,567");
         assert_eq!(fmt_num(12), "12");
-        assert_eq!(fmt_datetime("2026-11-29T08:12:44Z"), "29 Nov 2026, 08:12 UTC");
+        assert_eq!(
+            fmt_datetime("2026-11-29T08:12:44Z"),
+            "29 Nov 2026, 08:12 UTC"
+        );
         assert_eq!(fmt_datetime("soon"), "soon");
     }
 
@@ -639,11 +647,22 @@ mod tests {
         for lang in Lang::ALL {
             let d = &dicts()[lang.index()];
             for (key, text) in en.iter() {
-                let other = d.get(key).unwrap_or_else(|| panic!("{} missing key {key}", lang.code()));
-                assert_eq!(vars(text), vars(other), "variables differ for {key} in {}", lang.code());
+                let other = d
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{} missing key {key}", lang.code()));
+                assert_eq!(
+                    vars(text),
+                    vars(other),
+                    "variables differ for {key} in {}",
+                    lang.code()
+                );
             }
             for key in d.keys() {
-                assert!(en.contains_key(key), "{} has unknown key {key}", lang.code());
+                assert!(
+                    en.contains_key(key),
+                    "{} has unknown key {key}",
+                    lang.code()
+                );
             }
         }
     }

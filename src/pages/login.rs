@@ -1,5 +1,6 @@
 use crate::components::*;
 use crate::i18n::t;
+use leptos::prelude::*;
 use leptos_meta::Title;
 use leptos_router::hooks::use_query_map;
 

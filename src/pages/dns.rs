@@ -293,7 +293,7 @@ pub fn DnsPage() -> impl IntoView {
                                 {["issue", "issuewild", "iodef"].into_iter().map(|t| view! { <option value=t selected=move || form.with(|f| f.caa_tag == t)>{t}</option> }).collect_view()}</select></Field>
                             <Field label=t("dns.f_value") class="span-2"><input class="input" placeholder="letsencrypt.org" prop:value=move || form.with(|f| f.caa_value.clone()) on:input=move |e| form.update(|f| f.caa_value = event_target_value(&e))/></Field>
                         }.into_any(),
-                        _ => { let t = rt.clone(); let label = match t.as_str() { "A" => "dns.f_ipv4", "AAAA" => "dns.f_ipv6", "CNAME" | "NS" => "dns.f_target", "MX" => "dns.f_mail", _ => "dns.f_content" }; let is_txt = t == "TXT"; let is_mx = t == "MX"; view! {
+                        _ => { let ty = rt.clone(); let label = match ty.as_str() { "A" => "dns.f_ipv4", "AAAA" => "dns.f_ipv6", "CNAME" | "NS" => "dns.f_target", "MX" => "dns.f_mail", _ => "dns.f_content" }; let is_txt = ty == "TXT"; let is_mx = ty == "MX"; view! {
                             <Field label=t(label) class="span-2">
                                 {if is_txt { view! { <textarea class="textarea input--mono" rows="3" prop:value=move || form.with(|f| f.content.clone()) on:input=move |e| form.update(|f| f.content = event_target_value(&e))></textarea> }.into_any() }
                                 else { view! { <input class="input input--mono" prop:value=move || form.with(|f| f.content.clone()) on:input=move |e| form.update(|f| f.content = event_target_value(&e)) autocomplete="off"/> }.into_any() }}

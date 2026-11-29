@@ -208,37 +208,37 @@ pub fn PolicyEditor(
         });
     };
     view! {
-        <form class="stack" on:submit=submit>
-            <div class="form-grid">
-                <Field label=t("access.policy.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
-                <Field label=t("access.policy.f_action")>
-                    <select class="select" prop:value=move || decision.get() on:change=move |e| decision.set(event_target_value(&e))>
-                        {["allow", "deny", "bypass", "non_identity"].into_iter().map(|d| view! { <option value=d selected=move || decision.get() == d>{move || td("access.decision", d)}</option> }).collect_view()}
-                    </select>
-                </Field>
-            </div>
-            <p class="muted" style="font-size:14px">{move || match decision.get().as_str() {
-                "allow" => ts("access.policy.hint_allow"),
-"deny" => ts("access.policy.hint_deny"),
-"bypass" => ts("access.policy.hint_bypass"),
-_ => ts("access.policy.hint_service"),
-            }}</p>
-            <SelectorList title=t("access.sel.include") hint=t("access.sel.include_hint") rows=inc raws=inc_raw next lookups=lookups.get_value()/>
-            <SelectorList title=t("access.sel.require") hint=t("access.sel.require_hint") rows=req raws=req_raw next lookups=lookups.get_value()/>
-            <SelectorList title=t("access.sel.exclude") hint=t("access.sel.exclude_hint") rows=exc raws=exc_raw next lookups=lookups.get_value()/>
-            <Show when=opens>
-                <div class="inline-note inline-note--warn"><Icon name="alert"/><div>
-                    <p>{t("access.policy.open_warn")}</p>
-                    <label class="check" style="margin-top:var(--s-2)"><input type="checkbox" on:change=move |e| confirm_open.set(event_target_checked(&e))/>{t("access.policy.open_confirm")}</label>
-                </div></div>
-            </Show>
-            <p class="form-status" role="status" style="color:var(--bad)">{move || { let l = local_err.get(); if l.is_empty() { srv(&error.get()) } else { l } }}</p>
-            <div class="actions">
-                <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{move || label.get()}</button>
-                <button class="btn btn--secondary" type="button" on:click=move |_| on_cancel.run(())>{t("common.cancel")}</button>
-            </div>
-        </form>
-    }
+            <form class="stack" on:submit=submit>
+                <div class="form-grid">
+                    <Field label=t("access.policy.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
+                    <Field label=t("access.policy.f_action")>
+                        <select class="select" prop:value=move || decision.get() on:change=move |e| decision.set(event_target_value(&e))>
+                            {["allow", "deny", "bypass", "non_identity"].into_iter().map(|d| view! { <option value=d selected=move || decision.get() == d>{move || td("access.decision", d)}</option> }).collect_view()}
+                        </select>
+                    </Field>
+                </div>
+                <p class="muted" style="font-size:14px">{move || match decision.get().as_str() {
+                    "allow" => ts("access.policy.hint_allow"),
+    "deny" => ts("access.policy.hint_deny"),
+    "bypass" => ts("access.policy.hint_bypass"),
+    _ => ts("access.policy.hint_service"),
+                }}</p>
+                <SelectorList title=t("access.sel.include") hint=t("access.sel.include_hint") rows=inc raws=inc_raw next lookups=lookups.get_value()/>
+                <SelectorList title=t("access.sel.require") hint=t("access.sel.require_hint") rows=req raws=req_raw next lookups=lookups.get_value()/>
+                <SelectorList title=t("access.sel.exclude") hint=t("access.sel.exclude_hint") rows=exc raws=exc_raw next lookups=lookups.get_value()/>
+                <Show when=opens>
+                    <div class="inline-note inline-note--warn"><Icon name="alert"/><div>
+                        <p>{t("access.policy.open_warn")}</p>
+                        <label class="check" style="margin-top:var(--s-2)"><input type="checkbox" on:change=move |e| confirm_open.set(event_target_checked(&e))/>{t("access.policy.open_confirm")}</label>
+                    </div></div>
+                </Show>
+                <p class="form-status" role="status" style="color:var(--bad)">{move || { let l = local_err.get(); if l.is_empty() { srv(&error.get()) } else { l } }}</p>
+                <div class="actions">
+                    <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{move || label.get()}</button>
+                    <button class="btn btn--secondary" type="button" on:click=move |_| on_cancel.run(())>{t("common.cancel")}</button>
+                </div>
+            </form>
+        }
 }
 
 #[component]

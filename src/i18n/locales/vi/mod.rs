@@ -1,22 +1,22 @@
 //! VI catalogue. One file per area; keys are prefixed with the area name.
 
+mod access;
+mod checks;
 mod common;
+mod deploy;
+mod dns;
 mod login;
 mod overview;
-mod tunnels;
-mod access;
-mod dns;
 mod rules;
-mod deploy;
-mod ssh;
 mod settings;
-mod checks;
-mod srv_core;
-mod srv_tunnels;
 mod srv_access;
-mod srv_dns;
-mod srv_deploy;
 mod srv_checks;
+mod srv_core;
+mod srv_deploy;
+mod srv_dns;
+mod srv_tunnels;
+mod ssh;
+mod tunnels;
 
 use super::Entries;
 
@@ -39,4 +39,3 @@ pub const ALL: &[Entries] = &[
     srv_deploy::ENTRIES,
     srv_checks::ENTRIES,
 ];
-

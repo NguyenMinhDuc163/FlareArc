@@ -2,7 +2,10 @@ use crate::i18n::locales::Entries;
 
 pub const ENTRIES: Entries = &[
     ("dns.title", "DNS"),
-    ("dns.sub", "Add, edit and remove records. Changes apply to exactly the record you pick."),
+    (
+        "dns.sub",
+        "Add, edit and remove records. Changes apply to exactly the record you pick.",
+    ),
     ("dns.add_record", "Add record"),
     ("dns.search_ph", "Search name or content"),
     ("dns.search_aria", "Search records"),
@@ -11,7 +14,10 @@ pub const ENTRIES: Entries = &[
     ("dns.search", "Search"),
     ("dns.records_aria", "DNS records"),
     ("dns.empty_title", "No records"),
-    ("dns.empty_body", "Nothing matches in this zone. Clear the search or add a record."),
+    (
+        "dns.empty_body",
+        "Nothing matches in this zone. Clear the search or add a record.",
+    ),
     ("dns.col_type", "Type"),
     ("dns.col_name", "Name"),
     ("dns.col_content", "Content"),
@@ -41,7 +47,10 @@ pub const ENTRIES: Entries = &[
     ("dns.add_title", "Add record"),
     ("dns.f_type", "Type"),
     ("dns.f_name", "Name"),
-    ("dns.f_name_hint", "Use @ for the zone root. Names are relative to the zone."),
+    (
+        "dns.f_name_hint",
+        "Use @ for the zone root. Names are relative to the zone.",
+    ),
     ("dns.f_name_ph", "@ or www"),
     ("dns.f_priority", "Priority"),
     ("dns.f_weight", "Weight"),
@@ -63,6 +72,9 @@ pub const ENTRIES: Entries = &[
     ("dns.deleted", "DNS record deleted"),
     ("dns.del_title", "Delete this record?"),
     ("dns.del_confirm", "Delete record"),
-    ("dns.del_body", "will stop resolving. Only this record is removed."),
+    (
+        "dns.del_body",
+        "will stop resolving. Only this record is removed.",
+    ),
     ("dns.err_number", "{label} must be a number."),
 ];

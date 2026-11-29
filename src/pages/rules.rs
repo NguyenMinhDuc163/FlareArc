@@ -218,7 +218,11 @@ pub fn RulesPage() -> impl IntoView {
             busy,
             async move { redirect_enable(c, z, r.id, on).await },
             move |_| {
-                app.ok(&ts(if on { "rules.enabled" } else { "rules.disabled" }));
+                app.ok(&ts(if on {
+                    "rules.enabled"
+                } else {
+                    "rules.disabled"
+                }));
                 rules.refetch();
             },
         );
