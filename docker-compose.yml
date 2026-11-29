@@ -1,7 +1,7 @@
 services:
   flarearc:
-    build: .
-    image: flarearc:latest
+    image: nguyenduc1603/flarearc:latest
+    pull_policy: always
     container_name: flarearc
     restart: unless-stopped
     env_file: .env

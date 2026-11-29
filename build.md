@@ -54,12 +54,28 @@ cargo test --locked --no-default-features --features ssr
 cargo fmt --all
 ```
 
-## Docker
+## Docker (chạy image từ Docker Hub)
 
 ```bash
-docker compose up -d --build
+docker compose pull && docker compose up -d
 docker compose logs -f
 docker compose down
 ```
 
-Cổng `127.0.0.1:8080`.
+Cổng `127.0.0.1:8080`. Compose lấy `nguyenduc1603/flarearc:latest`.
+
+## Build và push image (GitHub Actions)
+
+Workflow `.github/workflows/docker.yml` tự chạy khi push lên `main` (bỏ qua thay đổi chỉ có file `.md`) và khi push tag `v*`. Mỗi lần push `:latest` và `:sha-<commit>`; tag `v*` thêm `:<tag>`. Chạy tay: tab Actions → docker → Run workflow.
+
+Cần secret `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN` trong Settings → Secrets and variables → Actions.
+
+```bash
+git add -A && git commit -m "..." && git push origin main
+```
+
+Cập nhật bản mới trên máy chạy:
+
+```bash
+docker compose pull && docker compose up -d
+```
