@@ -66,7 +66,7 @@ Cổng `127.0.0.1:8080`. Compose lấy `nguyenduc1603/flarearc:latest`.
 
 ## Build và push image (GitHub Actions)
 
-Workflow `.github/workflows/ci.yml` tự chạy khi push lên `main` (bỏ qua thay đổi chỉ có file `.md`) và khi push tag `v*`. Mỗi lần push `:latest` và `:sha-<commit>`; tag `v*` thêm `:<tag>`. Chạy tay: tab Actions → ci → Run workflow.
+Workflow `.github/workflows/ci.yml` (job `test` rồi job `image`) tự chạy khi push lên `main` (bỏ qua thay đổi chỉ có file `.md`) và khi push tag `v*`. Mỗi lần push `:latest` và `:sha-<commit>`; tag `v*` thêm `:<tag>`. Chạy tay: tab Actions → ci → Run workflow.
 
 Cần secret `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN` trong Settings → Secrets and variables → Actions.
 
@@ -79,3 +79,5 @@ Cập nhật bản mới trên máy chạy:
 ```bash
 docker compose pull && docker compose up -d
 ```
+
+Job `image` build Rust ngay trên runner (có cache, lần sau chỉ biên dịch phần thay đổi) rồi đóng gói bằng `Dockerfile.ci`. `Dockerfile` là bản tự build từ source, dùng khi muốn build image ở máy.

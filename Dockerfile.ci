@@ -1,0 +1,19 @@
+# Packages binaries that CI already built (see .github/workflows/ci.yml).
+# For a self-contained build from source, use ./Dockerfile instead.
+# The runner and this base are both Ubuntu 24.04, so the glibc versions match.
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin flarearc
+WORKDIR /app
+COPY dist/flarearc /app/flarearc
+COPY dist/site /app/site
+ENV LEPTOS_OUTPUT_NAME=flarearc \
+    LEPTOS_SITE_ROOT=/app/site \
+    LEPTOS_SITE_PKG_DIR=pkg \
+    LEPTOS_SITE_ADDR=0.0.0.0:8080 \
+    LEPTOS_ENV=PROD \
+    RUST_LOG=info
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["/app/flarearc"]

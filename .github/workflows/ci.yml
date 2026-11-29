@@ -15,6 +15,7 @@ on:
 env:
   IMAGE: nguyenduc1603/flarearc
   CARGO_TERM_COLOR: always
+  CARGO_LEPTOS_VERSION: "0.3.12"
 
 permissions:
   contents: read
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   test:
     name: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +38,8 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test
 
       - name: Format
         run: cargo fmt --all -- --check
@@ -50,16 +53,56 @@ jobs:
   image:
     name: build and push image
     needs: test
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      # Caches target/ and ~/.cargo/bin (cargo-leptos is compiled once, then reused).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+          cache-bin: "true"
+
+      # wasm-bindgen and wasm-opt that cargo-leptos downloads.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/cargo-leptos
+          key: cargo-leptos-tools-${{ hashFiles('Cargo.lock') }}
+
+      - name: Install cargo-leptos
+        run: |
+          if ! cargo leptos --version 2>/dev/null | grep -q "${CARGO_LEPTOS_VERSION}"; then
+            cargo install cargo-leptos --version "${CARGO_LEPTOS_VERSION}" --locked
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Front-end assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:assets
+
+      - name: Build server and WASM
+        run: cargo leptos build --release
+
+      - name: Stage files for the image
+        run: |
+          mkdir -p dist
+          cp target/release/flarearc dist/flarearc
+          cp -r target/site dist/site
+
       - uses: docker/setup-buildx-action@v3
 
-      - name: Log in to Docker Hub
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+      - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -76,9 +119,8 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
+          file: Dockerfile.ci
+          push: true
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
