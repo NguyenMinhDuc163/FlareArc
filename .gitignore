@@ -1,0 +1,30 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Node (build-time only)
+node_modules/
+
+# Generated assets (rebuilt by `npm run build:assets`)
+/public/app.css
+/public/js/terminal.js
+/public/js/terminal.js.map
+/public/vendor/xterm.css
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+/secrets/
+*.pem
+*.key
+
+# Taste Skill working data, browser profiles and screenshots
+/.taste-skill/
+/shots/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
