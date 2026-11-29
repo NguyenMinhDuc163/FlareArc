@@ -62,7 +62,7 @@ docker compose logs -f
 docker compose down
 ```
 
-Cổng `127.0.0.1:8080`. Compose lấy `nguyenduc1603/flarearc:latest`.
+Cổng `3334`. Compose lấy `nguyenduc1603/flarearc:1.0.0`.
 
 ## Build và push image (GitHub Actions)
 

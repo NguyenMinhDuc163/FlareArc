@@ -121,7 +121,7 @@ Cookie phiên: `HttpOnly`, `Secure` (khi HTTPS, tên `__Host-flarearc`), `SameSi
 docker compose up -d --build
 ```
 
-Container nghe cổng 8080 và được publish ở `127.0.0.1:8080`. Đặt `cloudflared` hoặc reverse proxy HTTPS phía trước; origin không được mở trực tiếp ra Internet. Image runtime chỉ có binary và thư mục `site`, chạy bằng user không phải root, filesystem chỉ đọc.
+Container nghe cổng 8080 và được publish ở cổng `3334`. Đặt `cloudflared` hoặc reverse proxy HTTPS phía trước; origin không được mở trực tiếp ra Internet. Image runtime chỉ có binary và thư mục `site`, chạy bằng user không phải root, filesystem chỉ đọc.
 
 ### 5. Chạy native
 

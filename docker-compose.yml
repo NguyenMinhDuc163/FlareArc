@@ -1,15 +1,15 @@
 services:
   flarearc:
-    image: nguyenduc1603/flarearc:latest
-    pull_policy: always
+    image: nguyenduc1603/flarearc:1.0.0
+    pull_policy: if_not_present
     container_name: flarearc
     restart: unless-stopped
     env_file: .env
     environment:
       LEPTOS_SITE_ADDR: 0.0.0.0:8080
-    # Publish on loopback only. Put cloudflared or a reverse proxy in front for HTTPS.
+    # Cổng 3334 mở cho máy khác trong mạng. HTTPS: đặt cloudflared hoặc reverse proxy phía trước.
     ports:
-      - "127.0.0.1:8080:8080"
+      - "3334:8080"
     read_only: true
     tmpfs:
       - /tmp
