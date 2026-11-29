@@ -134,10 +134,6 @@ SSH_KNOWN_HOSTS=/run/known_hosts
 - Tunnel quản lý cục bộ (local config) chỉ xem, đổi tên, xóa; không sửa ingress từ xa.
 - Application loại SaaS, bookmark, infrastructure... chỉ đọc và xóa; sửa trong dashboard.
 
-## Chế độ fixture (chỉ để xem giao diện khi phát triển)
-
-Feature `dev-fixture` (không bao giờ nằm trong bản build thường) dựng một API Cloudflare giả cục bộ và route `/dev/login`. Chỉ chạy khi `FLAREARC_DEV_FIXTURE=1` và `APP_ORIGIN` là loopback. Không dùng cho production.
-
 ## Kiểm thử E2E dành cho chủ dự án
 
 1. Đăng ký client, điền `.env`, mở app, cấp quyền. Thử từ chối consent, chọn account, đóng/mở trình duyệt, logout (kiểm tra authorization biến mất trong Cloudflare), restart server phải đăng nhập lại. Thử hai tài khoản trên hai trình duyệt.

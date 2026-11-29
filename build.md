@@ -1,0 +1,65 @@
+# Build và chạy FlareArc
+
+## Cài công cụ (một lần)
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install cargo-leptos --locked
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+sudo apt-get install -y binaryen   # cung cấp wasm-opt
+npm ci
+```
+
+## Build
+
+```bash
+npm run build:assets            # Tailwind, xterm.js, font
+cargo leptos build --release    # server + WASM
+```
+
+## Chạy
+
+```bash
+./target/release/flarearc
+```
+
+Chạy trong thư mục dự án: app đọc `.env` ở thư mục hiện tại (cổng lấy từ `LEPTOS_SITE_ADDR`, hiện là 3333).
+
+Mở https://flarearc.ndtech.io.vn/login (tunnel trỏ tới `http://127.0.0.1:3333`) hoặc http://127.0.0.1:3333/login.
+
+Chạy nền và xem log:
+
+```bash
+nohup ./target/release/flarearc > flarearc.log 2>&1 &
+tail -f flarearc.log
+```
+
+Dừng:
+
+```bash
+pkill -f target/release/flarearc
+```
+
+## Chạy dev (hot reload)
+
+```bash
+npm run watch:css &
+cargo leptos watch
+```
+
+## Test
+
+```bash
+cargo test --locked --no-default-features --features ssr
+cargo fmt --all
+```
+
+## Docker
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+docker compose down
+```
+
+Cổng `127.0.0.1:8080`.

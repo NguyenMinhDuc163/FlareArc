@@ -93,7 +93,14 @@ pub fn DeployPage() -> impl IntoView {
         let i = input();
         let mut v: Vec<(&'static str, String)> = vec![];
         if i.tunnel_id.is_none() {
-            v.push(("Create", format!("Tunnel \"{}\"", i.new_tunnel_name.trim())));
+            v.push((
+                "Create",
+                if i.new_tunnel_name.trim().is_empty() {
+                    "A new tunnel (name it above)".to_string()
+                } else {
+                    format!("Tunnel \"{}\"", i.new_tunnel_name.trim())
+                },
+            ));
         }
         if i.protect {
             if !i.emails.is_empty() || !i.email_domains.is_empty() {

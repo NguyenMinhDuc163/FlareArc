@@ -33,7 +33,7 @@ pub fn LoginPage() -> impl IntoView {
                 <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
                 <nav class="links" aria-label="Page">
                     <a class="link" href="#how">"How access works"</a>
-                    <a class="btn btn--primary btn--sm" href="/auth/login">"Connect"</a>
+                    <a class="btn btn--primary btn--sm" href="/auth/login" rel="external">"Connect"</a>
                 </nav>
             </header>
             <main id="top">
@@ -48,7 +48,7 @@ pub fn LoginPage() -> impl IntoView {
                         </h1>
                         <p class="lead e-up">"FlareArc is a console for people who host their own services behind Cloudflare. Publish a hostname, protect it and point DNS at it in a single pass."</p>
                         <div class="actions e-up">
-                            <a class="btn btn--primary btn--xl" href="/auth/login">"Connect with Cloudflare"<span class="m-arrow"><Icon name="arrow-right"/></span></a>
+                            <a class="btn btn--primary btn--xl" href="/auth/login" rel="external">"Connect with Cloudflare"<span class="m-arrow"><Icon name="arrow-right"/></span></a>
                             <a class="btn btn--secondary btn--xl" href="#how">"See what it can do"</a>
                         </div>
                         <p class="fact e-up"><span>"OAuth 2.0 only"</span><span>"Tokens stay in server memory"</span><span>"No database"</span></p>
@@ -87,7 +87,7 @@ pub fn LoginPage() -> impl IntoView {
                     </div>
                     <div class="how__iris">
                         <p>"While you are connected, the person running this server can act within the permissions you grant. If that is not acceptable, host FlareArc yourself."</p>
-                        <a class="btn btn--primary btn--xl" href="/auth/login">"Connect with Cloudflare"</a>
+                        <a class="btn btn--primary btn--xl" href="/auth/login" rel="external">"Connect with Cloudflare"</a>
                     </div>
                 </section>
             </main>
