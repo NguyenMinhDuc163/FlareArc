@@ -3,7 +3,7 @@ use crate::i18n::locales::Entries;
 pub const ENTRIES: Entries = &[
     ("settings.title", "Cài đặt"),
     ("settings.page_title", "Cài đặt | FlareArc"),
-    ("settings.sub", "Kết nối Cloudflare của bạn, phạm vi truy cập và cách kết thúc kết nối."),
+    ("settings.sub", "Ngôn ngữ và kết nối Cloudflare."),
     ("settings.connection", "Kết nối"),
     ("settings.account", "Tài khoản đang chọn"),
     ("settings.account_id", "ID tài khoản"),
