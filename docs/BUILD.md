@@ -81,3 +81,12 @@ docker compose pull && docker compose up -d
 ```
 
 Job `image` build Rust ngay trên runner (có cache, lần sau chỉ biên dịch phần thay đổi) rồi đóng gói bằng `Dockerfile.ci`. `Dockerfile` là bản tự build từ source, dùng khi muốn build image ở máy.
+
+## GitHub Release
+
+Workflow `.github/workflows/release.yml` tự chạy khi push tag dạng `v*`. Workflow dùng tên tag làm version, tạo GitHub Release, file `linux-amd64.tar.gz` và checksum SHA-256; tag có hậu tố như `v0.1.0-rc.1` được đánh dấu prerelease.
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
