@@ -18,6 +18,7 @@ Chọn account ở góc trên bên trái; mọi màn hình làm việc trên acc
 | **Overview** | Trạng thái kết nối, số tunnel (và bao nhiêu đang healthy), ứng dụng Access, policy, zone; lối tắt tạo mới. Một module lỗi chỉ hiện lỗi ở khung của nó. |
 | **Tunnels** | Xem, tìm, tạo, đổi tên, xóa tunnel (hiện trước các hostname, private route, connector sẽ bị ảnh hưởng). Tab **Install**: lệnh cài `cloudflared` cho Debian/Ubuntu, RHEL/Fedora, Windows, macOS, Docker, Docker Compose, chọn kiến trúc CPU, hiện hoặc copy token khi bạn yêu cầu. **Published routes**: thêm, sửa, xóa, đổi thứ tự hostname → origin (HTTP, HTTPS, SSH, RDP, TCP, VNC), tùy chọn origin nâng cao, xem cấu hình thô, tự tạo CNAME proxied. **Connectors**, **Diagnose**, **Manage**. Tab **Private routes**: CIDR và virtual network. |
 | **Quick Deploy** | Một form: chọn hoặc tạo tunnel, nhập hostname và origin, tùy chọn bảo vệ bằng Access. Thứ tự luôn là tunnel → Access → route → DNS, nên dịch vụ được bảo vệ không bao giờ public trước khi có Access. Có bước kiểm tra trước và báo cáo từng bước. |
+| **Remote Access** | Cấu hình RDP, SSH và VNC cho Windows, Linux hoặc macOS bằng một form. Hỗ trợ browser/native, preview chỉ đọc, tạo Access trước khi publish, hướng dẫn connector/client, nhận diện cấu hình hiện có, chẩn đoán và gỡ an toàn. |
 | **SSH** | Terminal trong trình duyệt tới các đích operator đã cho phép; hoặc mở Browser SSH của Cloudflare. |
 | **Applications** | Access Applications (web, SSH, VNC trong trình duyệt): hostname/đường dẫn, thời hạn phiên, identity provider, App Launcher, gắn policy dùng chung theo thứ tự và policy riêng của app. |
 | **Policies** | Policy dùng chung: Allow, Block, Bypass, Service Auth với Include, Require, Exclude (email, domain email, group, service token, IP, quốc gia). Rule lạ được giữ nguyên. Policy cho phép mọi người hoặc bypass đòi bạn xác nhận. |
@@ -94,6 +95,18 @@ Chọn các scope tương ứng với permission dưới đây (theo schema Open
 | Service tokens | Access: Service Tokens Read |
 | DNS | DNS Read / Write |
 | Single Redirects | Dynamic URL Redirects Read / Write |
+| Remote Access published RDP/SSH/VNC | Cloudflare Tunnel Read / Write, Zone Read, DNS Read / Write, Access: Apps and Policies Read / Write, Access: Organizations, Identity Providers, and Groups Read |
+| Remote Access Browser RDP | Cloudflare One Networks Read / Write và Zero Trust Read / Write cho Infrastructure Targets cùng Gateway Rules |
+
+Remote Access dùng chính OAuth grant của phiên. Sau khi thêm các permission trên vào OAuth client, người dùng hiện tại cần **Disconnect** rồi kết nối lại để consent grant mới. Lấy scope ID thật từ `GET /oauth/scopes` và lưu chúng trong `CF_OAUTH_SCOPES`; không dùng tên permission làm scope ID nếu Cloudflare trả ID khác.
+
+### Remote Access: connector, client và giới hạn
+
+- Nếu tunnel chưa có connector, mở **Manage → Install the connector**, chọn OS/CPU rồi Reveal/Copy lệnh. Token chỉ được lấy theo yêu cầu, không đi qua SSR HTML, log hoặc cache; lệnh phải chạy trên máy có thể truy cập dịch vụ RDP/SSH/VNC.
+- Browser RDP cần Windows, IPv4 LAN thật, VNET/private route, Infrastructure Target và có thể cần Gateway Network rule toàn account (FlareArc luôn preview và yêu cầu xác nhận). Browser SSH/VNC dùng renderer và đăng nhập Access của Cloudflare.
+- Native RDP/SSH/VNC cần `cloudflared` trên máy client; FlareArc sinh lệnh loopback/ProxyCommand nhưng không thu thập credential hệ điều hành.
+- `Configured` chỉ xác nhận cấu hình Cloudflare đã được đọc lại; tunnel healthy không chứng minh dịch vụ từ xa đang online. Dùng **Recheck** và thử **Connect** để kiểm tra end-to-end.
+- Cấu hình nhận diện nhưng không có marker ownership chỉ được hiển thị độc lập; FlareArc không tự sửa hoặc xóa. Khi gỡ thiết bị do FlareArc quản lý, tunnel/connector, VNET, private route, Infrastructure Target và Gateway rule dùng chung được giữ lại mặc định.
 
 Scope bị từ chối hoặc API trả 403: màn hình tương ứng báo thiếu quyền, app không dùng token nào khác thay thế. Muốn thêm quyền thì **Disconnect** rồi kết nối lại để thấy màn hình consent mới.
 

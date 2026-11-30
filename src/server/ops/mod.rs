@@ -7,6 +7,7 @@ pub mod diagnose;
 pub mod dns;
 pub mod preflight;
 pub mod redirects;
+pub mod remote_access;
 pub mod tunnels;
 
 use super::guard::Guard;

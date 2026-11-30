@@ -4,6 +4,7 @@ pub mod dns;
 pub mod login;
 pub mod overview;
 pub mod policies;
+pub mod remote_access;
 pub mod rules;
 pub mod settings;
 pub mod ssh;

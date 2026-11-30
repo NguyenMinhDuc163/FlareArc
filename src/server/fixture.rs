@@ -6,13 +6,13 @@ use super::auth::session_id;
 use super::routes::RouterState;
 use super::vault::Auth;
 use crate::model::AccountInfo;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{any, get};
 use axum::{Json, Router};
 use secrecy::SecretString;
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 use tower_sessions::Session;
 
@@ -28,7 +28,11 @@ pub fn mount(r: Router<RouterState>) -> Router<RouterState> {
         .route("/__fixture/client/v4/{*rest}", any(api))
 }
 
-async fn dev_login(State(s): State<RouterState>, session: Session) -> Response {
+async fn dev_login(
+    State(s): State<RouterState>,
+    Query(query): Query<HashMap<String, String>>,
+    session: Session,
+) -> Response {
     let Ok(sid) = session_id(&session).await else {
         return Redirect::to("/login?e=internal").into_response();
     };
@@ -55,7 +59,12 @@ async fn dev_login(State(s): State<RouterState>, session: Session) -> Response {
     entry
         .authed
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    Redirect::to("/").into_response()
+    let next = query
+        .get("next")
+        .filter(|next| next.starts_with('/') && !next.starts_with("//"))
+        .map(String::as_str)
+        .unwrap_or("/");
+    Redirect::to(next).into_response()
 }
 
 fn env(result: Value) -> Json<Value> {

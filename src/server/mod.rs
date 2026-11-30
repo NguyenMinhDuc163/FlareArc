@@ -27,6 +27,9 @@ pub struct Inner {
     pub cf: cf::Cf,
     pub vault: Vault,
     pub ssh: ssh::SshHub,
+    /// In-process mutation keys for Remote Access. The Cloudflare read-back checks remain the
+    /// authority across restarts or multiple FlareArc instances.
+    pub remote_mutations: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 impl std::ops::Deref for AppState {
@@ -54,6 +57,7 @@ impl AppState {
             cf,
             vault,
             ssh: ssh::SshHub::default(),
+            remote_mutations: std::sync::Mutex::new(std::collections::HashSet::new()),
         })))
     }
 }

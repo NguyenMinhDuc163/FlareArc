@@ -7,6 +7,7 @@ mod deploy;
 mod dns;
 mod login;
 mod overview;
+mod remote_access;
 mod rules;
 mod settings;
 mod srv_access;
@@ -14,6 +15,7 @@ mod srv_checks;
 mod srv_core;
 mod srv_deploy;
 mod srv_dns;
+mod srv_remote;
 mod srv_tunnels;
 mod ssh;
 mod tunnels;
@@ -28,6 +30,7 @@ pub const ALL: &[Entries] = &[
     access::ENTRIES,
     dns::ENTRIES,
     rules::ENTRIES,
+    remote_access::ENTRIES,
     deploy::ENTRIES,
     ssh::ENTRIES,
     settings::ENTRIES,
@@ -36,6 +39,7 @@ pub const ALL: &[Entries] = &[
     srv_tunnels::ENTRIES,
     srv_access::ENTRIES,
     srv_dns::ENTRIES,
+    srv_remote::ENTRIES,
     srv_deploy::ENTRIES,
     srv_checks::ENTRIES,
 ];

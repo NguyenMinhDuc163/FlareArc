@@ -7,6 +7,7 @@ pub mod ingress;
 pub mod install;
 pub mod preflight;
 pub mod redirect;
+pub mod remote_access;
 pub mod selectors;
 pub mod validate;
 pub mod zonematch;

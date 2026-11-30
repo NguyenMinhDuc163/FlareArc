@@ -61,6 +61,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/rules") view=pages::rules::RulesPage/>
                     <Route path=path!("/deploy") view=pages::deploy::DeployPage/>
                     <Route path=path!("/ssh") view=pages::ssh::SshPage/>
+                    <Route path=path!("/remote-access") view=pages::remote_access::RemoteAccessPage/>
                     <Route path=path!("/settings") view=pages::settings::SettingsPage/>
                 </ParentRoute>
             </Routes>
@@ -152,6 +153,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/tunnels"><Icon name="tunnel"/>{t("nav.tunnels")}</A>
                     <A href="/deploy"><Icon name="rocket"/>{t("nav.deploy")}</A>
                     <A href="/ssh"><Icon name="terminal"/>{t("nav.ssh")}</A>
+                    <A href="/remote-access"><Icon name="monitor"/>{t("nav.remote_access")}</A>
                     <div class="nav__label">{t("nav.protect")}</div>
                     <A href="/applications"><Icon name="shield"/>{t("nav.applications")}</A>
                     <A href="/policies"><Icon name="policy"/>{t("nav.policies")}</A>

@@ -369,3 +369,60 @@ pub async fn diagnose_connection(
     let g = guarded!(ctx);
     crate::server::ops::diagnose::run(&g, &tunnel_id, hostname).await
 }
+
+// ----------------------------------------------------------- remote access
+
+#[server(input = Json)]
+pub async fn remote_devices(ctx: Ctx) -> Result<Vec<RemoteDevice>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::remote_access::list(&g).await
+}
+
+#[server(input = Json)]
+pub async fn remote_preview(
+    ctx: Ctx,
+    input: RemoteAccessInput,
+) -> Result<RemoteAccessPlan, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::remote_access::preview(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn remote_deploy(
+    ctx: Ctx,
+    input: RemoteAccessInput,
+) -> Result<RemoteAccessReport, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::remote_access::deploy(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn remote_import(ctx: Ctx) -> Result<Vec<RemoteDevice>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::remote_access::list(&g).await
+}
+
+#[server(input = Json)]
+pub async fn remote_edit_input(ctx: Ctx, group_id: String) -> Result<RemoteAccessInput, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::remote_access::edit_input(&g, &group_id).await
+}
+
+#[server(input = Json)]
+pub async fn remote_remove_preview(
+    ctx: Ctx,
+    group_id: String,
+) -> Result<RemoteRemovePlan, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::remote_access::remove_preview(&g, &group_id).await
+}
+
+#[server(input = Json)]
+pub async fn remote_remove(
+    ctx: Ctx,
+    group_id: String,
+    confirm: bool,
+) -> Result<RemoteAccessReport, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::remote_access::remove(&g, &group_id, confirm).await
+}
