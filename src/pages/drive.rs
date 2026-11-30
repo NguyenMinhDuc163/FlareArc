@@ -303,24 +303,47 @@ pub fn DrivePage() -> impl IntoView {
         },
     );
     let capabilities = Resource::new(
-        move || (app.account().get(), bucket.get(), refresh.get()),
-        move |_| async move {
+        move || (app.account().get(), bucket.get(), refresh.get(), tab.get()),
+        move |(_, _, _, active)| async move {
+            if active != "storage" {
+                return Ok(DriveCapabilities {
+                    can_read: false,
+                    can_write: false,
+                    can_provision_credentials: false,
+                    direct_transfer: false,
+                    managed: false,
+                    public: None,
+                    reason: None,
+                });
+            }
             let value = chosen(buckets, bucket)
                 .ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
             drive_get_capabilities(app.ctx(), value).await
         },
     );
     let metrics = Resource::new(
-        move || (app.account().get(), bucket.get(), refresh.get()),
-        move |_| async move {
+        move || (app.account().get(), bucket.get(), refresh.get(), tab.get()),
+        move |(_, _, _, active)| async move {
+            if active != "storage" {
+                return Ok(StorageMetrics {
+                    bytes: None,
+                    objects: None,
+                    as_of: None,
+                    estimated_standard_usd: None,
+                    scope: "inactive".into(),
+                });
+            }
             let value = chosen(buckets, bucket)
                 .ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
             drive_metrics(app.ctx(), value).await
         },
     );
     let trash = Resource::new(
-        move || (app.account().get(), bucket.get(), refresh.get()),
-        move |_| async move {
+        move || (app.account().get(), bucket.get(), refresh.get(), tab.get()),
+        move |(_, _, _, active)| async move {
+            if active != "trash" {
+                return Ok(vec![]);
+            }
             match chosen(buckets, bucket) {
                 Some(value) => drive_trash(app.ctx(), value).await,
                 None => Ok(vec![]),
@@ -328,8 +351,14 @@ pub fn DrivePage() -> impl IntoView {
         },
     );
     let credentials = Resource::new(
-        move || (app.account().get(), refresh.get()),
-        move |_| drive_credentials(app.ctx()),
+        move || (app.account().get(), refresh.get(), tab.get()),
+        move |(_, _, active)| async move {
+            if active == "api" {
+                drive_credentials(app.ctx()).await
+            } else {
+                Ok(vec![])
+            }
+        },
     );
     let create_folder = move || {
         let name = folder_name.get_untracked();

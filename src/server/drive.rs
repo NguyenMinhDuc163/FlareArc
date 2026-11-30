@@ -265,12 +265,18 @@ async fn s3(g: &Guard, bucket: &BucketRef, write: bool) -> Result<aws_sdk_s3::Cl
 
 pub async fn list_buckets(g: &Guard) -> Result<Vec<BucketInfo>, AppError> {
     let path = format!("/accounts/{}/r2/buckets", g.account);
-    let values = g
+    let result = g
         .app
         .cf
-        .get_all(g.az(), &path, &[])
+        .get_value(g.az(), &path, &[("per_page", "1000".into())])
         .await
         .map_err(|e| g.map(e))?;
+    let values = result
+        .get("buckets")
+        .and_then(Value::as_array)
+        .ok_or_else(|| {
+            AppError::Upstream("Cloudflare returned an invalid R2 bucket list.".into())
+        })?;
     let mut out = Vec::new();
     for v in values {
         let name = v.get("name").and_then(Value::as_str).unwrap_or_default();
