@@ -16,7 +16,7 @@ env:
   CI_BUILD_ENABLED: "true"
   CI_TEST_ENABLED: "false"
   IMAGE: nguyenduc1603/flarearc
-  VERSION: "0.0.6"
+  VERSION: "0.0.8"
   CARGO_TERM_COLOR: always
   CARGO_LEPTOS_VERSION: "0.3.12"
 
