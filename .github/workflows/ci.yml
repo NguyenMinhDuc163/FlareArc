@@ -13,6 +13,8 @@ on:
   workflow_dispatch:
 
 env:
+  CI_BUILD_ENABLED: "true"
+  CI_TEST_ENABLED: "true"
   IMAGE: nguyenduc1603/flarearc
   VERSION: "0.0.5"
   CARGO_TERM_COLOR: always
@@ -26,35 +28,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-#  test:
-#    name: test
-#    runs-on: ubuntu-24.04
-#    timeout-minutes: 30
-#    steps:
-#      - uses: actions/checkout@v4
+  build_switch:
+    name: read build switch
+    runs-on: ubuntu-24.04
+    outputs:
+      build_enabled: ${{ steps.config.outputs.build_enabled }}
+      test_enabled: ${{ steps.config.outputs.test_enabled }}
+    steps:
+      - id: config
+        run: |
+          echo "build_enabled=${CI_BUILD_ENABLED}" >> "$GITHUB_OUTPUT"
+          echo "test_enabled=${CI_TEST_ENABLED}" >> "$GITHUB_OUTPUT"
 
-#      - uses: dtolnay/rust-toolchain@stable
-#        with:
-#          components: rustfmt
-#          targets: wasm32-unknown-unknown
+  test:
+    name: test
+    needs: build_switch
+    if: ${{ needs.build_switch.outputs.test_enabled == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
 
-#      - uses: Swatinem/rust-cache@v2
-#        with:
-#          shared-key: test
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+          targets: wasm32-unknown-unknown
 
-#      - name: Format
-#        run: cargo fmt --all -- --check
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test
 
-#      - name: Unit tests (server)
-#        run: cargo test --locked --no-default-features --features ssr
+      - name: Format
+        run: cargo fmt --all -- --check
 
-#      - name: Compile for the browser (WASM)
-#        run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features hydrate
+      - name: Unit tests (server)
+        run: cargo test --locked --no-default-features --features ssr
+
+      - name: Compile for the browser (WASM)
+        run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features hydrate
 
   image:
     name: build and push image
-#    needs: test
-    if: github.event_name != 'pull_request'
+    needs: build_switch
+    if: ${{ needs.build_switch.outputs.build_enabled == 'true' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
