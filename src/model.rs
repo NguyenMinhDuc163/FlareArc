@@ -565,3 +565,167 @@ pub struct Diagnosis {
     pub hostname: Option<String>,
     pub steps: Vec<DiagStep>,
 }
+
+// ---------------------------------------------------------------- Remote Access
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteOs {
+    Windows,
+    Linux,
+    Macos,
+    #[default]
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteProtocol {
+    Rdp,
+    Ssh,
+    Vnc,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteMode {
+    Browser,
+    Native,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemoteMethodInput {
+    pub protocol: RemoteProtocol,
+    pub mode: RemoteMode,
+    pub hostname: String,
+    pub origin_port: u16,
+    pub local_port: u16,
+    pub username: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RemoteAccessInput {
+    /// Present for edit/resume. New deployments derive a stable id from account, zone and name.
+    pub group_id: Option<String>,
+    pub name: String,
+    pub os: RemoteOs,
+    pub origin_host: String,
+    pub same_machine: bool,
+    pub emails: Vec<String>,
+    pub zone_id: String,
+    pub tunnel_id: Option<String>,
+    pub new_tunnel_name: String,
+    pub virtual_network_id: Option<String>,
+    pub session_duration: String,
+    pub methods: Vec<RemoteMethodInput>,
+    /// Creating the account-wide Gateway allow rule always needs this explicit confirmation.
+    pub confirm_gateway: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteAction {
+    Create,
+    Reuse,
+    Update,
+    Conflict,
+    Skip,
+    Manual,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlannedResource {
+    pub key: String,
+    pub kind: String,
+    pub label: String,
+    pub action: RemoteAction,
+    pub detail: String,
+    pub resource_id: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemoteAccessPlan {
+    pub group_id: String,
+    pub input: RemoteAccessInput,
+    pub zone: ZoneInfo,
+    pub tunnel_id: Option<String>,
+    pub tunnel_name: String,
+    pub resources: Vec<PlannedResource>,
+    pub risks: Vec<String>,
+    pub can_deploy: bool,
+    pub fingerprint: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteStepState {
+    Created,
+    Reused,
+    Updated,
+    Failed,
+    Skipped,
+    Unknown,
+    NeedsAction,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemoteReportStep {
+    pub key: String,
+    pub label: String,
+    pub state: RemoteStepState,
+    pub detail: String,
+    pub resource_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RemoteAccessReport {
+    pub group_id: String,
+    pub ok: bool,
+    pub steps: Vec<RemoteReportStep>,
+    pub device: Option<RemoteDevice>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteConfigState {
+    Ready,
+    WaitingConnector,
+    Partial,
+    Conflict,
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemoteMethodStatus {
+    pub method: RemoteMethodInput,
+    pub state: RemoteConfigState,
+    pub app_id: Option<String>,
+    pub policy_ids: Vec<String>,
+    pub dns_id: Option<String>,
+    pub route_id: Option<String>,
+    pub target_id: Option<String>,
+    pub virtual_network_id: Option<String>,
+    pub connect_url: Option<String>,
+    pub command: Option<String>,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemoteDevice {
+    pub group_id: String,
+    pub name: String,
+    pub os: RemoteOs,
+    pub managed: bool,
+    pub tunnel_id: Option<String>,
+    pub tunnel_name: Option<String>,
+    pub tunnel_status: Option<String>,
+    pub methods: Vec<RemoteMethodStatus>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RemoteRemovePlan {
+    pub group_id: String,
+    pub resources: Vec<PlannedResource>,
+    pub safe: bool,
+    pub detail: String,
+}

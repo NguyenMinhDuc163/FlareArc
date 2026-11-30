@@ -6,6 +6,7 @@
 @import "./i18n/rules.css";
 @import "./i18n/deploy.css";
 @import "./i18n/ssh.css";
+@import "./i18n/remote_access.css";
 @source "../src";
 
 /* =========================================================================

@@ -1,0 +1,50 @@
+.remote-toolbar { display:flex; align-items:center; justify-content:space-between; gap:var(--s-4); padding:var(--s-3); }
+.remote-search { flex:1; max-width:520px; display:flex; align-items:center; gap:var(--s-2); }
+.remote-search .input { border:0; background:transparent; box-shadow:none; }
+.remote-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s-5); }
+.remote-card { display:flex; flex-direction:column; min-width:0; transition:transform var(--m-in) var(--ease),border-color var(--m-in) var(--ease); }
+@media (hover:hover) and (pointer:fine) { .remote-card:hover { transform:translateY(-2px); border-color:var(--line-strong); } }
+.remote-card__head { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:var(--s-3); padding:var(--s-5); border-bottom:1px solid var(--line); }
+.remote-card__head h2 { font-size:19px; }
+.remote-card__head p,.remote-method span { color:var(--muted); font-size:14px; overflow-wrap:anywhere; }
+.remote-os { width:44px; height:44px; display:grid; place-items:center; border:1px solid var(--line-strong); border-radius:var(--r-md); background:color-mix(in srgb,var(--accent) 8%,transparent); color:var(--accent-text); }
+.remote-methods { display:flex; flex-direction:column; }
+.remote-method { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:var(--s-3); align-items:center; padding:var(--s-4) var(--s-5); border-bottom:1px solid var(--line); }
+.remote-method b,.remote-method span { display:block; }
+.remote-card__foot { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-3) var(--s-5); flex-wrap:wrap; }
+.remote-card__foot .btn--ghost { margin-left:auto; }
+.remote-detail { padding:var(--s-4) var(--s-5) var(--s-5); border-top:1px solid var(--line); display:flex; flex-direction:column; gap:var(--s-4); background:color-mix(in srgb,var(--ink) 2%,transparent); }
+.remote-remove { margin:0 var(--s-4) var(--s-4); padding:var(--s-4); border:1px solid color-mix(in srgb,var(--bad) 50%,transparent); border-radius:var(--r-md); display:flex; flex-direction:column; gap:var(--s-3); }
+.remote-remove ul { margin:0; padding-left:var(--s-5); display:grid; gap:var(--s-2); }
+.remote-remove li span { display:block; color:var(--muted); font-size:14px; }
+.remote-compose { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(340px,.65fr); gap:var(--s-5); align-items:start; }
+.remote-form { display:flex; flex-direction:column; gap:var(--s-6); }
+.remote-form__intro { display:flex; align-items:flex-start; gap:var(--s-3); padding-bottom:var(--s-5); border-bottom:1px solid var(--line); }
+.remote-form__intro h2 { font-size:23px; }
+.remote-form__intro p,.remote-block>p { color:var(--muted); margin-top:var(--s-2); }
+.remote-block { display:flex; flex-direction:column; gap:var(--s-4); }
+.remote-block h3 { font-size:17px; }
+.remote-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s-3); }
+.remote-choice { min-height:82px; display:flex; align-items:flex-start; gap:var(--s-3); padding:var(--s-4); border:1px solid var(--line-strong); border-radius:var(--r-md); cursor:pointer; transition:border-color var(--m-in) var(--ease),background var(--m-in) var(--ease),transform var(--m-press) var(--ease); }
+.remote-choice:has(input:checked) { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 8%,transparent); }
+.remote-choice:active { transform:scale(.99); }
+.remote-choice input { margin-top:4px; accent-color:var(--accent); }
+.remote-choice b,.remote-choice small { display:block; }
+.remote-choice small { color:var(--muted); margin-top:4px; line-height:1.4; }
+.remote-disclosure { width:100%; min-height:44px; padding:0; display:flex; justify-content:space-between; align-items:center; border:0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:transparent; font-weight:500; }
+.remote-disclosure[aria-expanded="true"] .icon { transform:rotate(90deg); }
+.remote-advanced { padding-top:var(--s-2); }
+.remote-form__actions { display:flex; justify-content:flex-end; gap:var(--s-3); padding-top:var(--s-5); border-top:1px solid var(--line); }
+.remote-preview { position:sticky; top:var(--s-6); overflow:hidden; }
+.remote-preview .state { min-height:360px; display:flex; flex-direction:column; justify-content:center; }
+.remote-orbit { width:132px; height:132px; position:relative; margin:0 auto var(--s-5); border:1px solid var(--line-strong); border-radius:50%; }
+.remote-orbit::before,.remote-orbit::after { content:""; position:absolute; inset:24px; border:1px solid var(--line); border-radius:50%; }
+.remote-orbit::after { inset:50%; width:8px; height:8px; margin:-4px; background:var(--accent); border:0; box-shadow:0 0 24px color-mix(in srgb,var(--accent) 70%,transparent); }
+.remote-orbit span { position:absolute; width:9px; height:9px; border-radius:50%; background:var(--muted); }
+.remote-orbit span:nth-child(1){left:14px;top:38px}.remote-orbit span:nth-child(2){right:18px;top:24px}.remote-orbit span:nth-child(3){right:26px;bottom:18px}
+.remote-plan-row { display:grid; grid-template-columns:86px minmax(0,1fr); gap:var(--s-3); align-items:start; padding:var(--s-3) 0; border-bottom:1px solid var(--line); }
+.remote-plan-row p { color:var(--muted); font-size:14px; margin-top:3px; }
+.remote-preview details summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:500; }
+@media(max-width:1100px){.remote-compose{grid-template-columns:1fr}.remote-preview{position:static}.remote-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.remote-toolbar{align-items:stretch;flex-direction:column}.remote-search{max-width:none}.remote-choice-grid{grid-template-columns:1fr}.remote-method{grid-template-columns:1fr}.remote-method>.actions{justify-content:flex-start}.remote-card__head{grid-template-columns:44px minmax(0,1fr)}.remote-card__head>.badge{grid-column:1/-1;justify-self:start}.remote-card__foot .btn{flex:1}.remote-card__foot .btn--ghost{margin-left:0}.remote-form__actions{flex-direction:column}.remote-form__actions .btn{width:100%}.remote-plan-row{grid-template-columns:1fr}.remote-preview .state{min-height:280px}}
+@media(prefers-reduced-motion:reduce){.remote-card,.remote-choice{transition:none}}

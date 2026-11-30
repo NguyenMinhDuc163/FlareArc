@@ -177,7 +177,7 @@ fn LocalNote() -> impl IntoView {
 // ------------------------------------------------------------------ install
 
 #[component]
-fn InstallPanel(id: String) -> impl IntoView {
+pub(crate) fn InstallPanel(id: String) -> impl IntoView {
     let app = use_ap();
     let os = RwSignal::new(Os::Debian);
     let arch = RwSignal::new(Arch::Amd64);
