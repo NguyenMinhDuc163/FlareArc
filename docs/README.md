@@ -10,3 +10,4 @@
 - [Extensions](specs/SPEC-EXTENSIONS.md)
 - [Remote Access](specs/SPEC-REMOTE-ACCESS.md)
 - [MCP Server](specs/SPEC-MCP.md)
+- [R2 Drive](specs/SPEC-R2-DRIVE.md)

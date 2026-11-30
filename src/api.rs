@@ -1,6 +1,7 @@
 //! Server functions: the only door between the browser and Cloudflare. Each call re-checks the
 //! session, the CSRF token and that the account belongs to the OAuth grant.
 
+use crate::drive::*;
 use crate::model::*;
 use leptos::prelude::*;
 use leptos::server_fn::codec::Json;
@@ -484,4 +485,163 @@ pub async fn mcp_decide_plan(ctx: Ctx, plan_id: String, approve: bool) -> Result
             "That plan does not belong to this session or has expired.".into(),
         ))
     }
+}
+
+// ---------------------------------------------------------------------- Drive
+
+#[server(input = Json)]
+pub async fn drive_buckets(ctx: Ctx) -> Result<Vec<BucketInfo>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::list_buckets(&g).await
+}
+
+#[server(input = Json)]
+pub async fn drive_create_bucket(
+    ctx: Ctx,
+    bucket: BucketRef,
+    managed: bool,
+) -> Result<BucketInfo, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::create_bucket(&g, bucket, managed).await
+}
+
+#[server(input = Json)]
+pub async fn drive_get_capabilities(
+    ctx: Ctx,
+    bucket: BucketRef,
+) -> Result<DriveCapabilities, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::capabilities(&g, &bucket).await
+}
+
+#[server(input = Json)]
+pub async fn drive_enable_cors(ctx: Ctx, bucket: BucketRef) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::enable_cors(&g, &bucket).await
+}
+
+#[server(input = Json)]
+pub async fn drive_objects(
+    ctx: Ctx,
+    bucket: BucketRef,
+    prefix: String,
+    cursor: Option<String>,
+) -> Result<ObjectPage, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::list_objects(&g, &bucket, &prefix, cursor).await
+}
+
+#[server(input = Json)]
+pub async fn drive_object_details(
+    ctx: Ctx,
+    bucket: BucketRef,
+    key: String,
+) -> Result<ObjectDetails, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::details(&g, &bucket, &key).await
+}
+
+#[server(input = Json)]
+pub async fn drive_mutate(ctx: Ctx, mutation: ObjectMutation) -> Result<BulkResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::mutate(&g, mutation).await
+}
+
+#[server(input = Json)]
+pub async fn drive_prepare_upload(
+    ctx: Ctx,
+    request: UploadRequest,
+) -> Result<PreparedTransfer, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::prepare_upload(&g, request).await
+}
+
+#[server(input = Json)]
+pub async fn drive_sign_parts(
+    ctx: Ctx,
+    request: PartSignRequest,
+) -> Result<Vec<SignedPart>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::sign_parts(&g, request).await
+}
+
+#[server(input = Json)]
+pub async fn drive_complete_upload(
+    ctx: Ctx,
+    request: CompleteTransferRequest,
+) -> Result<ObjectDetails, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::complete(&g, request).await
+}
+
+#[server(input = Json)]
+pub async fn drive_abort_upload(ctx: Ctx, transfer_id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::abort(&g, &transfer_id).await
+}
+
+#[server(input = Json)]
+pub async fn drive_link(
+    ctx: Ctx,
+    bucket: BucketRef,
+    key: String,
+    seconds: u64,
+    download: bool,
+) -> Result<LinkResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::link(&g, &bucket, &key, seconds, download).await
+}
+
+#[server(input = Json)]
+pub async fn drive_trash(ctx: Ctx, bucket: BucketRef) -> Result<Vec<TrashEntry>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::trash(&g, &bucket).await
+}
+
+#[server(input = Json)]
+pub async fn drive_restore(
+    ctx: Ctx,
+    bucket: BucketRef,
+    trash_id: String,
+    destination: Option<String>,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::restore(&g, &bucket, &trash_id, destination).await
+}
+
+#[server(input = Json)]
+pub async fn drive_purge_trash(
+    ctx: Ctx,
+    bucket: BucketRef,
+    trash_id: String,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::purge_trash(&g, &bucket, &trash_id).await
+}
+
+#[server(input = Json)]
+pub async fn drive_credentials(ctx: Ctx) -> Result<Vec<CredentialSummary>, AppError> {
+    let g = guarded!(ctx);
+    Ok(crate::server::drive::credentials(&g))
+}
+
+#[server(input = Json)]
+pub async fn drive_create_credential(
+    ctx: Ctx,
+    request: CredentialRequest,
+) -> Result<CredentialCreated, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::create_credential(&g, request).await
+}
+
+#[server(input = Json)]
+pub async fn drive_revoke_credential(ctx: Ctx, credential_id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::revoke_credential(&g, &credential_id).await
+}
+
+#[server(input = Json)]
+pub async fn drive_metrics(ctx: Ctx, bucket: BucketRef) -> Result<StorageMetrics, AppError> {
+    let g = guarded!(ctx);
+    crate::server::drive::metrics(&g, &bucket).await
 }

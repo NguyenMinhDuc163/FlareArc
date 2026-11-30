@@ -3,6 +3,7 @@
 @import "./i18n/tunnels.css";
 @import "./i18n/access.css";
 @import "./i18n/dns.css";
+@import "./i18n/drive.css";
 @import "./i18n/rules.css";
 @import "./i18n/deploy.css";
 @import "./i18n/ssh.css";

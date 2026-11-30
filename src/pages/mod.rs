@@ -1,6 +1,7 @@
 pub mod applications;
 pub mod deploy;
 pub mod dns;
+pub mod drive;
 pub mod login;
 pub mod mcp;
 pub mod overview;

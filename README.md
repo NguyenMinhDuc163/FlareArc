@@ -54,6 +54,7 @@ FlareArc is an independent project and is not affiliated with Cloudflare.
 | **Diagnostics** | Inspect tunnel, connector, ingress, DNS, HTTPS and permitted origin connectivity separately. |
 | **Web SSH** | Browser terminal for operator-approved destinations, or launch Cloudflare Browser SSH. |
 | **MCP Server** | Connect compatible AI agents with scoped grants and approval-based changes. |
+| **Drive** | Browse Cloudflare R2, upload directly with multipart progress, share files and create bucket-scoped S3 credentials. |
 
 ## How it works
 
@@ -62,7 +63,7 @@ flowchart LR
     U[Browser] --> F[FlareArc]
     A[AI agent] -->|Optional MCP| F
     F -->|OAuth 2.0| C[Cloudflare API]
-    C --> T[Tunnels / DNS / Access]
+    C --> T[Tunnels / DNS / Access / R2]
     T -. Configuration .-> D[cloudflared]
     D --> O[Your services]
 ```
@@ -110,6 +111,10 @@ MCP_ENABLED=false
 ```
 
 Keep the client secret private and grant only the permissions you need. The callback must exactly match the registered redirect URL.
+
+Drive additionally requires R2 bucket read/write permissions. Direct browser transfers and API Access require the OAuth grant to create account-owned API tokens; the account membership must allow **Account API Tokens Write**. FlareArc resolves the selectable R2 permission-group IDs from Cloudflare at runtime, creates only bucket-scoped expiring credentials, keeps transfer credentials in server memory, and never stores their secrets. The first direct transfer can ask you to merge an origin-specific CORS rule into the selected bucket.
+
+Existing buckets remain ordinary buckets: FlareArc does not add hidden metadata, enable public access, or simulate Trash. A Drive created in FlareArc is private and carries a `.flarearc/manifest.json`; its reserved namespace supports managed recovery metadata. R2 must already be activated for the account.
 
 ### 3. Start FlareArc
 
