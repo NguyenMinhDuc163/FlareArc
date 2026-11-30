@@ -24,6 +24,7 @@ pub struct SessionInfo {
     pub accounts: Vec<AccountInfo>,
     /// Scopes the grant actually carries (as returned by the token endpoint).
     pub scopes: Vec<String>,
+    pub optional_scopes_granted: bool,
     /// Seconds until the access token expires (0 if unknown).
     pub expires_in: u64,
     pub has_refresh: bool,

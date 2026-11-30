@@ -83,16 +83,17 @@ async fn send(client: reqwest::Client, req: HttpRequest) -> Result<HttpResponse,
 }
 
 pub async fn session_id(session: &Session) -> Result<String, AppError> {
-    if session.id().is_none() {
-        session
-            .insert("v", 1u8)
-            .await
-            .map_err(|_| AppError::Internal("Session store error.".into()))?;
-        session
-            .save()
-            .await
-            .map_err(|_| AppError::Internal("Session store error.".into()))?;
-    }
+    // Persist on every login start. A browser can retain a validly signed
+    // session cookie after this process restarts while the in-memory store is
+    // empty; saving here recreates that record before the OAuth round trip.
+    session
+        .insert("v", 1u8)
+        .await
+        .map_err(|_| AppError::Internal("Session store error.".into()))?;
+    session
+        .save()
+        .await
+        .map_err(|_| AppError::Internal("Session store error.".into()))?;
     session
         .id()
         .map(|i| i.to_string())
@@ -103,8 +104,17 @@ pub fn login_redirect(code: &str) -> Response {
     Redirect::to(&format!("/login?e={code}")).into_response()
 }
 
+#[derive(Default, Deserialize)]
+pub struct LoginQuery {
+    access: Option<String>,
+}
+
 /// `GET /auth/login`: starts the flow. The state and PKCE verifier stay in the vault.
-pub async fn login(State(app): State<AppState>, session: Session) -> Response {
+pub async fn login(
+    State(app): State<AppState>,
+    session: Session,
+    Query(query): Query<LoginQuery>,
+) -> Response {
     let Ok(sid) = session_id(&session).await else {
         return login_redirect("internal");
     };
@@ -125,10 +135,19 @@ pub async fn login(State(app): State<AppState>, session: Session) -> Response {
         return login_redirect("internal");
     };
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+    let request_optional = query.access.as_deref() == Some("r2");
+    let mut requested_scopes = app.cfg.scopes.clone();
+    if request_optional {
+        for scope in &app.cfg.optional_scopes {
+            if !requested_scopes.contains(scope) {
+                requested_scopes.push(scope.clone());
+            }
+        }
+    }
     let mut req = client
         .authorize_url(CsrfToken::new_random)
         .set_pkce_challenge(challenge);
-    for s in &app.cfg.scopes {
+    for s in &requested_scopes {
         req = req.add_scope(Scope::new(s.clone()));
     }
     let (url, state) = req.url();
@@ -136,6 +155,8 @@ pub async fn login(State(app): State<AppState>, session: Session) -> Response {
         state: state.secret().clone(),
         verifier: SecretString::from(verifier.secret().clone()),
         created: now,
+        requested_scopes,
+        return_to: request_optional.then(|| "/drive".into()),
     });
     Redirect::to(url.as_str()).into_response()
 }
@@ -169,12 +190,16 @@ pub async fn callback(
     if now.duration_since(pending.created) > PENDING_TTL {
         return login_redirect("expired");
     }
-    if q.error.is_some() {
-        return login_redirect("denied");
-    }
     match q.state.as_deref() {
         Some(s) if ct_eq(s, &pending.state) => {}
         _ => return login_redirect("state"),
+    }
+    if q.error.is_some() {
+        return pending
+            .return_to
+            .as_deref()
+            .map(|path| Redirect::to(path).into_response())
+            .unwrap_or_else(|| login_redirect("denied"));
     }
     if q.iss.as_deref().is_some_and(|iss| iss != ISSUER) {
         return login_redirect("issuer");
@@ -209,7 +234,7 @@ pub async fn callback(
     let scopes: Vec<String> = tok
         .scopes()
         .map(|s| s.iter().map(|x| x.to_string()).collect())
-        .unwrap_or_else(|| app.cfg.scopes.clone());
+        .unwrap_or_else(|| pending.requested_scopes.clone());
 
     let az = Authz {
         token: access.clone(),
@@ -269,7 +294,7 @@ pub async fn callback(
             return Redirect::to(&format!("/mcp/oauth/authorize?{encoded}")).into_response();
         }
     }
-    Redirect::to("/").into_response()
+    Redirect::to(pending.return_to.as_deref().unwrap_or("/")).into_response()
 }
 
 fn short_token_error(e: &RequestTokenError<HttpErr, oauth2::basic::BasicErrorResponse>) -> String {
@@ -483,6 +508,7 @@ mod tests {
             client_secret: SecretString::from("sec".to_string()),
             redirect_uri: "https://m.example.com/auth/callback".into(),
             scopes: vec!["offline_access".into(), "account.read".into()],
+            optional_scopes: vec!["account-api-tokens.write".into()],
             app_origin: "https://m.example.com".into(),
             cookie_secure: true,
             idle_ttl: Duration::from_secs(3600),

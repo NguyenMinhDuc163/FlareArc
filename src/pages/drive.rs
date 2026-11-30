@@ -243,6 +243,21 @@ async fn upload_one(
 #[component]
 pub fn DrivePage() -> impl IntoView {
     let app = use_ap();
+    let r2_enabled = app.with_value(|ctx| ctx.optional_scopes_granted || ctx.dev_fixture);
+    if !r2_enabled {
+        return view! {
+            <PageHead title=t("drive.title") sub=t("drive.sub")/>
+            <section class="panel">
+                <EmptyState icon="lock" title=t("drive.enable_title") body=t("drive.enable_body")>
+                    <a class="btn btn--primary" href="/auth/login?access=r2" rel="external">
+                        <Icon name="key"/>{t("drive.enable")}
+                    </a>
+                    <a class="btn btn--secondary" href="/">{t("drive.not_now")}</a>
+                </EmptyState>
+            </section>
+        }
+        .into_any();
+    }
     let bucket = RwSignal::new(String::new());
     let prefix = RwSignal::new(String::new());
     let tab = RwSignal::new("all".to_string());
@@ -452,6 +467,7 @@ pub fn DrivePage() -> impl IntoView {
       <Confirm open=delete_open title=t("drive.delete_title") confirm=t("drive.confirm_delete") danger=true pending=Signal::derive(move||busy.get()) on_confirm=Callback::new(move |_|delete_object())><p>{t("drive.delete_body")}</p></Confirm>
       <Drawer open=share_open title=t("drive.share_title")><div class="stack"><p class="muted">{t("drive.share_body")}</p><select class="select" on:change=move|event|share_ttl.set(event_target_value(&event).parse().unwrap_or(3600))><option value="900">{t("drive.share_15m")}</option><option value="3600" selected>{t("drive.share_1h")}</option><option value="86400">{t("drive.share_24h")}</option></select><button class="btn btn--primary" disabled=move||busy.get() on:click=move |_|{let Some(item)=selected.get_untracked()else{return};let Some(bucket_ref)=chosen(buckets,bucket)else{return};run(app,busy,drive_link(app.ctx(),bucket_ref,item.key,share_ttl.get_untracked(),false),move|link|{share_link.set(link.url);app.ok(&ts("drive.link_created"))})}>{t("drive.create_link")}</button><Show when=move||!share_link.get().is_empty()><CopyBox text=Signal::derive(move||share_link.get()) label=t("drive.copy_link")/></Show></div></Drawer>
     }
+    .into_any()
 }
 
 #[component]

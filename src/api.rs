@@ -28,6 +28,11 @@ pub async fn get_session() -> Result<SessionInfo, AppError> {
         csrf: a.entry.csrf.clone(),
         accounts: auth.accounts.clone(),
         scopes: auth.scopes.clone(),
+        optional_scopes_granted: app
+            .cfg
+            .optional_scopes
+            .iter()
+            .all(|scope| auth.scopes.contains(scope)),
         expires_in,
         has_refresh: auth.refresh.is_some(),
         dev_fixture: app.cfg.dev_fixture,

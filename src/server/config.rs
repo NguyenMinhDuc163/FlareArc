@@ -9,6 +9,7 @@ pub struct Config {
     pub client_secret: SecretString,
     pub redirect_uri: String,
     pub scopes: Vec<String>,
+    pub optional_scopes: Vec<String>,
     pub app_origin: String,
     pub cookie_secure: bool,
     pub idle_ttl: Duration,
@@ -139,6 +140,12 @@ impl Config {
             .split_whitespace()
             .map(str::to_string)
             .collect();
+        let optional_scopes: Vec<String> = var("CF_OAUTH_OPTIONAL_SCOPES")
+            .unwrap_or_default()
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        scopes.retain(|scope| !optional_scopes.contains(scope));
         if !scopes.iter().any(|s| s == "offline_access") {
             scopes.push("offline_access".into());
         }
@@ -153,6 +160,7 @@ impl Config {
             client_secret: SecretString::from(need("CF_OAUTH_CLIENT_SECRET")?),
             redirect_uri,
             scopes,
+            optional_scopes,
             app_origin,
             cookie_secure,
             idle_ttl: hours("SESSION_IDLE_HOURS", 24)?,

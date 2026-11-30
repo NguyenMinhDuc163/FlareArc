@@ -40,6 +40,7 @@ Sau khi tạo:
 | `CF_OAUTH_CLIENT_SECRET` | Cloudflare chỉ hiện khi tạo hoặc rotate secret; lưu ngay vào password manager |
 | `CF_OAUTH_REDIRECT_URI` | Chính xác bằng Redirect URL đã đăng ký |
 | `CF_OAUTH_SCOPES` | Các scope ID của client, nối bằng một dấu cách |
+| `CF_OAUTH_OPTIONAL_SCOPES` | Scope nhạy cảm chỉ xin khi bật tính năng; R2 Cloud dùng `account-api-tokens.write` |
 
 Nếu mất Client Secret, dùng **Rotate secret** trong OAuth client rồi cập nhật `.env`. Không cần tạo client mới.
 
@@ -62,7 +63,7 @@ Endpoint liệt kê scope chỉ cần một API token hợp lệ. Nếu muốn �
 GET /accounts/<account_id>/oauth_clients/<client_id>
 ```
 
-Lấy mảng `scopes` trong phản hồi, nối bằng dấu cách và đặt vào `CF_OAUTH_SCOPES`. `offline_access` được ứng dụng tự thêm.
+Lấy mảng `scopes` trong phản hồi và đặt các quyền thông thường vào `CF_OAUTH_SCOPES`. Đặt `account-api-tokens.write` vào `CF_OAUTH_OPTIONAL_SCOPES` để đăng nhập thường không yêu cầu quyền nhạy cảm. `offline_access` được ứng dụng tự thêm.
 
 Chọn permission theo chức năng thực sự sử dụng:
 
@@ -78,10 +79,10 @@ Chọn permission theo chức năng thực sự sử dụng:
 | Single Redirects | Dynamic URL Redirects Read / Write |
 | Remote Access RDP/SSH/VNC | Tunnel Read / Write, Zone Read, DNS Read / Write và các quyền Access ở trên |
 | Browser RDP | Thêm Cloudflare One Networks Read / Write và Zero Trust Read / Write |
-| Drive: bucket và cấu hình | R2 Storage Read / Write |
-| Drive: truyền trực tiếp và API Access | Account API Tokens Read / Write (hoặc scope provisioning tương ứng) và role cho phép tạo account-owned token |
+| R2 Cloud: bucket và cấu hình | R2 Storage Read / Write |
+| R2 Cloud: truyền trực tiếp và API Access | `CF_OAUTH_OPTIONAL_SCOPES=account-api-tokens.write` và role cho phép tạo account-owned token |
 
-Sau khi đổi scope, người dùng phải **Disconnect** rồi kết nối lại để consent lại.
+Quyền thông thường thay đổi thì người dùng cần **Disconnect** rồi kết nối lại. Quyền tùy chọn R2 Cloud được xin riêng khi người dùng nhấn **Bật R2 Cloud**.
 
 Drive không cần biến môi trường riêng. `APP_ORIGIN` được dùng để tạo quy tắc CORS chính xác cho upload/download trực tiếp. R2 phải được bật trên tài khoản; credential S3 tạm của Drive chỉ tồn tại trong RAM và mất khi server restart. Credential tích hợp do người dùng chủ động tạo tiếp tục tồn tại tại Cloudflare đến khi hết hạn hoặc bị thu hồi.
 

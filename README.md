@@ -107,12 +107,13 @@ CF_OAUTH_REDIRECT_URI=https://flarearc.example.com/auth/callback
 CF_OAUTH_CLIENT_ID=your-client-id
 CF_OAUTH_CLIENT_SECRET=your-client-secret
 CF_OAUTH_SCOPES=your-space-separated-scope-ids
+CF_OAUTH_OPTIONAL_SCOPES=account-api-tokens.write
 MCP_ENABLED=false
 ```
 
 Keep the client secret private and grant only the permissions you need. The callback must exactly match the registered redirect URL.
 
-Drive additionally requires R2 bucket read/write permissions. Direct browser transfers and API Access require the OAuth grant to create account-owned API tokens; the account membership must allow **Account API Tokens Write**. FlareArc resolves the selectable R2 permission-group IDs from Cloudflare at runtime, creates only bucket-scoped expiring credentials, keeps transfer credentials in server memory, and never stores their secrets. The first direct transfer can ask you to merge an origin-specific CORS rule into the selected bucket.
+R2 Cloud additionally requires R2 bucket read/write permissions. Keep **Account API Tokens Write** in `CF_OAUTH_OPTIONAL_SCOPES`: normal login does not request it, and the user grants it only after selecting **Enable R2 Cloud**. Declining this optional permission never blocks the rest of FlareArc. FlareArc resolves the selectable R2 permission-group IDs from Cloudflare at runtime, creates only bucket-scoped expiring credentials, keeps transfer credentials in server memory, and never stores their secrets.
 
 Existing buckets remain ordinary buckets: FlareArc does not add hidden metadata, enable public access, or simulate Trash. A Drive created in FlareArc is private and carries a `.flarearc/manifest.json`; its reserved namespace supports managed recovery metadata. R2 must already be activated for the account.
 

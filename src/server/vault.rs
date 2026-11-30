@@ -34,6 +34,8 @@ pub struct Pending {
     pub state: String,
     pub verifier: SecretString,
     pub created: Instant,
+    pub requested_scopes: Vec<String>,
+    pub return_to: Option<String>,
 }
 
 pub struct Auth {

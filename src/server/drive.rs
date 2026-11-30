@@ -20,6 +20,7 @@ use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
 const SIGN_TTL: Duration = Duration::from_secs(15 * 60);
 const TOKEN_TTL: Duration = Duration::from_secs(60 * 60);
+const TOKEN_ACTIVATION_DELAY: Duration = Duration::from_secs(2);
 const TRANSFER_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
 struct InternalCredential {
@@ -27,6 +28,7 @@ struct InternalCredential {
     access_key: String,
     secret: SecretString,
     expires: Instant,
+    ready_at: Instant,
     bucket: BucketRef,
     write: bool,
 }
@@ -71,6 +73,8 @@ impl DriveSession {
 
 fn now_rfc3339(after: Duration) -> Result<String, AppError> {
     (OffsetDateTime::now_utc() + time::Duration::seconds(after.as_secs() as i64))
+        .replace_nanosecond(0)
+        .map_err(|_| AppError::Internal("Could not normalize credential expiry.".into()))?
         .format(&Rfc3339)
         .map_err(|_| AppError::Internal("Could not format credential expiry.".into()))
 }
@@ -89,21 +93,91 @@ fn parse_jurisdiction(v: Option<&str>) -> Jurisdiction {
     }
 }
 
-fn provider_error(e: impl std::fmt::Display) -> AppError {
-    let m = e.to_string();
-    if m.contains("AccessDenied") || m.contains("403") {
+fn classify_provider_error(message: &str) -> AppError {
+    let normalized = message.to_ascii_lowercase();
+    if normalized.contains("signaturedoesnotmatch") || normalized.contains("10035") {
+        AppError::Forbidden(
+            "R2 rejected the request signature. Reconnect Cloudflare and try again.".into(),
+        )
+    } else if normalized.contains("invalidaccesskeyid")
+        || normalized.contains("unauthorized")
+        || normalized.contains("10002")
+    {
+        AppError::Forbidden(
+            "R2 rejected the temporary credential. Reconnect Cloudflare and try again.".into(),
+        )
+    } else if normalized.contains("expiredrequest") || normalized.contains("10018") {
+        AppError::Forbidden(
+            "The R2 credential expired. Refresh Drive to create a new session credential.".into(),
+        )
+    } else if normalized.contains("accessdenied")
+        || normalized.contains("10003")
+        || normalized.contains("status code: 403")
+        || normalized.contains("status: 403")
+    {
         AppError::Forbidden("R2 denied this operation. Reconnect with R2 and Account API Token permissions, or ask an account administrator.".into())
-    } else if m.contains("NoSuchKey") || m.contains("NotFound") || m.contains("404") {
+    } else if normalized.contains("notentitled") || normalized.contains("10042") {
+        AppError::Forbidden(
+            "R2 is not enabled for this Cloudflare account. Open the R2 dashboard to finish setup."
+                .into(),
+        )
+    } else if normalized.contains("nosuchkey")
+        || normalized.contains("notfound")
+        || normalized.contains("404")
+    {
         AppError::NotFound("The R2 object no longer exists.".into())
-    } else if m.contains("PreconditionFailed") || m.contains("412") {
+    } else if normalized.contains("preconditionfailed") || normalized.contains("412") {
         AppError::Conflict(
             "The destination changed. Refresh and choose Keep both, Replace, or Skip again.".into(),
         )
-    } else if m.contains("SlowDown") || m.contains("429") {
+    } else if normalized.contains("slowdown")
+        || normalized.contains("toomanyrequests")
+        || normalized.contains("429")
+        || normalized.contains("10058")
+    {
         AppError::RateLimited(5)
+    } else if normalized.contains("timeout")
+        || normalized.contains("dispatch failure")
+        || normalized.contains("connector error")
+        || normalized.contains("dns error")
+    {
+        AppError::Upstream(
+            "FlareArc could not reach the Cloudflare R2 endpoint. Retry shortly.".into(),
+        )
+    } else if normalized.contains("serviceunavailable")
+        || normalized.contains("internalerror")
+        || normalized.contains("10001")
+        || normalized.contains("10043")
+        || normalized.contains("status code: 500")
+        || normalized.contains("status code: 503")
+    {
+        AppError::Upstream("Cloudflare R2 is temporarily unavailable. Retry shortly.".into())
     } else {
         AppError::Upstream("R2 could not complete the request. Retry from Drive.".into())
     }
+}
+
+fn provider_error<E>(error: E) -> AppError
+where
+    E: std::error::Error + 'static,
+{
+    let mut details = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let value = cause.to_string();
+        if !value.is_empty() && !details.contains(&value) {
+            details.push_str(": ");
+            details.push_str(&value);
+        }
+        source = cause.source();
+    }
+    let safe_details: String = details
+        .replace(['\r', '\n'], " ")
+        .chars()
+        .take(1_000)
+        .collect();
+    tracing::error!(r2_error = %safe_details, "Cloudflare R2 S3 request failed");
+    classify_provider_error(&details)
 }
 
 async fn permission_group(g: &Guard, write: bool) -> Result<String, AppError> {
@@ -208,14 +282,34 @@ async fn internal_credential(
     write: bool,
 ) -> Result<(String, String), AppError> {
     let key = credential_key(&g.account, bucket, write);
-    if let Ok(map) = g.authed.entry.drive.credentials.lock() {
-        if let Some(c) = map.get(&key).filter(|c| {
-            c.expires > Instant::now() + Duration::from_secs(90)
-                && c.bucket == *bucket
-                && (!write || c.write)
-        }) {
-            return Ok((c.access_key.clone(), c.secret.expose_secret().to_string()));
+    let cached = g
+        .authed
+        .entry
+        .drive
+        .credentials
+        .lock()
+        .ok()
+        .and_then(|map| {
+            map.get(&key)
+                .filter(|c| {
+                    c.expires > Instant::now() + Duration::from_secs(90)
+                        && c.bucket == *bucket
+                        && (!write || c.write)
+                })
+                .map(|c| {
+                    (
+                        c.access_key.clone(),
+                        c.secret.expose_secret().to_string(),
+                        c.ready_at,
+                    )
+                })
+        });
+    if let Some((access_key, secret, ready_at)) = cached {
+        let wait = ready_at.saturating_duration_since(Instant::now());
+        if !wait.is_zero() {
+            tokio::time::sleep(wait).await;
         }
+        return Ok((access_key, secret));
     }
     let (token_id, secret, _, _) = mint(
         g,
@@ -226,11 +320,13 @@ async fn internal_credential(
         "drive",
     )
     .await?;
+    let ready_at = Instant::now() + TOKEN_ACTIVATION_DELAY;
     let c = InternalCredential {
         token_id: token_id.clone(),
         access_key: token_id,
         secret,
         expires: Instant::now() + TOKEN_TTL,
+        ready_at,
         bucket: bucket.clone(),
         write,
     };
@@ -242,6 +338,7 @@ async fn internal_credential(
         .lock()
         .map_err(|_| AppError::Internal("Drive credential store is unavailable.".into()))?
         .insert(key, c);
+    tokio::time::sleep(ready_at.saturating_duration_since(Instant::now())).await;
     Ok(out)
 }
 
@@ -1493,6 +1590,28 @@ mod tests {
         assert_eq!(numbered_key("report.pdf", 2), "report (2).pdf");
         assert_eq!(numbered_key("folder/archive", 1), "folder/archive (1)");
         assert_eq!(numbered_key(".env", 3), ".env (3)");
+    }
+    #[test]
+    fn cloudflare_expiry_uses_whole_utc_seconds() {
+        let value = now_rfc3339(Duration::from_secs(3600)).unwrap();
+        assert_eq!(value.len(), 20);
+        assert!(value.ends_with('Z'));
+        assert!(!value.contains('.'));
+    }
+    #[test]
+    fn r2_provider_errors_remain_actionable() {
+        assert!(matches!(
+            classify_provider_error("service error: SignatureDoesNotMatch (10035)"),
+            AppError::Forbidden(_)
+        ));
+        assert!(matches!(
+            classify_provider_error("dispatch failure: connector error"),
+            AppError::Upstream(message) if message.contains("reach")
+        ));
+        assert!(matches!(
+            classify_provider_error("TooManyRequests (10058)"),
+            AppError::RateLimited(5)
+        ));
     }
     #[test]
     fn token_cache_key_isolated() {
