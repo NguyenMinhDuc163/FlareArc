@@ -41,6 +41,8 @@ base64 = { version = "0.22", optional = true }
 sha2 = { version = "0.10", optional = true }
 time = { version = "0.3", optional = true }
 ipnet = { version = "2", optional = true }
+rmcp = { version = "3.12.0", default-features = false, features = ["server", "macros", "transport-streamable-http-server"], optional = true }
+schemars = { version = "1", optional = true }
 
 # Browser only (feature `hydrate`)
 console_error_panic_hook = { version = "0.1", optional = true }
@@ -67,6 +69,7 @@ ssr = [
   "dep:secrecy", "dep:zeroize", "dep:dotenvy", "dep:tracing", "dep:tracing-subscriber",
   "dep:russh", "dep:futures-util", "dep:rand", "dep:base64", "dep:sha2", "dep:time",
   "dep:ipnet",
+  "dep:rmcp", "dep:schemars",
   "leptos/ssr", "leptos_meta/ssr", "leptos_router/ssr",
 ]
 

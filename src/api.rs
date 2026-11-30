@@ -426,3 +426,62 @@ pub async fn remote_remove(
     let g = guarded!(ctx);
     crate::server::ops::remote_access::remove(&g, &group_id, confirm).await
 }
+
+// --------------------------------------------------------------- MCP Server
+
+#[server(input = Json)]
+pub async fn mcp_dashboard(ctx: Ctx) -> Result<McpDashboardInfo, AppError> {
+    let g = guarded!(ctx);
+    let grants = g
+        .app
+        .mcp
+        .grants_for(&g.authed.sid)
+        .into_iter()
+        .map(|x| McpGrantInfo {
+            id: x.id,
+            client_name: x.client_name,
+            account_id: x.account_id,
+            zones: x.zones,
+            mode: x.mode,
+            tools: x.tools,
+            created_at: x.created_at,
+            last_used_at: x.last_used_at,
+            expires_at: x.expires_at,
+            revoked: x.revoked,
+        })
+        .collect();
+    let plans = g.app.mcp.pending_plans(&g.authed.sid);
+    let activity = g.app.mcp.activity_for(&g.authed.sid);
+    Ok(McpDashboardInfo {
+        enabled: g.app.cfg.mcp_enabled,
+        endpoint: format!("{}/mcp", g.app.cfg.app_origin),
+        grants,
+        plans,
+        tools: crate::server::mcp::tool_catalog(),
+        activity,
+    })
+}
+
+#[server(input = Json)]
+pub async fn mcp_revoke_grant(ctx: Ctx, grant_id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    if g.app.mcp.revoke(&g.authed.sid, &grant_id) {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden(
+            "That agent grant does not belong to this session.".into(),
+        ))
+    }
+}
+
+#[server(input = Json)]
+pub async fn mcp_decide_plan(ctx: Ctx, plan_id: String, approve: bool) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    if g.app.mcp.decide_plan(&g.authed.sid, &plan_id, approve) {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden(
+            "That plan does not belong to this session or has expired.".into(),
+        ))
+    }
+}

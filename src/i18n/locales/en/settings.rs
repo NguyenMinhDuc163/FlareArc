@@ -3,7 +3,7 @@ use crate::i18n::locales::Entries;
 pub const ENTRIES: Entries = &[
     ("settings.title", "Settings"),
     ("settings.page_title", "Settings | FlareArc"),
-    ("settings.sub", "Your Cloudflare connection, what it can reach and how to end it."),
+    ("settings.sub", "Language and Cloudflare connection."),
     ("settings.connection", "Connection"),
     ("settings.account", "Selected account"),
     ("settings.account_id", "Account id"),

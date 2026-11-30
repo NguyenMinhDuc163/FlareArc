@@ -6,6 +6,7 @@ mod common;
 mod deploy;
 mod dns;
 mod login;
+mod mcp;
 mod overview;
 mod remote_access;
 mod rules;
@@ -26,6 +27,7 @@ pub const ALL: &[Entries] = &[
     common::ENTRIES,
     login::ENTRIES,
     overview::ENTRIES,
+    mcp::ENTRIES,
     tunnels::ENTRIES,
     access::ENTRIES,
     dns::ENTRIES,

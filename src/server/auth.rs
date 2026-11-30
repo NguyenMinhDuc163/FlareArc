@@ -253,6 +253,22 @@ pub async fn callback(
     entry
         .authed
         .store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Ok(Some(raw)) = session.get::<String>("mcp_authorize").await {
+        let _ = session.remove::<String>("mcp_authorize").await;
+        if let Ok(q) = serde_json::from_str::<crate::server::mcp::AuthorizeQuery>(&raw) {
+            let encoded = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("response_type", &q.response_type)
+                .append_pair("client_id", &q.client_id)
+                .append_pair("redirect_uri", &q.redirect_uri)
+                .append_pair("state", q.state.as_deref().unwrap_or(""))
+                .append_pair("code_challenge", &q.code_challenge)
+                .append_pair("code_challenge_method", &q.code_challenge_method)
+                .append_pair("resource", q.resource.as_deref().unwrap_or(""))
+                .append_pair("scope", q.scope.as_deref().unwrap_or(""))
+                .finish();
+            return Redirect::to(&format!("/mcp/oauth/authorize?{encoded}")).into_response();
+        }
+    }
     Redirect::to("/").into_response()
 }
 
@@ -356,12 +372,20 @@ pub async fn authorize(app: &AppState, session: &Session) -> Result<Authed, AppE
         .id()
         .map(|i| i.to_string())
         .ok_or(AppError::Unauthenticated)?;
+    authorize_sid(app, &sid, true).await
+}
+
+/// Resolves an owner session for MCP. MCP activity deliberately does not extend browser idle TTL.
+pub async fn authorize_sid(app: &AppState, sid: &str, touch: bool) -> Result<Authed, AppError> {
+    let sid = sid.to_string();
     let now = Instant::now();
     let entry = app.vault.get(&sid, now).ok_or(AppError::Unauthenticated)?;
     if !entry.allow_request(now, API_RATE_PER_MIN) {
         return Err(AppError::RateLimited(30));
     }
-    entry.touch(now);
+    if touch {
+        entry.touch(now);
+    }
     let mut guard = entry.auth.lock().await;
     let auth = guard.as_mut().ok_or(AppError::Unauthenticated)?;
     if auth.expires_at.is_some_and(|t| t <= now + REFRESH_SKEW) {
@@ -470,6 +494,7 @@ mod tests {
             token_url: "https://dash.cloudflare.com/oauth2/token".into(),
             revoke_url: "https://dash.cloudflare.com/oauth2/revoke".into(),
             dev_fixture: false,
+            mcp_enabled: false,
         }
     }
 

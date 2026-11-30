@@ -28,6 +28,7 @@ pub const ENTRIES: Entries = &[
     ("nav.deploy", "Quick Deploy"),
     ("nav.ssh", "SSH"),
     ("nav.remote_access", "Remote Access"),
+    ("nav.mcp", "MCP Server"),
     ("nav.protect", "Protect"),
     ("nav.applications", "Applications"),
     ("nav.policies", "Policies"),

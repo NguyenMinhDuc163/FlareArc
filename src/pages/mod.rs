@@ -2,6 +2,7 @@ pub mod applications;
 pub mod deploy;
 pub mod dns;
 pub mod login;
+pub mod mcp;
 pub mod overview;
 pub mod policies;
 pub mod remote_access;
