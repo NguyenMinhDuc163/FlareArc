@@ -28,6 +28,7 @@ pub const ENTRIES: Entries = &[
     ("nav.deploy", "Triển khai nhanh"),
     ("nav.ssh", "SSH"),
     ("nav.remote_access", "Truy cập từ xa"),
+    ("nav.mcp", "Máy chủ MCP"),
     ("nav.protect", "Bảo vệ"),
     ("nav.applications", "Ứng dụng"),
     ("nav.policies", "Chính sách"),

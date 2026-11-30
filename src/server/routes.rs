@@ -1,9 +1,9 @@
 //! Axum router: pages (SSR), server functions, OAuth routes, WebSocket, security headers.
 
-use super::{auth, ssh, AppState};
+use super::{auth, mcp, ssh, AppState};
 use crate::app::{shell, App};
 use axum::body::Body;
-use axum::extract::{FromRef, Request, State};
+use axum::extract::{DefaultBodyLimit, FromRef, Request, State};
 use axum::http::{header, HeaderName, HeaderValue, Method, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Redirect, Response};
@@ -51,11 +51,19 @@ fn is_static(path: &str) -> bool {
 /// Every state-changing request must come from this app's own origin.
 pub async fn origin_check(State(app): State<AppState>, req: Request, next: Next) -> Response {
     if !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
-        let ok = req
+        let origin = req
             .headers()
             .get(header::ORIGIN)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|o| o == app.cfg.app_origin);
+            .and_then(|v| v.to_str().ok());
+        let native_oauth = matches!(
+            req.uri().path(),
+            "/mcp" | "/mcp/oauth/token" | "/mcp/oauth/register" | "/mcp/oauth/revoke"
+        );
+        let ok = if native_oauth {
+            origin.is_none_or(|o| o == app.cfg.app_origin)
+        } else {
+            origin.is_some_and(|o| o == app.cfg.app_origin)
+        };
         if !ok {
             return (StatusCode::FORBIDDEN, "Cross-origin request refused.").into_response();
         }
@@ -75,6 +83,9 @@ pub async fn page_guard(
         || path.starts_with("/auth/")
         || path.starts_with("/api/")
         || path.starts_with("/ws/")
+        || path == "/mcp"
+        || path.starts_with("/.well-known/")
+        || path.starts_with("/mcp/oauth/")
         || path == "/healthz"
         || path.starts_with("/dev/")
         || path.starts_with("/__fixture")
@@ -179,6 +190,36 @@ pub fn build(app: AppState, leptos: LeptosOptions) -> Router {
         .route("/auth/login", get(auth::login))
         .route("/auth/callback", get(auth::callback))
         .route("/auth/logout", post(auth::logout))
+        .route(
+            "/.well-known/oauth-authorization-server",
+            get(mcp::metadata),
+        )
+        .route(
+            "/.well-known/oauth-protected-resource",
+            get(mcp::protected_metadata),
+        )
+        .route(
+            "/.well-known/oauth-protected-resource/mcp",
+            get(mcp::protected_metadata),
+        )
+        .route(
+            "/mcp/oauth/register",
+            post(mcp::register).layer(DefaultBodyLimit::max(64 * 1024)),
+        )
+        .route("/mcp/oauth/authorize", get(mcp::authorize))
+        .route(
+            "/mcp/oauth/consent",
+            post(mcp::consent).layer(DefaultBodyLimit::max(32 * 1024)),
+        )
+        .route(
+            "/mcp/oauth/token",
+            post(mcp::token).layer(DefaultBodyLimit::max(32 * 1024)),
+        )
+        .route(
+            "/mcp/oauth/revoke",
+            post(mcp::revoke).layer(DefaultBodyLimit::max(16 * 1024)),
+        )
+        .route("/mcp", axum::routing::any(mcp::transport))
         .route("/ws/ssh", get(ssh::upgrade))
         .route("/api/{*fn_name}", post(server_fn_handler))
         .leptos_routes_with_context(&state, routes, ctx.clone(), {

@@ -19,6 +19,7 @@ Chọn account ở góc trên bên trái; mọi màn hình làm việc trên acc
 | **Tunnels** | Xem, tìm, tạo, đổi tên, xóa tunnel (hiện trước các hostname, private route, connector sẽ bị ảnh hưởng). Tab **Install**: lệnh cài `cloudflared` cho Debian/Ubuntu, RHEL/Fedora, Windows, macOS, Docker, Docker Compose, chọn kiến trúc CPU, hiện hoặc copy token khi bạn yêu cầu. **Published routes**: thêm, sửa, xóa, đổi thứ tự hostname → origin (HTTP, HTTPS, SSH, RDP, TCP, VNC), tùy chọn origin nâng cao, xem cấu hình thô, tự tạo CNAME proxied. **Connectors**, **Diagnose**, **Manage**. Tab **Private routes**: CIDR và virtual network. |
 | **Quick Deploy** | Một form: chọn hoặc tạo tunnel, nhập hostname và origin, tùy chọn bảo vệ bằng Access. Thứ tự luôn là tunnel → Access → route → DNS, nên dịch vụ được bảo vệ không bao giờ public trước khi có Access. Có bước kiểm tra trước và báo cáo từng bước. |
 | **Remote Access** | Cấu hình RDP, SSH và VNC cho Windows, Linux hoặc macOS bằng một form. Hỗ trợ browser/native, preview chỉ đọc, tạo Access trước khi publish, hướng dẫn connector/client, nhận diện cấu hình hiện có, chẩn đoán và gỡ an toàn. |
+| **MCP Server** | Kết nối Claude Code, Cursor, OpenCode, Codex, VS Code/GitHub Copilot, Claude Desktop và MCP client tương thích qua Streamable HTTP. OAuth DCR + PKCE, grant theo account/zone/tool, read-only mặc định và plan/approval/apply cho thay đổi. |
 | **SSH** | Terminal trong trình duyệt tới các đích operator đã cho phép; hoặc mở Browser SSH của Cloudflare. |
 | **Applications** | Access Applications (web, SSH, VNC trong trình duyệt): hostname/đường dẫn, thời hạn phiên, identity provider, App Launcher, gắn policy dùng chung theo thứ tự và policy riêng của app. |
 | **Policies** | Policy dùng chung: Allow, Block, Bypass, Service Auth với Include, Require, Exclude (email, domain email, group, service token, IP, quốc gia). Rule lạ được giữ nguyên. Policy cho phép mọi người hoặc bypass đòi bạn xác nhận. |
@@ -124,9 +125,31 @@ cp .env.example .env   # rồi điền CF_OAUTH_CLIENT_ID, CF_OAUTH_CLIENT_SECRE
 | `APP_ORIGIN` | origin công khai, dùng để kiểm tra header `Origin` của mọi thao tác ghi và WebSocket. Phải là `https://...` (chỉ `http://localhost` hoặc `127.0.0.1` được phép khi phát triển) |
 | `LEPTOS_SITE_ADDR` | địa chỉ lắng nghe, mặc định `0.0.0.0:8080` trong Docker |
 | `SESSION_IDLE_HOURS` / `SESSION_ABSOLUTE_HOURS` | mặc định 24 giờ không hoạt động, tối đa 168 giờ |
+| `MCP_ENABLED` | `false` mặc định. Đặt `true` ở cấp operator để bật metadata, OAuth và Streamable HTTP tại `${APP_ORIGIN}/mcp`. |
 | `SSH_ALLOWED_TARGETS`, `SSH_KNOWN_HOSTS` | xem mục Web SSH |
 
 Cookie phiên: `HttpOnly`, `Secure` (khi HTTPS, tên `__Host-flarearc`), `SameSite=Lax`, chỉ chứa session ID ngẫu nhiên.
+
+### Kết nối MCP client
+
+Sau khi đặt `MCP_ENABLED=true`, đăng nhập FlareArc và mở `/mcp-server`. UI tự sinh endpoint từ `APP_ORIGIN`, không chứa secret. Ví dụ dưới đây dùng `https://flarearc.example.com/mcp`; thay bằng endpoint hiển thị trong instance của bạn.
+
+```bash
+# Claude Code
+claude mcp add --transport http --scope user flarearc https://flarearc.example.com/mcp
+
+# OpenCode
+opencode mcp add flarearc --url https://flarearc.example.com/mcp
+opencode mcp auth flarearc
+
+# Codex
+codex mcp add flarearc --url https://flarearc.example.com/mcp
+codex mcp login flarearc
+```
+
+Cursor dùng `mcpServers.flarearc.url`; VS Code/GitHub Copilot dùng `servers.flarearc` với `type: "http"`; Claude Desktop/web dùng **Settings → Connectors → Add custom connector**, không dùng cấu hình stdio để giả remote connector. OpenCode V2 dùng `mcp.servers.flarearc` với `type: "remote"`. Các snippet đầy đủ và nút sao chép nằm trong tab Integrations.
+
+Mọi client hoàn tất OAuth trong browser. Người dùng chọn đúng account, zone, nhóm quyền, chế độ read-only/approval và thời hạn. Discovery được công bố tại `/.well-known/oauth-protected-resource/mcp` và `/.well-known/oauth-authorization-server`; token MCP không phải Cloudflare token. Thu hồi quyền trong tab Agents. Grant, approval và activity chỉ nằm trong RAM nên mất khi server restart. Khả năng tương thích từng phiên bản client cần được xác minh bằng E2E trên deployment HTTPS thực tế; repository không tuyên bố client đã được smoke-test chỉ từ build/unit test.
 
 ### 4. Chạy bằng Docker
 
@@ -175,6 +198,8 @@ SSH_KNOWN_HOSTS=/run/known_hosts
 
 - Mọi server function kiểm tra: session hợp lệ, CSRF token của session, và account nằm trong grant. Zone được xác minh thuộc account qua Cloudflare trước mỗi thao tác ghi.
 - Mọi request ghi và WebSocket phải có `Origin` đúng `APP_ORIGIN`.
+- MCP dùng public-client OAuth Authorization Code + PKCE S256 và Dynamic Client Registration giới hạn. Access/refresh token ngẫu nhiên chỉ lưu dạng SHA-256 trong RAM, refresh token xoay một lần; replay sẽ thu hồi cả grant. MCP không nhận Cloudflare credential và hoạt động MCP không kéo dài idle TTL của phiên web sở hữu.
+- Mutation MCP luôn dùng immutable plan có TTL, phê duyệt bằng web session + CSRF + Origin và apply một lần. Grant bị giới hạn theo account, zone, nhóm tool và thời hạn 1/8/24 giờ; phiên Cloudflare sở hữu hết hạn thì MCP dừng theo.
 - Tunnel token chỉ được lấy khi bấm *Reveal token* hoặc *Copy*, trả về đúng người gọi, không nằm trong HTML SSR và không được cache (`Cache-Control: private, no-store`).
 - CSP có nonce theo request, `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`.
 - Logout gọi `/oauth2/revoke` cho access và refresh token, đóng các terminal đang mở, xóa phiên. Nếu revoke thất bại, phiên vẫn bị xóa tại server và bạn được hướng dẫn gỡ quyền trong *Manage OAuth authorizations*.
@@ -186,7 +211,7 @@ SSH_KNOWN_HOSTS=/run/known_hosts
 - Cloudflare không có API xoay tunnel token. FlareArc không giả lập chức năng này.
 - Browser RDP không được triển khai (tùy chọn theo spec).
 - Chẩn đoán không chạm mạng nội bộ của bạn: nó chạy từ máy chủ FlareArc, nên lỗi mạng giữa `cloudflared` và origin không thấy được.
-- Chưa có Live Tunnel Logs, Temporary Routes, Webhook Inspector, CLI và MCP (spec chỉ yêu cầu khi được giao riêng).
+- Chưa có Live Tunnel Logs, Temporary Routes, Webhook Inspector và CLI.
 - Quick Deploy không tự rollback. Nó dừng ở bước lỗi, giữ nguyên ID tài nguyên đã tạo, và chạy lại sẽ nhận ra các bước đã khớp.
 - Tunnel quản lý cục bộ (local config) chỉ xem, đổi tên, xóa; không sửa ingress từ xa.
 - Application loại SaaS, bookmark, infrastructure... chỉ đọc và xóa; sửa trong dashboard.

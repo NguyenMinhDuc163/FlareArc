@@ -222,6 +222,8 @@ pub struct VirtualNetwork {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct PrivateRouteInput {
     pub network: String,
     pub tunnel_id: String,
@@ -256,6 +258,8 @@ pub struct AccessApp {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AccessAppInput {
     pub name: String,
     /// self_hosted | ssh | vnc
@@ -271,6 +275,7 @@ pub struct AccessAppInput {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
 pub enum Selector {
     Email(String),
     EmailDomain(String),
@@ -297,6 +302,8 @@ pub struct AccessPolicy {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct AccessPolicyInput {
     pub name: String,
     pub decision: String,
@@ -340,6 +347,8 @@ pub struct DnsRecord {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct DnsInput {
     pub rtype: String,
     pub name: String,
@@ -385,6 +394,7 @@ pub struct RedirectRule {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
 pub enum PathMatch {
     #[default]
     Any,
@@ -393,6 +403,8 @@ pub enum PathMatch {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct RedirectForm {
     pub description: String,
     pub host: String,
@@ -406,6 +418,7 @@ pub struct RedirectForm {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
 pub enum RedirectInput {
     Simple(RedirectForm),
     Advanced {
@@ -428,6 +441,8 @@ pub struct RedirectList {
 // ---------------------------------------------------------------- Quick Deploy
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct DeployInput {
     pub tunnel_id: Option<String>,
     pub new_tunnel_name: String,
@@ -569,6 +584,7 @@ pub struct Diagnosis {
 // ---------------------------------------------------------------- Remote Access
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RemoteOs {
     Windows,
@@ -579,6 +595,7 @@ pub enum RemoteOs {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RemoteProtocol {
     Rdp,
@@ -587,6 +604,7 @@ pub enum RemoteProtocol {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RemoteMode {
     Browser,
@@ -594,6 +612,8 @@ pub enum RemoteMode {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct RemoteMethodInput {
     pub protocol: RemoteProtocol,
     pub mode: RemoteMode,
@@ -604,6 +624,8 @@ pub struct RemoteMethodInput {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ssr", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct RemoteAccessInput {
     /// Present for edit/resume. New deployments derive a stable id from account, zone and name.
     pub group_id: Option<String>,
@@ -728,4 +750,57 @@ pub struct RemoteRemovePlan {
     pub resources: Vec<PlannedResource>,
     pub safe: bool,
     pub detail: String,
+}
+
+// ---------------------------------------------------------------- MCP dashboard
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct McpGrantInfo {
+    pub id: String,
+    pub client_name: String,
+    pub account_id: String,
+    pub zones: Vec<String>,
+    pub mode: String,
+    pub tools: Vec<String>,
+    pub created_at: u64,
+    pub last_used_at: Option<u64>,
+    pub expires_at: u64,
+    pub revoked: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct McpPlanInfo {
+    pub id: String,
+    pub summary: String,
+    pub client_name: String,
+    pub account_id: String,
+    pub details: Value,
+    pub destructive: bool,
+    pub expires_at: u64,
+    pub approved: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct McpToolInfo {
+    pub name: String,
+    pub group: String,
+    pub mutating: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct McpAuditInfo {
+    pub grant_id: String,
+    pub action: String,
+    pub status: String,
+    pub at: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct McpDashboardInfo {
+    pub enabled: bool,
+    pub endpoint: String,
+    pub grants: Vec<McpGrantInfo>,
+    pub plans: Vec<McpPlanInfo>,
+    pub tools: Vec<McpToolInfo>,
+    pub activity: Vec<McpAuditInfo>,
 }

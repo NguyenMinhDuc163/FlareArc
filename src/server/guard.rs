@@ -56,6 +56,19 @@ pub async fn guard(ctx: &Ctx) -> Result<Guard, AppError> {
 }
 
 impl Guard {
+    pub fn from_mcp(app: AppState, authed: Authed, account: String) -> Result<Self, AppError> {
+        let account = validate::cf_id("Account", &account).map_err(AppError::Invalid)?;
+        if !authed.accounts.iter().any(|a| a.id == account) {
+            return Err(AppError::Forbidden(
+                "This account is not covered by the Cloudflare authorization.".into(),
+            ));
+        }
+        Ok(Self {
+            app,
+            authed,
+            account,
+        })
+    }
     pub fn az(&self) -> &Authz {
         &self.authed.az
     }

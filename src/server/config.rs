@@ -20,6 +20,8 @@ pub struct Config {
     pub token_url: String,
     pub revoke_url: String,
     pub dev_fixture: bool,
+    /// Public MCP transport is an explicit operator opt-in.
+    pub mcp_enabled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -167,6 +169,7 @@ impl Config {
             token_url: CF_TOKEN.into(),
             revoke_url: CF_REVOKE.into(),
             dev_fixture,
+            mcp_enabled: matches!(var("MCP_ENABLED").as_deref(), Some("1" | "true" | "yes")),
         })
     }
 }
