@@ -22,7 +22,7 @@ Module này không thay thế Web Dashboard, Quick Deploy, Remote Access hay SSH
 
 ## 2. Nền tảng và kiến trúc bắt buộc
 
-Trước khi code, đọc README.md, SPEC.md, SPEC-REMOTE-ACCESS.md (nếu có), Cargo.toml, Cargo.lock, .env.example, hệ thống i18n, Taste Skill và các source thực tế trên **nhánh đang đứng**. Bản đọc repository phục vụ spec này cho thấy đã có:
+Trước khi code, đọc [README](../../README.md), [SPEC-EXTENSIONS](SPEC-EXTENSIONS.md), [SPEC-REMOTE-ACCESS](SPEC-REMOTE-ACCESS.md), Cargo.toml, Cargo.lock, .env.example, hệ thống i18n, Taste Skill và các source thực tế trên **nhánh đang đứng**. Bản đọc repository phục vụ spec này cho thấy đã có:
 
 - `src/api.rs`: server functions cho toàn bộ chức năng, bao gồm `remote_devices`, `remote_preview`, `remote_deploy`, `remote_import`, `remote_edit_input`, `remote_remove_preview`, `remote_remove`.
 - `src/server/ops/remote_access.rs`: `preview`, `deploy`, `list`, `edit_input`, `remove_preview`, `remove`; có cơ chế mutation guard. Không dựng lại workflow Remote Access.

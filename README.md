@@ -209,6 +209,8 @@ Never commit OAuth secrets, tunnel tokens or real infrastructure credentials.
 ## Documentation
 
 - [Vietnamese setup and operations guide](docs/README.vi.md)
+- [Build and run](docs/BUILD.md)
+- [Specifications](docs/README.md#specifications)
 - [Environment configuration](.env.example)
 - [Docker Compose configuration](docker-compose.yml)
 - [Cloudflare developer documentation](https://developers.cloudflare.com/)

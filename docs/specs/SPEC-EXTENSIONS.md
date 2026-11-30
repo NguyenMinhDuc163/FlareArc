@@ -1,6 +1,6 @@
-# FlareArc — Đặc tả chức năng bổ sung (SPEC-EXTENSIONS.md)
+# FlareArc — Đặc tả chức năng bổ sung
 
-> Tài liệu mở rộng cho `SPEC.md`, không thay thế spec gốc. Dùng sau khi ứng dụng hiện tại đã được triển khai. Đối tượng đọc: coding agent trực tiếp sửa source trong repository FlareArc.
+> Tài liệu đặc tả các phần mở rộng của ứng dụng FlareArc. Đối tượng đọc: coding agent trực tiếp sửa source trong repository.
 
 ## 1. Nhiệm vụ và phạm vi
 
@@ -8,7 +8,7 @@ FlareArc là web app cá nhân có thể host cho cộng đồng, giúp quản l
 
 **Phạm vi thực hiện mặc định của tài liệu:** Automatic Zone Detection, Permission Preflight, Connection Diagnostics (mục 4–6). Đây là ba cải tiến đã được đề xuất trực tiếp cho nhu cầu quản trị hiện tại. Mục 7–11 đặc tả thêm Live Tunnel Logs, Temporary Routes, Webhook Inspector, CLI và MCP để có thể giao agent thực hiện khi chủ dự án yêu cầu. Không tự triển khai năm chức năng này chỉ vì chúng có mặt trong tài liệu. Nếu chủ dự án yêu cầu toàn bộ, thực hiện tất cả phần khả thi trong một lượt, ghi rõ giới hạn kỹ thuật của từng phần. Không chia phase hay tạo roadmap.
 
-- Đọc `SPEC.md` và source đang có trước khi sửa. Các quyết định của spec gốc vẫn có hiệu lực, trừ khi chủ dự án thay đổi rõ ràng. Nếu một tính năng đã tồn tại, bổ sung phần thiếu thay vì viết lại hoặc tạo bản trùng.
+- Đọc [README](../../README.md) và source đang có trước khi sửa. Các quyết định hiện có vẫn có hiệu lực, trừ khi chủ dự án thay đổi rõ ràng. Nếu một tính năng đã tồn tại, bổ sung phần thiếu thay vì viết lại hoặc tạo bản trùng.
 - Giữ Rust + Leptos SSR/WASM + Axum/Tokio + Tailwind + reqwest/Serde; Cloudflare OAuth duy nhất, session/token trong RAM, không database/Redis, một app và một container. Không đổi framework, không xây desktop/Tauri, không thêm agent local hoặc tiến trình nền độc lập mặc định.
 - Dùng Cloudflare là nguồn dữ liệu chính. Không copy API Token, secret, profile local, file YAML/credentials hoặc mô hình chạy shell của FlareDeck sang web app nhiều người dùng.
 - Tái sử dụng Cloudflare client, auth/session, validation, state, UI components và error handling hiện có. Chỉ thêm code cần thiết; không tạo abstraction hoặc lớp service dư thừa. Mọi dữ liệu trên UI phải là dữ liệu thật khi chạy production.
@@ -197,7 +197,7 @@ Nếu thất bại, sửa lỗi đúng nguyên nhân và chạy lại phần c�
 
 ## 14. Bàn giao và tiêu chí hoàn thành
 
-- Hoàn thành đầy đủ các mục được giao; không tạo menu/nút giả cho các mục chưa được yêu cầu. Không làm mất chức năng đang chạy của `SPEC.md`.
+- Hoàn thành đầy đủ các mục được giao; không tạo menu/nút giả cho các mục chưa được yêu cầu. Không làm mất chức năng đang chạy.
 - UI đẹp, nhất quán, Taste Skill được áp dụng thực tế; trạng thái loading/error/empty/permission/partial failure đầy đủ. Không bắt người dùng làm thêm thao tác thủ công mà API có thể hỗ trợ.
 - README cập nhật cách sử dụng, dependencies mới nếu có, điều kiện OAuth/network, giới hạn và thao tác E2E ngắn. Nếu thêm setting, cập nhật `.env.example` không chứa secret. Không thay quy trình deploy một container mặc định.
 - Báo cáo ngắn: các chức năng đã làm, file chính thay đổi, lệnh test/build và kết quả, module nào chưa được giao, blocker API/transport/quyền và bước E2E chủ dự án cần tự kiểm tra. Không đánh đồng unit test/build thành công với kết quả E2E thật.

@@ -1,4 +1,4 @@
-# FlareArc — Remote Access
+# FlareArc — Remote Access Specification
 
 **Đặc tả triển khai bổ sung | v1.0 | 29/11/2026**
 
@@ -12,7 +12,7 @@ Phạm vi bắt buộc: danh sách thiết bị, thêm thiết bị, lựa chọ
 
 ## 2. Nền tảng hiện tại và nguyên tắc tích hợp
 
-Đọc `SPEC.md`, `README.md`, `Cargo.toml`, source code và Taste Skill cài trong repository trước khi sửa. Bản tham chiếu GitHub tại thời điểm viết đặc tả: commit `d1511497890a625d7b4a2d55a93e21fd5364b40b` trên main; đây chỉ là căn cứ phân tích, không phải yêu cầu checkout. Working tree thực tế của người dùng là căn cứ triển khai.
+Đọc [SPEC-EXTENSIONS](SPEC-EXTENSIONS.md), [README](../../README.md), `Cargo.toml`, source code và Taste Skill cài trong repository trước khi sửa. Bản tham chiếu GitHub tại thời điểm viết đặc tả: commit `d1511497890a625d7b4a2d55a93e21fd5364b40b` trên main; đây chỉ là căn cứ phân tích, không phải yêu cầu checkout. Working tree thực tế của người dùng là căn cứ triển khai.
 
 Giữ Rust + Leptos 0.8 + Axum + Tokio, SSR/WASM hydration, Tailwind, OAuth 2.0 và RAM-only sessions. Cloudflare là nguồn dữ liệu bền vững; không lưu token, mật khẩu, private key hoặc trạng thái thiết bị lâu dài trên server. Không thêm cơ chế đăng nhập API token. Không thay đổi CI/CD, Docker, release profile hoặc các chức năng không liên quan.
 
