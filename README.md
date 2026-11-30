@@ -18,6 +18,16 @@ A self-hosted control plane for Cloudflare Tunnels, Zero Trust, DNS and AI-assis
 
 </div>
 
+<p align="center">
+  <a href="https://flarearc.ndtech.io.vn">
+    <img src="public/assets/flarearc-landing.webp" alt="FlareArc landing page — Cloudflare Tunnels, Access and DNS management" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>FlareArc in action · <a href="https://flarearc.ndtech.io.vn">Explore the live instance</a></sub>
+</p>
+
 ## Overview
 
 FlareArc brings the Cloudflare workflows that self-hosters and infrastructure operators use every day into one interface. Publish a local service, protect it with Zero Trust Access, configure DNS, and diagnose connectivity without switching between multiple dashboards.
