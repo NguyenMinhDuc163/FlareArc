@@ -11,7 +11,10 @@ A self-hosted control plane for Cloudflare Tunnels, Zero Trust, DNS and AI-assis
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)](LICENSE)
 
-[Features](#features) · [Quick start](#quick-start) · [MCP](#ai-agent-integration) · [Security](#security) · [Tiếng Việt](docs/README.vi.md)
+[![Website](https://img.shields.io/badge/Website-FlareArc-ff4b22?style=flat-square&logo=cloudflare&logoColor=white)](https://flarearc.ndtech.io.vn)
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/NguyenMinhDuc163)
+
+[Live Demo](https://flarearc.ndtech.io.vn) · [Features](#features) · [Quick start](#quick-start) · [MCP](#ai-agent-integration) · [Security](#security) · [Tiếng Việt](docs/README.vi.md)
 
 </div>
 
@@ -23,6 +26,8 @@ FlareArc brings the Cloudflare workflows that self-hosters and infrastructure op
 - **OAuth-first:** connect your Cloudflare account without pasting a long-lived API token.
 - **Lightweight:** no database or Redis; sessions and tokens live in server memory.
 - **Agent-ready:** expose scoped infrastructure tools through an optional MCP server.
+
+Try the [hosted instance](https://flarearc.ndtech.io.vn) or follow the [self-hosting guide](#quick-start). Signing in requires Cloudflare authorization; availability of features depends on the permissions granted.
 
 FlareArc is an independent project and is not affiliated with Cloudflare.
 
@@ -198,16 +203,12 @@ Never commit OAuth secrets, tunnel tokens or real infrastructure credentials.
 - [Docker Compose configuration](docker-compose.yml)
 - [Cloudflare developer documentation](https://developers.cloudflare.com/)
 
+## Support the project
+
+If FlareArc is useful to you, consider starring the repository, contributing improvements, or supporting its ongoing development through GitHub Sponsors. Sponsorship helps sustain maintenance, documentation, and future development.
+
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/NguyenMinhDuc163)
+
 ## License
 
 FlareArc is licensed under the [MIT License](LICENSE).
-
----
-
-<div align="center">
-
-Built for self-hosters, homelabs and infrastructure operators.
-
-**Connect. Control. Simplify.**
-
-</div>
