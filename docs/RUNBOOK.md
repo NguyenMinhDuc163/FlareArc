@@ -78,8 +78,12 @@ Chọn permission theo chức năng thực sự sử dụng:
 | Single Redirects | Dynamic URL Redirects Read / Write |
 | Remote Access RDP/SSH/VNC | Tunnel Read / Write, Zone Read, DNS Read / Write và các quyền Access ở trên |
 | Browser RDP | Thêm Cloudflare One Networks Read / Write và Zero Trust Read / Write |
+| Drive: bucket và cấu hình | R2 Storage Read / Write |
+| Drive: truyền trực tiếp và API Access | Account API Tokens Read / Write (hoặc scope provisioning tương ứng) và role cho phép tạo account-owned token |
 
 Sau khi đổi scope, người dùng phải **Disconnect** rồi kết nối lại để consent lại.
+
+Drive không cần biến môi trường riêng. `APP_ORIGIN` được dùng để tạo quy tắc CORS chính xác cho upload/download trực tiếp. R2 phải được bật trên tài khoản; credential S3 tạm của Drive chỉ tồn tại trong RAM và mất khi server restart. Credential tích hợp do người dùng chủ động tạo tiếp tục tồn tại tại Cloudflare đến khi hết hạn hoặc bị thu hồi.
 
 ### 2.3. Biến bắt buộc
 

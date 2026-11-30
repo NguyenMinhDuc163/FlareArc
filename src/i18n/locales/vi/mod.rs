@@ -5,6 +5,7 @@ mod checks;
 mod common;
 mod deploy;
 mod dns;
+mod drive;
 mod login;
 mod mcp;
 mod overview;
@@ -31,6 +32,7 @@ pub const ALL: &[Entries] = &[
     tunnels::ENTRIES,
     access::ENTRIES,
     dns::ENTRIES,
+    drive::ENTRIES,
     rules::ENTRIES,
     remote_access::ENTRIES,
     deploy::ENTRIES,

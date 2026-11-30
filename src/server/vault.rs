@@ -64,6 +64,7 @@ pub struct Entry {
     zone_cache: Mutex<HashMap<String, (Instant, Vec<ZoneInfo>)>>,
     pub close: watch::Sender<bool>,
     req_window: Mutex<(Instant, u32)>,
+    pub drive: crate::server::drive::DriveSession,
 }
 
 impl Entry {
@@ -81,6 +82,7 @@ impl Entry {
             zone_cache: Mutex::new(HashMap::new()),
             close: watch::channel(false).0,
             req_window: Mutex::new((now, 0)),
+            drive: crate::server::drive::DriveSession::default(),
         }
     }
 
@@ -138,6 +140,7 @@ impl Entry {
             *p = None;
         }
         self.clear_zone_cache();
+        self.drive.clear();
         *self.auth.lock().await = None;
     }
 }

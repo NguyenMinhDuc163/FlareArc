@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod cf;
 pub mod config;
+pub mod drive;
 pub mod guard;
 pub mod mcp;
 pub mod ops;
