@@ -953,7 +953,7 @@ async fn github_json(g: &Guard, path: &str) -> Result<Value, AppError> {
             response_bytes = bytes.len(),
             github_error = v
                 .get("message")
-                .and_then(Value::as_str)
+                .and_then(|value| value.as_str())
                 .unwrap_or("No structured error returned"),
             "outbound API request failed"
         );
