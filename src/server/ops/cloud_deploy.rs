@@ -1063,7 +1063,7 @@ pub async fn create_project(
     if config.platform != DeployPlatform::Pages {
         return Err(AppError::Invalid("Workers project creation is unavailable until Cloudflare returns an existing Worker tag, repository connection and usable build token for this account.".into()));
     }
-    let body = json!({"name":config.name,"production_branch":config.production_branch,"build_config":{"build_command":config.build_command,"destination_dir":config.output_dir,"root_dir":config.root_dir},"source":{"type":"github","config":{"owner":config.repository.owner,"owner_id":config.repository.owner_id,"repo_name":config.repository.name,"repo_id":config.repository.id,"production_branch":config.production_branch,"deployments_enabled":config.production_deployments||config.preview_deployments,"production_deployments_enabled":config.production_deployments,"preview_deployment_setting":if config.preview_deployments{"all"}else{"none"},"preview_branch_includes":[],"preview_branch_excludes":[]}}});
+    let body = json!({"name":config.name,"production_branch":config.production_branch,"build_config":{"build_command":config.build_command,"destination_dir":config.output_dir,"root_dir":config.root_dir},"source":{"type":"github","config":{"owner":config.repository.owner,"owner_id":config.repository.owner_id,"repo_name":config.repository.name,"repo_id":config.repository.id,"production_branch":config.production_branch,"deployments_enabled":config.production_deployments||config.preview_deployments,"production_deployments_enabled":config.production_deployments,"preview_deployment_setting":if config.preview_deployments{"all"}else{"none"}}}});
     let path = format!("/accounts/{}/pages/projects", g.account);
     let v = g
         .app

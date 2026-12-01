@@ -422,7 +422,11 @@ pub async fn deploy_create_project(
     config: ProjectConfig,
 ) -> Result<CreateProjectResult, AppError> {
     let g = guarded!(ctx);
-    crate::server::ops::cloud_deploy::create_project(&g, config).await
+    let result = crate::server::ops::cloud_deploy::create_project(&g, config).await;
+    if let Err(error) = &result {
+        tracing::error!(error = %error, "deploy project creation failed");
+    }
+    result
 }
 
 #[server(input = Json)]
