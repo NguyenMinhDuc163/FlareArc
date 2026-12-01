@@ -56,6 +56,8 @@ pub struct DeployCommit {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Deployment {
+    #[serde(default)]
+    pub stages: Vec<(String, String)>,
     pub id: String,
     pub status: String,
     pub outcome: Option<String>,

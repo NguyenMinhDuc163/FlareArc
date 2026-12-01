@@ -239,14 +239,131 @@ fn ProjectWorkspace(
     on_deleted: Callback<()>,
 ) -> impl IntoView {
     let reload = RwSignal::new(0u32);
-    let tab = RwSignal::new(String::from("overview"));
+    let tab = RwSignal::new(String::from("build"));
     let settings_tab = RwSignal::new(String::from("git"));
     let key_name = name.clone();
     let detail = Resource::new(
         move || (app.account().get(), reload.get(), key_name.clone()),
         move |(_, _, project)| fetch_deploy_project(app.ctx(), platform, project),
     );
-    view! {<section class="fd-workspace"><div class="fd-work-head"><button class="btn btn--secondary" on:click=move |_|on_back.run(())><Icon name="chevron-left"/>"Projects"</button><div class="fd-work-head__identity"><span class="fd-project__mark"><Icon name=if platform==DeployPlatform::Pages{"cloud"}else{"code"}/></span><div><h1>{name.clone()}</h1><p>{platform_label(platform)}" project on the selected Cloudflare account"</p></div></div><button class="btn btn--icon" aria-label="Refresh project" on:click=move |_|reload.update(|v|*v+=1)><Icon name="refresh"/></button></div><nav class="tabs fd-tabs" aria-label="Project sections">{[("overview","Overview"),("deployments","Deployments"),("settings","Settings")].into_iter().map(|(key,label)|view!{<button class="tab" aria-pressed=move||(tab.get()==key).to_string() on:click=move |_|tab.set(key.into())>{label}</button>}).collect_view()}</nav><Suspense fallback=move||view!{<SkeletonRows n=8/>}>{move||detail.get().map(|result|match result{Err(error)=>view!{<ErrorState err=error on_retry=Callback::new(move |_|detail.refetch())/>}.into_any(),Ok(data)=>{let project_name=name.clone();match tab.get().as_str(){"deployments"=>view!{<DeploymentsView app=app platform=platform project=project_name data=data reload=reload/>}.into_any(),"settings"=>view!{<SettingsView app=app platform=platform project=project_name data=data reload=reload selected=settings_tab on_deleted=on_deleted/>}.into_any(),_=>view!{<OverviewView data=data on_deployments=Callback::new(move |_|tab.set("deployments".into())) on_settings=Callback::new(move |_|tab.set("settings".into()))/>}.into_any()}}})}</Suspense></section>}
+    view! {<section class="fd-workspace"><div class="fd-work-head"><button class="btn btn--secondary" on:click=move |_|on_back.run(())><Icon name="chevron-left"/>"Projects"</button><div class="fd-work-head__identity"><span class="fd-project__mark"><Icon name=if platform==DeployPlatform::Pages{"cloud"}else{"code"}/></span><div><h1>{name.clone()}</h1><p>{platform_label(platform)}" project on the selected Cloudflare account"</p></div></div><button class="btn btn--icon" aria-label="Refresh project" on:click=move |_|reload.update(|v|*v+=1)><Icon name="refresh"/></button></div><nav class="tabs fd-tabs" aria-label="Project sections">{[("build","Build"),("overview","Overview"),("deployments","Deployments"),("settings","Settings")].into_iter().map(|(key,label)|view!{<button class="tab" aria-pressed=move||(tab.get()==key).to_string() on:click=move |_|tab.set(key.into())>{label}</button>}).collect_view()}</nav><Suspense fallback=move||view!{<SkeletonRows n=8/>}>{move||detail.get().map(|result|match result{Err(error)=>view!{<ErrorState err=error on_retry=Callback::new(move |_|detail.refetch())/>}.into_any(),Ok(data)=>{let project_name=name.clone();match tab.get().as_str(){"build"=>view!{<BuildView app=app platform=platform project=project_name/>}.into_any(),"deployments"=>view!{<DeploymentsView app=app platform=platform project=project_name data=data reload=reload/>}.into_any(),"settings"=>view!{<SettingsView app=app platform=platform project=project_name data=data reload=reload selected=settings_tab on_deleted=on_deleted/>}.into_any(),_=>view!{<OverviewView data=data on_deployments=Callback::new(move |_|tab.set("deployments".into())) on_settings=Callback::new(move |_|tab.set("settings".into()))/>}.into_any()}}})}</Suspense></section>}
+}
+
+#[component]
+fn BuildView(app: Ap, platform: DeployPlatform, project: String) -> impl IntoView {
+    let project = StoredValue::new(project);
+    let account = app.account().get_untracked();
+    let tick = RwSignal::new(0u32);
+    let following = RwSignal::new(true);
+    let busy = RwSignal::new(false);
+    let query = RwSignal::new(String::new());
+    let detail = Resource::new(
+        move || (app.account().get(), tick.get()),
+        move |(_, _)| fetch_deploy_project(app.ctx(), platform, project.get_value()),
+    );
+    let logs = Resource::new(
+        move || {
+            let current = detail.get().and_then(Result::ok);
+            current
+                .and_then(|value| value.deployments.first().cloned())
+                .map(|deployment| (app.account().get(), tick.get(), deployment.id))
+        },
+        move |key| async move {
+            match key {
+                Some((_, _, id)) => deploy_logs(app.ctx(), platform, project.get_value(), id, None)
+                    .await
+                    .map(Some),
+                None => Ok(None),
+            }
+        },
+    );
+    let account = StoredValue::new(account);
+    Effect::new(move |_| {
+        let generation = tick.get();
+        let current = detail.get();
+        if following.get() && current.as_ref().is_some_and(|value| value.is_ok()) {
+            later(5_000, move || {
+                if tick.try_get_untracked() == Some(generation)
+                    && following.try_get_untracked() == Some(true)
+                    && app.account().try_get_untracked().as_ref()
+                        == account.try_get_value().as_ref()
+                {
+                    tick.update(|value| *value += 1);
+                }
+            });
+        }
+    });
+    view! {
+        <section class="stack">
+            <div class="fd-section-head">
+                <div><h2>"Latest build"</h2><p>"Build output and deployment status from Cloudflare."</p></div>
+                <div class="actions">
+                    <button class="btn btn--secondary" on:click=move |_| following.update(|value| *value = !*value)>
+                        {move || if following.get() { "Pause updates" } else { "Resume updates" }}
+                    </button>
+                    <button class="btn btn--secondary" on:click=move |_| tick.update(|value| *value += 1)>"Refresh"</button>
+                </div>
+            </div>
+            <Suspense fallback=move || view! { <SkeletonRows n=3/> }>
+                {move || detail.get().map(|result| match result {
+                    Err(error) => view! { <ErrorState err=error on_retry=Callback::new(move |_| tick.update(|value| *value += 1))/> }.into_any(),
+                    Ok(value) => match value.deployments.first().cloned() {
+                        None => view! { <p class="muted">"Waiting for Cloudflare to report the first deployment. This view refreshes every five seconds."</p> }.into_any(),
+                        Some(deployment) => {
+                            let retry = deployment.clone();
+                            view! {
+                                <div class="panel panel__body stack">
+                                    <div class="row"><Badge tone=status_tone(&deployment.status) text=deployment.status.clone()/><b>{deployment.commit.message.clone().unwrap_or_else(|| "Deployment".into())}</b></div>
+                                    <p class="mono">{deployment.commit.branch.clone().unwrap_or(deployment.environment.clone())}" · "{deployment.id.clone()}</p>
+                                    <div class="fd-settings-list">
+                                        {deployment.stages.clone().into_iter().map(|(stage, status)| {
+                                            let label = match stage.as_str() {
+                                                "queued" => "Queued",
+                                                "initialize" => "Initialize",
+                                                "clone_repo" => "Clone repository",
+                                                "build" => "Build",
+                                                "deploy" => "Deploy",
+                                                _ => stage.as_str(),
+                                            }.to_owned();
+                                            view! { <div><b>{label}</b><Badge tone=status_tone(&status) text=status/></div> }
+                                        }).collect_view()}
+                                    </div>
+                                    <div class="actions">
+                                        {deployment.url.clone().map(|url| view! { <a class="btn btn--secondary" href=url target="_blank" rel="noopener noreferrer">"Open deployment"</a> })}
+                                        {deployment.can_retry.then(move || view! {
+                                            <button class="btn btn--primary" disabled=move || busy.get() on:click=move |_| {
+                                                run(app, busy, deploy_run_action(app.ctx(), platform, project.get_value(), retry.id.clone(), DeploymentAction::Retry, retry.version_id.clone()), move |_| tick.update(|value| *value += 1));
+                                            }>"Retry build"</button>
+                                        })}
+                                    </div>
+                                </div>
+                            }.into_any()
+                        }
+                    }
+                })}
+            </Suspense>
+            <div class="search"><Icon name="search"/><input class="input" aria-label="Search build logs" placeholder="Find errors or text in build logs" on:input=move |event| query.set(event_target_value(&event))/></div>
+            <Suspense fallback=move || view! { <SkeletonRows n=6/> }>
+                {move || logs.get().map(|result| match result {
+                    Err(error) => view! { <ErrorState err=error on_retry=Callback::new(move |_| logs.refetch())/> }.into_any(),
+                    Ok(None) => view! { <p class="muted">"Build logs will appear when the deployment starts."</p> }.into_any(),
+                    Ok(Some(value)) => {
+                        let copied = value.lines.join("\n");
+                        let filter = query.get().to_ascii_lowercase();
+                        let empty = value.lines.is_empty();
+                        view! {
+                            <CopyButton text=Signal::derive(move || copied.clone()) label="Copy build logs"/>
+                            {empty.then(|| view! { <p class="muted">"Cloudflare has not returned log lines yet."</p> })}
+                            <div class="fd-log" role="log" aria-live="off">
+                                {value.lines.into_iter().filter(|line| filter.is_empty() || line.to_ascii_lowercase().contains(&filter)).map(|line| view! { <div>{line}</div> }).collect_view()}
+                            </div>
+                            {value.truncated.then(|| view! { <p class="muted">"Showing the latest available log lines."</p> })}
+                        }.into_any()
+                    }
+                })}
+            </Suspense>
+        </section>
+    }
 }
 
 #[component]

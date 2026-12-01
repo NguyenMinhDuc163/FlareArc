@@ -176,6 +176,13 @@ fn page_deployment(v: &Value, live_id: Option<&str>) -> Option<Deployment> {
     );
     Some(Deployment {
         live: live_id.is_some_and(|x| x == id),
+        stages: v
+            .get("stages")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|stage| Some((text(stage, "name")?, text(stage, "status")?)))
+            .collect(),
         can_cancel: false,
         can_retry: terminal && status != "success",
         can_rollback: environment == "production"
@@ -229,6 +236,7 @@ fn worker_deployment(v: &Value, first: bool) -> Option<Deployment> {
         modified_on: None,
         duration_ms: None,
         commit: DeployCommit::default(),
+        stages: Vec::new(),
         live: first,
         can_cancel: false,
         can_retry: false,
@@ -246,6 +254,7 @@ fn worker_build(v: &Value, live_versions: &[String]) -> Option<Deployment> {
     Some(Deployment {
         id,
         status: status.clone(),
+        stages: Vec::new(),
         outcome: outcome.clone(),
         environment: if at(meta, "/branch").is_some() {
             "git".into()
@@ -392,9 +401,13 @@ async fn page_detail(g: &Guard, name: &str) -> Result<DeployProjectDetail, AppEr
     let rows = g
         .app
         .cf
-        .get_all(g.az(), &format!("{base}/deployments"), &[])
+        .get_all(
+            g.az(),
+            &format!("{base}/deployments"),
+            &[("per_page", "10".into())],
+        )
         .await
-        .unwrap_or_default();
+        .map_err(|e| g.map(e))?;
     let deployments = rows
         .iter()
         .filter_map(|v| page_deployment(v, project.live_deployment_id.as_deref()))
@@ -547,11 +560,17 @@ pub async fn logs(
         .map_err(|e| g.map(e))?;
     let mut lines = Vec::new();
     if platform == DeployPlatform::Pages {
+        let offset = v
+            .get("data")
+            .and_then(Value::as_array)
+            .map(|items| items.len().saturating_sub(MAX_LOG_LINES))
+            .unwrap_or(0);
         for item in v
             .get("data")
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
+            .skip(offset)
             .take(MAX_LOG_LINES)
         {
             lines.push(format!(
