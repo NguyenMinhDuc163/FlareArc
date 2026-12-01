@@ -56,6 +56,14 @@ fn messages(v: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
+pub fn error_summary(body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .map(|value| messages(&value))
+        .filter(|values| !values.is_empty())
+        .map(|values| values.join("; "))
+}
+
 /// Turns an HTTP status and body into an envelope or a classified error.
 /// Never includes the request, headers or any token in the error text.
 pub fn parse_envelope(
@@ -64,11 +72,7 @@ pub fn parse_envelope(
     body: &[u8],
 ) -> Result<Envelope, AppError> {
     let parsed: Option<Value> = serde_json::from_slice(body).ok();
-    let msg = parsed
-        .as_ref()
-        .map(messages)
-        .filter(|m| !m.is_empty())
-        .map(|m| m.join("; "));
+    let msg = error_summary(body);
     match status {
         401 => return Err(AppError::Unauthenticated),
         403 => {

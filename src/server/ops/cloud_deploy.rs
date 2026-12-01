@@ -7,7 +7,7 @@ use crate::server::guard::Guard;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use reqwest::Method;
 use serde_json::{json, Value};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const CF_DASH: &str = "https://dash.cloudflare.com";
 const GITHUB_DOCS: &str =
@@ -876,7 +876,14 @@ fn github_repo_parts(raw: &str) -> Result<(String, String), AppError> {
 }
 
 async fn github_json(g: &Guard, path: &str) -> Result<Value, AppError> {
+    let started = Instant::now();
     let url = format!("https://api.github.com{path}");
+    tracing::info!(
+        provider = "github",
+        method = "GET",
+        path,
+        "outbound API request started"
+    );
     let resp = g
         .app
         .http
@@ -886,21 +893,88 @@ async fn github_json(g: &Guard, path: &str) -> Result<Value, AppError> {
         .timeout(Duration::from_secs(12))
         .send()
         .await
-        .map_err(|e| {
-            if e.is_timeout() {
+        .map_err(|error| {
+            tracing::error!(
+                provider = "github",
+                method = "GET",
+                path,
+                latency_ms = started.elapsed().as_millis(),
+                timeout = error.is_timeout(),
+                "outbound API request transport failure"
+            );
+            if error.is_timeout() {
                 AppError::Upstream("GitHub did not answer in time.".into())
             } else {
                 AppError::Upstream("Could not reach GitHub.".into())
             }
         })?;
     let status = resp.status();
-    let bytes = resp
-        .bytes()
-        .await
-        .map_err(|_| AppError::Upstream("GitHub response was cut off.".into()))?;
-    let v: Value = serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Upstream("GitHub returned an unreadable response.".into()))?;
-    match status.as_u16(){200=>Ok(v),403=>Err(AppError::RateLimited(60)),404=>Err(AppError::NotFound("The public repository was not found. Private repositories require the operator GitHub App.".into())),s=>Err(AppError::Upstream(format!("GitHub returned HTTP {s}.")))}
+    let request_id = resp
+        .headers()
+        .get("x-github-request-id")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("unavailable")
+        .to_owned();
+    let bytes = resp.bytes().await.map_err(|_| {
+        tracing::error!(
+            provider = "github",
+            method = "GET",
+            path,
+            status = status.as_u16(),
+            request_id,
+            latency_ms = started.elapsed().as_millis(),
+            "outbound API response body was cut off"
+        );
+        AppError::Upstream("GitHub response was cut off.".into())
+    })?;
+    let v: Value = serde_json::from_slice(&bytes).map_err(|_| {
+        tracing::error!(
+            provider = "github",
+            method = "GET",
+            path,
+            status = status.as_u16(),
+            request_id,
+            latency_ms = started.elapsed().as_millis(),
+            response_bytes = bytes.len(),
+            "outbound API response was unreadable"
+        );
+        AppError::Upstream("GitHub returned an unreadable response.".into())
+    })?;
+    let status = status.as_u16();
+    let latency_ms = started.elapsed().as_millis();
+    if status >= 400 {
+        tracing::error!(
+            provider = "github",
+            method = "GET",
+            path,
+            status,
+            request_id,
+            latency_ms,
+            response_bytes = bytes.len(),
+            github_error = v
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("No structured error returned"),
+            "outbound API request failed"
+        );
+    } else {
+        tracing::info!(
+            provider = "github",
+            method = "GET",
+            path,
+            status,
+            request_id,
+            latency_ms,
+            response_bytes = bytes.len(),
+            "outbound API request completed"
+        );
+    }
+    match status {
+        200 => Ok(v),
+        403 => Err(AppError::RateLimited(60)),
+        404 => Err(AppError::NotFound("The public repository was not found. Private repositories require the operator GitHub App.".into())),
+        status => Err(AppError::Upstream(format!("GitHub returned HTTP {status}."))),
+    }
 }
 
 pub async fn inspect_public_repo(

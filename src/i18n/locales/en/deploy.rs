@@ -1,7 +1,7 @@
 use crate::i18n::locales::Entries;
 
 pub const ENTRIES: Entries = &[
-    ("deploy.title", r##"Quick Deploy"##),
+    ("deploy.title", r##"Publish"##),
     (
         "deploy.sub",
         r##"Publish a service in one pass: tunnel, protection, route and DNS, in that order."##,

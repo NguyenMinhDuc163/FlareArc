@@ -6,6 +6,7 @@ use reqwest::Method;
 use secrecy::{ExposeSecret, SecretString};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::time::Instant;
 
 pub mod envelope;
 pub use envelope::{parse_envelope, Envelope};
@@ -43,7 +44,17 @@ impl Cf {
         body: Option<&Value>,
     ) -> Result<Envelope, AppError> {
         debug_assert!(path.starts_with('/'));
+        let started = Instant::now();
+        let method_name = method.as_str().to_owned();
         let url = format!("{}{}", self.base, path);
+        tracing::info!(
+            provider = "cloudflare",
+            method = %method_name,
+            path,
+            query_fields = query.len(),
+            has_body = body.is_some(),
+            "outbound API request started"
+        );
         let mut rb = self
             .http
             .request(method, &url)
@@ -54,24 +65,84 @@ impl Cf {
         if let Some(b) = body {
             rb = rb.json(b);
         }
-        let resp = rb.send().await.map_err(|e| {
-            if e.is_timeout() {
+        let resp = rb.send().await.map_err(|error| {
+            tracing::error!(
+                provider = "cloudflare",
+                method = %method_name,
+                path,
+                latency_ms = started.elapsed().as_millis(),
+                timeout = error.is_timeout(),
+                "outbound API request transport failure"
+            );
+            if error.is_timeout() {
                 AppError::Upstream("Cloudflare did not answer in time.".into())
             } else {
                 AppError::Upstream("Could not reach Cloudflare.".into())
             }
         })?;
         let status = resp.status().as_u16();
+        let request_id = resp
+            .headers()
+            .get("cf-ray")
+            .or_else(|| resp.headers().get("x-request-id"))
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("unavailable")
+            .to_owned();
         let retry_after = resp
             .headers()
             .get(reqwest::header::RETRY_AFTER)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.parse::<u64>().ok());
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|_| AppError::Upstream("Cloudflare response was cut off.".into()))?;
-        parse_envelope(status, retry_after, &bytes)
+        let bytes = resp.bytes().await.map_err(|_| {
+            tracing::error!(
+                provider = "cloudflare",
+                method = %method_name,
+                path,
+                status,
+                request_id,
+                latency_ms = started.elapsed().as_millis(),
+                "outbound API response body was cut off"
+            );
+            AppError::Upstream("Cloudflare response was cut off.".into())
+        })?;
+        let latency_ms = started.elapsed().as_millis();
+        let result = parse_envelope(status, retry_after, &bytes);
+        if let Err(error) = &result {
+            tracing::error!(
+                provider = "cloudflare",
+                method = %method_name,
+                path,
+                status,
+                request_id,
+                latency_ms,
+                response_bytes = bytes.len(),
+                cloudflare_error = envelope::error_summary(&bytes)
+                    .as_deref()
+                    .unwrap_or_else(|| match error {
+                        AppError::Unauthenticated => "Unauthenticated",
+                        AppError::Forbidden(_) => "Forbidden",
+                        AppError::NotFound(_) => "Not found",
+                        AppError::Invalid(_) => "Invalid request",
+                        AppError::Conflict(_) => "Conflict",
+                        AppError::RateLimited(_) => "Rate limited",
+                        AppError::Upstream(_) => "Upstream failure",
+                        AppError::Internal(_) => "Internal failure",
+                    }),
+                "outbound API request failed"
+            );
+        } else {
+            tracing::info!(
+                provider = "cloudflare",
+                method = %method_name,
+                path,
+                status,
+                request_id,
+                latency_ms,
+                response_bytes = bytes.len(),
+                "outbound API request completed"
+            );
+        }
+        result
     }
 
     pub async fn get<T: DeserializeOwned>(

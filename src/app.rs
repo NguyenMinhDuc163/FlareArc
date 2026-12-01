@@ -61,6 +61,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/drive") view=pages::drive::DrivePage/>
                     <Route path=path!("/databases") view=pages::databases::DatabasesPage/>
                     <Route path=path!("/rules") view=pages::rules::RulesPage/>
+                    <Route path=path!("/pages") view=pages::cloud_deploy::DeployPage/>
+                    <Route path=path!("/publish") view=pages::deploy::QuickDeployPage/>
                     <Route path=path!("/deploy") view=pages::cloud_deploy::DeployPage/>
                     <Route path=path!("/quick-deploy") view=pages::deploy::QuickDeployPage/>
                     <Route path=path!("/ssh") view=pages::ssh::SshPage/>
@@ -155,8 +157,8 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/" exact=true><Icon name="overview"/>{t("nav.overview")}</A>
                     <div class="nav__label">{t("nav.connect")}</div>
                     <A href="/tunnels"><Icon name="tunnel"/>{t("nav.tunnels")}</A>
-                    <A href="/deploy"><Icon name="rocket"/>{t("nav.deploy")}</A>
-                    <A href="/quick-deploy"><Icon name="activity"/>{t("nav.quick_deploy")}</A>
+                    <A href="/pages"><Icon name="rocket"/>{t("nav.deploy")}</A>
+                    <A href="/publish"><Icon name="activity"/>{t("nav.quick_deploy")}</A>
                     <A href="/ssh"><Icon name="terminal"/>{t("nav.ssh")}</A>
                     <A href="/remote-access"><Icon name="monitor"/>{t("nav.remote_access")}</A>
                     <A href="/mcp-server"><Icon name="link"/>{t("nav.mcp")}</A>

@@ -1,7 +1,7 @@
 use crate::i18n::locales::Entries;
 
 pub const ENTRIES: Entries = &[
-    ("deploy.title", r##"Triển khai nhanh"##),
+    ("deploy.title", r##"Xuất bản"##),
     (
         "deploy.sub",
         r##"Xuất bản dịch vụ trong một lượt: Tunnel, bảo vệ, route và DNS, theo đúng thứ tự đó."##,

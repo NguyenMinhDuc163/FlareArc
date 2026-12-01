@@ -55,7 +55,7 @@ pub fn OverviewPage() -> impl IntoView {
         <Title text=move || ts("overview.page_title")/>
         <PageHead title=t("overview.title") sub=t("overview.sub")>
             <button class="btn btn--secondary" on:click=refresh><Icon name="refresh" small=true/>{t("common.refresh")}</button>
-            <a class="btn btn--primary" href="/deploy"><Icon name="rocket" small=true/>{t("overview.quick_deploy")}</a>
+            <a class="btn btn--primary" href="/pages"><Icon name="rocket" small=true/>{t("overview.quick_deploy")}</a>
         </PageHead>
 
         <section class="panel" aria-label=t("overview.connection")>

@@ -50,10 +50,10 @@ pub fn DeployPage() -> impl IntoView {
     );
 
     view! {
-        <Title text="Deploy · FlareArc"/>
+        <Title text="Pages · FlareArc"/>
         <Show when=move || selected.get().is_some() fallback=move || view! {
             <Show when=move || importing.get() fallback=move || view! {
-                <PageHead title="Deploy" sub="Build and run websites on your Cloudflare account. Cloudflare stays the source of truth.">
+                <PageHead title="Pages" sub="Build and run websites on your Cloudflare account. Cloudflare stays the source of truth.">
                     <button class="btn btn--primary" on:click=move |_| importing.set(true)><Icon name="plus"/>"New project"</button>
                 </PageHead>
                 <section class="fd-projects">

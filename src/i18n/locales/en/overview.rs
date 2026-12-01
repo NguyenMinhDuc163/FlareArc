@@ -7,7 +7,7 @@ pub const ENTRIES: Entries = &[
         "overview.sub",
         "What is connected, what is protected and what needs attention.",
     ),
-    ("overview.quick_deploy", "Quick Deploy"),
+    ("overview.quick_deploy", "Pages"),
     ("overview.connection", "Connection"),
     ("overview.connected", "Connected to Cloudflare"),
     ("overview.renews", "Access renews automatically"),

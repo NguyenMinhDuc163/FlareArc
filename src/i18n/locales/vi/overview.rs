@@ -7,7 +7,7 @@ pub const ENTRIES: Entries = &[
         "overview.sub",
         "Những gì đang kết nối, được bảo vệ và cần bạn chú ý.",
     ),
-    ("overview.quick_deploy", "Triển khai nhanh"),
+    ("overview.quick_deploy", "Pages"),
     ("overview.connection", "Kết nối"),
     ("overview.connected", "Đã kết nối với Cloudflare"),
     ("overview.renews", "Quyền truy cập tự động gia hạn"),

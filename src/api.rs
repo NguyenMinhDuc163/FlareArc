@@ -424,7 +424,12 @@ pub async fn deploy_create_project(
     let g = guarded!(ctx);
     let result = crate::server::ops::cloud_deploy::create_project(&g, config).await;
     if let Err(error) = &result {
-        tracing::error!(error = %error, "deploy project creation failed");
+        tracing::error!(
+            error = %error,
+            granted_scopes = ?g.authed.scopes,
+            scopes_known = g.authed.scopes_known,
+            "deploy project creation failed"
+        );
     }
     result
 }
