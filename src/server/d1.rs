@@ -412,7 +412,7 @@ pub async fn schema(g: &Guard, database_id: &str) -> Result<Schema, AppError> {
     let objects = raw_one(
         g,
         database_id,
-        "SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name",
+        "SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' ORDER BY type, name",
     )
     .await?;
     let object_rows = objects
