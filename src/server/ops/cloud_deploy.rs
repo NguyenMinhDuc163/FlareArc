@@ -415,7 +415,11 @@ async fn page_detail(g: &Guard, name: &str) -> Result<DeployProjectDetail, AppEr
     let domains = g
         .app
         .cf
-        .get_all(g.az(), &format!("{base}/domains"), &[])
+        .get_all(
+            g.az(),
+            &format!("{base}/domains"),
+            &[("per_page", "10".into())],
+        )
         .await
         .unwrap_or_default()
         .iter()
@@ -1134,11 +1138,30 @@ pub async fn preflight(g: &Guard, config: ProjectConfig) -> Result<DeployPreflig
         .projects
         .iter()
         .any(|p| p.platform == config.platform && p.name == config.name);
+    let linked = list.projects.iter().any(|project| {
+        project.git_connected
+            && project.repository.as_deref().is_some_and(|repo| {
+                repo.eq_ignore_ascii_case(&config.repository.full_name)
+                    || repo
+                        .trim_end_matches(".git")
+                        .ends_with(&format!("/{}", config.repository.full_name))
+            })
+    });
     let mut out=DeployPreflight{valid:true,project_exists:exists,repository_access:"Public repository metadata verified through GitHub.".into(),git_connection:"Cloudflare GitHub App authorization is verified by Cloudflare when the project is created.".into(),platform:config.platform,checks:vec![("Project name".into(),"Valid".into()),("Production branch".into(),config.production_branch.clone()),("Build contract".into(),if config.build_command.is_empty(){"No build command".into()}else{config.build_command.clone()})],blockers:vec![],warnings:vec![]};
     if exists {
         out.valid = false;
         out.blockers.push("A project with this name and platform already exists. Open it instead of creating a duplicate.".into());
     }
+    out.git_connection = if linked {
+        format!(
+            "Repository linked in Cloudflare: {}",
+            config.repository.full_name
+        )
+    } else {
+        "Connection not verified. Cloudflare will validate repository access when creating the project.".into()
+    };
+    out.checks
+        .push(("GitHub connection".into(), out.git_connection.clone()));
     if config.platform == DeployPlatform::Workers {
         out.valid = false;
         out.blockers.push("Workers Builds needs an existing Worker tag, repository connection and durable build token. FlareArc will not create a public placeholder or substitute the user's OAuth token. Create/connect the Worker in Cloudflare, then refresh to manage it here.".into());
@@ -1167,8 +1190,64 @@ pub async fn create_project(
         .await
         .map_err(|e| g.map(e))?;
     let project=page_project(&v).ok_or_else(||AppError::Upstream("Cloudflare created the Pages project but returned an incomplete response. Refresh Projects to reconcile it.".into()))?;
-    let deployment = v
+    let mut deployment = v
         .get("canonical_deployment")
         .and_then(|d| page_deployment(d, project.live_deployment_id.as_deref()));
-    Ok(CreateProjectResult{project,deployment,note:Some("Cloudflare owns the Git build and HTTPS lifecycle. Refresh the project to follow the provider status.".into())})
+    let mut note = None;
+    if deployment.is_none() {
+        match start_initial_build(g, &project.name).await {
+            Ok(value) => deployment = Some(value),
+            Err(error) => {
+                tracing::error!(error = %error, "Pages project created but initial build failed");
+                note = Some(format!("Project created, but the first build could not be started: {error}. Open Build and select Start build to retry."));
+            }
+        }
+    }
+    Ok(CreateProjectResult {
+        project,
+        deployment,
+        note,
+    })
+}
+
+/// Starts the first native Git build only while the project has no deployments.
+pub async fn start_initial_build(g: &Guard, raw_name: &str) -> Result<Deployment, AppError> {
+    static INITIAL_BUILD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _initial_build = INITIAL_BUILD_LOCK.lock().await;
+    let name = valid_name("Project", raw_name)?;
+    let base = format!("/accounts/{}/pages/projects/{name}", g.account);
+    let raw = g
+        .app
+        .cf
+        .get_value(g.az(), &base, &[])
+        .await
+        .map_err(|e| g.map(e))?;
+    if at(&raw, "/source/type").as_deref() != Some("github") {
+        return Err(AppError::Invalid(
+            "This project needs a native GitHub source before starting a Git build.".into(),
+        ));
+    }
+    let rows = g
+        .app
+        .cf
+        .get_all(
+            g.az(),
+            &format!("{base}/deployments"),
+            &[("per_page", "10".into())],
+        )
+        .await
+        .map_err(|e| g.map(e))?;
+    if let Some(deployment) = rows.iter().find_map(|row| page_deployment(row, None)) {
+        return Ok(deployment);
+    }
+    let branch = text(&raw, "production_branch")
+        .ok_or_else(|| AppError::Invalid("The project has no production branch.".into()))?;
+    let form = reqwest::multipart::Form::new().text("branch", branch);
+    let result = g
+        .app
+        .cf
+        .post_form(g.az(), &format!("{base}/deployments"), form)
+        .await
+        .map_err(|e| g.map(e))?;
+    page_deployment(&result, None).ok_or_else(|| AppError::Upstream("Cloudflare accepted the build request but returned incomplete deployment metadata. Refresh Build to reconcile its state.".into()))
 }

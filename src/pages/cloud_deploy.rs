@@ -101,6 +101,8 @@ fn ImportProject(
     let root = RwSignal::new(String::new());
     let inspected = RwSignal::new(None::<RepoInspection>);
     let preflight = RwSignal::new(None::<DeployPreflight>);
+    let create_error = RwSignal::new(None::<AppError>);
+    let connection_required = RwSignal::new(false);
     let name = RwSignal::new(String::new());
     let platform = RwSignal::new(DeployPlatform::Pages);
     let branch = RwSignal::new(String::new());
@@ -160,25 +162,40 @@ fn ImportProject(
             busy,
             validate_deploy_config(app.ctx(), value),
             move |result| {
-                let ok = result.valid;
                 preflight.set(Some(result));
-                if ok {
-                    step.set(3)
-                }
+                step.set(3);
             },
         )
     };
     let create = move || {
         let Some(value) = config() else { return };
-        run(
-            app,
-            busy,
-            deploy_create_project(app.ctx(), value),
-            move |result| {
-                app.ok("Project created. Cloudflare now owns the native build lifecycle.");
-                on_created.run(result.project)
-            },
-        )
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        create_error.set(None);
+        leptos::task::spawn_local(async move {
+            match deploy_create_project(app.ctx(), value).await {
+                Ok(result) => {
+                    if let Some(note) = result.note.as_deref() {
+                        app.toast(false, note);
+                    } else {
+                        app.ok("Project created. Follow its first build below.");
+                    }
+                    on_created.run(result.project);
+                }
+                Err(error) => {
+                    let message = error.to_string();
+                    connection_required.set(
+                        ["8000011", "8000010", "8000124"]
+                            .iter()
+                            .any(|code| message.contains(code)),
+                    );
+                    create_error.set(Some(error));
+                }
+            }
+            busy.set(false);
+        });
     };
     view! {<section class="fd-import"><div class="fd-work-head"><button class="btn btn--secondary" on:click=move |_|{if step.get_untracked()>1{step.update(|v|*v-=1)}else{on_close.run(())}}><Icon name="chevron-left"/>"Back"</button><div><h1>"Import Git repository"</h1><p>"Inspect configuration without cloning or executing repository code."</p></div></div><div class="fd-wizard"><nav class="fd-wizard__steps" aria-label="Import progress">{[(1,"Repository"),(2,"Configure"),(3,"Review")].into_iter().map(|(n,label)|view!{<span data-active=move||(step.get()==n).to_string() data-done=move||(step.get()>n).to_string()><i>{n}</i><b>{label}</b></span>}).collect_view()}</nav>
         <Show when=move||step.get()==1><div class="fd-wizard__body"><div class="fd-import-hero"><div><h2>"Bring the repository. Keep the build native."</h2><p>"FlareArc reads a bounded set of public metadata and configuration files. Cloudflare performs the build, deploy and HTTPS work."</p></div><div class="fd-pipeline" role="img" aria-label="GitHub repository flows through framework detection to Cloudflare"><span>"GitHub"</span><i></i><span>"Detect"</span><i></i><span>"Cloudflare"</span></div></div><div class="panel panel__body stack"><Field label="Public GitHub repository URL" hint="Private repositories need the operator GitHub App and Cloudflare GitHub App grant."><input class="input input--mono" placeholder="https://github.com/owner/repository" prop:value=move||repo_url.get() on:input=move|event|repo_url.set(event_target_value(&event))/></Field><Field label="Root directory" hint="Optional relative path for a monorepo."><input class="input input--mono" placeholder="apps/web" prop:value=move||root.get() on:input=move|event|root.set(event_target_value(&event))/></Field><div class="inline-note"><Icon name="lock"/><p>"No source is cloned, built or executed on FlareArc. Private repositories are never fetched from a URL without a grant."</p></div><button class="btn btn--primary" disabled=move||busy.get()||repo_url.get().trim().is_empty() class:is-busy=move||busy.get() on:click=move |_|inspect()>"Inspect repository"</button></div></div></Show>
@@ -200,20 +217,23 @@ fn ImportProject(
                         {result.warnings.into_iter().map(|message| view! {
                             <div class="inline-note"><Icon name="info"/><p>{message}</p></div>
                         }).collect_view()}
-                        <Show when=move || platform.get() == DeployPlatform::Pages>
+                        {move || create_error.get().map(|error| view! {
+                            <div class="inline-note inline-note--warn" role="alert"><Icon name="alert"/><p>{error.to_string()}</p></div>
+                        })}
+                        <Show when=move || connection_required.get()>
                             <div class="inline-note">
                                 <Icon name="link"/>
                                 <div class="stack">
                                     <div>
-                                        <b>"First time connecting this repository?"</b>
-                                        <p>"In Cloudflare, choose Create application, continue to Pages, then import your Git repository. Cloudflare verifies the GitHub connection during project creation."</p>
+                                        <b>"Connect GitHub to continue"</b>
+                                        <p>"Cloudflare requires repository authorization. Complete the connection, then return and retry Deploy. Your settings are kept here."</p>
                                     </div>
                                     <div class="actions">
                                         <a class="btn btn--secondary" href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener noreferrer">
                                             <Icon name="external"/>"Set up GitHub in Cloudflare"
                                         </a>
-                                        <button class="btn btn--secondary" disabled=move || busy.get() on:click=move |_| on_close.run(())>
-                                            <Icon name="refresh"/>"Refresh projects"
+                                        <button class="btn btn--secondary" disabled=move || busy.get() on:click=move |_| create()>
+                                            <Icon name="refresh"/>"Retry deployment"
                                         </button>
                                     </div>
                                 </div>
@@ -227,6 +247,35 @@ fn ImportProject(
             })}
         </Show>
     </div></section>}
+}
+
+#[component]
+fn DeleteProjectButton(
+    app: Ap,
+    platform: DeployPlatform,
+    project: String,
+    on_deleted: Callback<()>,
+) -> impl IntoView {
+    let project = StoredValue::new(project);
+    let open = RwSignal::new(false);
+    let busy = RwSignal::new(false);
+    let confirmation = RwSignal::new(String::new());
+    view! {
+        <button class="btn btn--danger" on:click=move |_| { confirmation.set(String::new()); open.set(true); }>"Delete project"</button>
+        <Confirm open=open title="Delete project?" confirm="Delete project" danger=true pending=Signal::derive(move || busy.get()) on_confirm=Callback::new(move |_| {
+            run(app, busy, deploy_delete_project(app.ctx(), platform, project.get_value(), confirmation.get_untracked()), move |_| {
+                open.set(false);
+                app.ok("Project deleted.");
+                on_deleted.run(());
+            });
+        })>
+            <p>{format!("Delete {} {} and its deployments? This will take the deployed application offline.", platform_label(platform), project.get_value())}</p>
+            <Field label="Type the exact project name">
+                <input class="input input--mono" autocomplete="off" prop:value=move || confirmation.get() on:input=move |event| confirmation.set(event_target_value(&event))/>
+            </Field>
+            <p class="muted">"Expected: "{project.get_value()}</p>
+        </Confirm>
+    }
 }
 
 #[component]
@@ -246,7 +295,7 @@ fn ProjectWorkspace(
         move || (app.account().get(), reload.get(), key_name.clone()),
         move |(_, _, project)| fetch_deploy_project(app.ctx(), platform, project),
     );
-    view! {<section class="fd-workspace"><div class="fd-work-head"><button class="btn btn--secondary" on:click=move |_|on_back.run(())><Icon name="chevron-left"/>"Projects"</button><div class="fd-work-head__identity"><span class="fd-project__mark"><Icon name=if platform==DeployPlatform::Pages{"cloud"}else{"code"}/></span><div><h1>{name.clone()}</h1><p>{platform_label(platform)}" project on the selected Cloudflare account"</p></div></div><button class="btn btn--icon" aria-label="Refresh project" on:click=move |_|reload.update(|v|*v+=1)><Icon name="refresh"/></button></div><nav class="tabs fd-tabs" aria-label="Project sections">{[("build","Build"),("overview","Overview"),("deployments","Deployments"),("settings","Settings")].into_iter().map(|(key,label)|view!{<button class="tab" aria-pressed=move||(tab.get()==key).to_string() on:click=move |_|tab.set(key.into())>{label}</button>}).collect_view()}</nav><Suspense fallback=move||view!{<SkeletonRows n=8/>}>{move||detail.get().map(|result|match result{Err(error)=>view!{<ErrorState err=error on_retry=Callback::new(move |_|detail.refetch())/>}.into_any(),Ok(data)=>{let project_name=name.clone();match tab.get().as_str(){"build"=>view!{<BuildView app=app platform=platform project=project_name/>}.into_any(),"deployments"=>view!{<DeploymentsView app=app platform=platform project=project_name data=data reload=reload/>}.into_any(),"settings"=>view!{<SettingsView app=app platform=platform project=project_name data=data reload=reload selected=settings_tab on_deleted=on_deleted/>}.into_any(),_=>view!{<OverviewView data=data on_deployments=Callback::new(move |_|tab.set("deployments".into())) on_settings=Callback::new(move |_|tab.set("settings".into()))/>}.into_any()}}})}</Suspense></section>}
+    view! {<section class="fd-workspace"><div class="fd-work-head"><button class="btn btn--secondary" on:click=move |_|on_back.run(())><Icon name="chevron-left"/>"Projects"</button><div class="fd-work-head__identity"><span class="fd-project__mark"><Icon name=if platform==DeployPlatform::Pages{"cloud"}else{"code"}/></span><div><h1>{name.clone()}</h1><p>{platform_label(platform)}" project on the selected Cloudflare account"</p></div></div><DeleteProjectButton app=app platform=platform project=name.clone() on_deleted=on_deleted/><button class="btn btn--icon" aria-label="Refresh project" on:click=move |_|reload.update(|v|*v+=1)><Icon name="refresh"/></button></div><nav class="tabs fd-tabs" aria-label="Project sections">{[("build","Build"),("overview","Overview"),("deployments","Deployments"),("settings","Settings")].into_iter().map(|(key,label)|view!{<button class="tab" aria-pressed=move||(tab.get()==key).to_string() on:click=move |_|tab.set(key.into())>{label}</button>}).collect_view()}</nav><Suspense fallback=move||view!{<SkeletonRows n=8/>}>{move||detail.get().map(|result|match result{Err(error)=>view!{<ErrorState err=error on_retry=Callback::new(move |_|detail.refetch())/>}.into_any(),Ok(data)=>{let project_name=name.clone();match tab.get().as_str(){"build"=>view!{<BuildView app=app platform=platform project=project_name/>}.into_any(),"deployments"=>view!{<DeploymentsView app=app platform=platform project=project_name data=data reload=reload/>}.into_any(),"settings"=>view!{<SettingsView app=app platform=platform project=project_name data=data reload=reload selected=settings_tab on_deleted=on_deleted/>}.into_any(),_=>view!{<OverviewView data=data on_deployments=Callback::new(move |_|tab.set("deployments".into())) on_settings=Callback::new(move |_|tab.set("settings".into()))/>}.into_any()}}})}</Suspense></section>}
 }
 
 #[component]
@@ -308,7 +357,17 @@ fn BuildView(app: Ap, platform: DeployPlatform, project: String) -> impl IntoVie
                 {move || detail.get().map(|result| match result {
                     Err(error) => view! { <ErrorState err=error on_retry=Callback::new(move |_| tick.update(|value| *value += 1))/> }.into_any(),
                     Ok(value) => match value.deployments.first().cloned() {
-                        None => view! { <p class="muted">"Waiting for Cloudflare to report the first deployment. This view refreshes every five seconds."</p> }.into_any(),
+                        None => view! {
+                            <div class="panel panel__body stack">
+                                <h3>"No build has started"</h3>
+                                <p>"The project exists. Start its first build from the production branch."</p>
+                                <Show when=move || platform == DeployPlatform::Pages>
+                                    <button class="btn btn--primary" disabled=move || busy.get() on:click=move |_| {
+                                        run(app, busy, deploy_start_initial_build(app.ctx(), project.get_value()), move |_| tick.update(|value| *value += 1));
+                                    }>"Start build"</button>
+                                </Show>
+                            </div>
+                        }.into_any(),
                         Some(deployment) => {
                             let retry = deployment.clone();
                             view! {

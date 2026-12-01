@@ -43,6 +43,30 @@ impl Cf {
         query: &[(&str, String)],
         body: Option<&Value>,
     ) -> Result<Envelope, AppError> {
+        self.send_request(az, method, path, query, body, None).await
+    }
+
+    pub async fn post_form(
+        &self,
+        az: &Authz,
+        path: &str,
+        form: reqwest::multipart::Form,
+    ) -> Result<Value, AppError> {
+        Ok(self
+            .send_request(az, Method::POST, path, &[], None, Some(form))
+            .await?
+            .result)
+    }
+
+    async fn send_request(
+        &self,
+        az: &Authz,
+        method: Method,
+        path: &str,
+        query: &[(&str, String)],
+        body: Option<&Value>,
+        form: Option<reqwest::multipart::Form>,
+    ) -> Result<Envelope, AppError> {
         debug_assert!(path.starts_with('/'));
         let started = Instant::now();
         let method_name = method.as_str().to_owned();
@@ -52,7 +76,7 @@ impl Cf {
             method = %method_name,
             path,
             query_fields = query.len(),
-            has_body = body.is_some(),
+            has_body = body.is_some() || form.is_some(),
             "outbound API request started"
         );
         let mut rb = self
@@ -64,6 +88,9 @@ impl Cf {
         }
         if let Some(b) = body {
             rb = rb.json(b);
+        }
+        if let Some(form) = form {
+            rb = rb.multipart(form);
         }
         let resp = rb.send().await.map_err(|error| {
             tracing::error!(

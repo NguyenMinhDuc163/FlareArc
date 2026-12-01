@@ -417,6 +417,12 @@ pub async fn validate_deploy_config(
 }
 
 #[server(input = Json)]
+pub async fn deploy_start_initial_build(ctx: Ctx, project: String) -> Result<Deployment, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::start_initial_build(&g, &project).await
+}
+
+#[server(input = Json)]
 pub async fn deploy_create_project(
     ctx: Ctx,
     config: ProjectConfig,
