@@ -85,6 +85,22 @@ pub fn icon_paths(name: &str) -> &'static str {
         "server" => {
             r#"<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/>"#
         }
+        "database" => {
+            r#"<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/>"#
+        }
+        "upload" => r#"<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>"#,
+        "bookmark" => r#"<path d="M6 3h12v18l-6-4-6 4z"/>"#,
+        "cloud" => {
+            r#"<path d="M17.5 19H7a5 5 0 1 1 1-9.9A7 7 0 0 1 21 12.5 3.5 3.5 0 0 1 17.5 19Z"/>"#
+        }
+        "table" => {
+            r#"<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>"#
+        }
+        "code" => r#"<path d="m8 9-3 3 3 3M16 9l3 3-3 3M14 5l-4 14"/>"#,
+        "diagram" => {
+            r#"<rect x="3" y="3" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/><path d="M10 6h4a3 3 0 0 1 3 3v6"/>"#
+        }
+        "download" => r#"<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>"#,
         "link" => {
             r#"<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>"#
         }

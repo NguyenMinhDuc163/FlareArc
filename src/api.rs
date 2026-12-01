@@ -1,6 +1,7 @@
 //! Server functions: the only door between the browser and Cloudflare. Each call re-checks the
 //! session, the CSRF token and that the account belongs to the OAuth grant.
 
+use crate::d1::*;
 use crate::drive::*;
 use crate::model::*;
 use leptos::prelude::*;
@@ -649,4 +650,270 @@ pub async fn drive_revoke_credential(ctx: Ctx, credential_id: String) -> Result<
 pub async fn drive_metrics(ctx: Ctx, bucket: BucketRef) -> Result<StorageMetrics, AppError> {
     let g = guarded!(ctx);
     crate::server::drive::metrics(&g, &bucket).await
+}
+
+// ------------------------------------------------------------------ Databases
+
+#[server(input = Json)]
+pub async fn d1_overview(ctx: Ctx) -> Result<DatabaseOverview, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::overview(&g).await
+}
+
+#[server(input = Json)]
+pub async fn d1_database(ctx: Ctx, database_id: String) -> Result<Database, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::get_database(&g, &database_id).await
+}
+
+#[server(input = Json)]
+pub async fn d1_create_database(ctx: Ctx, input: CreateDatabase) -> Result<Database, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::create_database(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_delete_database(
+    ctx: Ctx,
+    database_id: String,
+    confirmation: String,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::delete_database(&g, &database_id, &confirmation).await
+}
+
+#[server(input = Json)]
+pub async fn d1_update_database(
+    ctx: Ctx,
+    input: DatabaseSettingsRequest,
+) -> Result<Database, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::update_database(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_schema(ctx: Ctx, database_id: String) -> Result<Schema, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::schema(&g, &database_id).await
+}
+
+#[server(input = Json)]
+pub async fn d1_page_rows(ctx: Ctx, input: PageRows) -> Result<ResultGrid, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::page_rows(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_insert_row(ctx: Ctx, input: RowMutation) -> Result<MutationResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::insert_row(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_update_row(ctx: Ctx, input: RowMutation) -> Result<MutationResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::update_row(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_delete_row(ctx: Ctx, input: RowMutation) -> Result<MutationResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::delete_row(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_bulk_delete_rows(
+    ctx: Ctx,
+    input: BulkDeleteRequest,
+) -> Result<MutationResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::bulk_delete_rows(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_execute_sql(ctx: Ctx, request: SqlRequest) -> Result<SqlResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::execute_sql(&g, request).await
+}
+
+#[server(input = Json)]
+pub async fn d1_preview_schema(input: SchemaChange) -> Result<SchemaPreview, AppError> {
+    crate::server::d1::preview_schema(input)
+}
+
+#[server(input = Json)]
+pub async fn d1_apply_schema(ctx: Ctx, input: SchemaChange) -> Result<SqlResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::apply_schema(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_export(ctx: Ctx, input: ExportRequest) -> Result<TransferJob, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::start_export(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_import_sql(ctx: Ctx, input: SqlImportRequest) -> Result<TransferJob, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::import_sql(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_poll_import(ctx: Ctx, input: ImportPollRequest) -> Result<TransferJob, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::poll_import(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_preview_csv_import(
+    ctx: Ctx,
+    input: CsvImportPreviewRequest,
+) -> Result<CsvImportPreview, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::preview_csv_import(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_import_csv(ctx: Ctx, input: CsvImportRequest) -> Result<CsvImportResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::import_csv(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_backup_to_drive(
+    ctx: Ctx,
+    input: DriveBackupRequest,
+) -> Result<DriveBackupResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::backup_to_drive(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_export_grid(
+    ctx: Ctx,
+    grid: ResultGrid,
+    filename: String,
+    format: String,
+) -> Result<ExportedData, AppError> {
+    let _g = guarded!(ctx);
+    crate::server::d1::export_grid(grid, filename, format)
+}
+
+#[server(input = Json)]
+pub async fn d1_bookmark(
+    ctx: Ctx,
+    database_id: String,
+    timestamp: Option<String>,
+) -> Result<Bookmark, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::bookmark(&g, &database_id, timestamp).await
+}
+
+#[server(input = Json)]
+pub async fn d1_restore(
+    ctx: Ctx,
+    database_id: String,
+    bookmark: String,
+    confirmation: String,
+) -> Result<RestoreResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::restore(&g, &database_id, bookmark, confirmation).await
+}
+
+#[server(input = Json)]
+pub async fn d1_connect_guide(ctx: Ctx, database_id: String) -> Result<ConnectGuide, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::connect_guide(&g, &database_id).await
+}
+
+#[server(input = Json)]
+pub async fn d1_create_token(ctx: Ctx, input: D1TokenRequest) -> Result<D1TokenSecret, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::create_d1_token(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_managed_tokens(ctx: Ctx) -> Result<Vec<D1TokenSummary>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::managed_d1_tokens(&g)
+}
+
+#[server(input = Json)]
+pub async fn d1_revoke_token(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::revoke_d1_token(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn d1_gateways(ctx: Ctx, database_id: Option<String>) -> Result<Vec<Gateway>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::list_gateways(&g, database_id).await
+}
+
+#[server(input = Json)]
+pub async fn d1_deploy_gateway(
+    ctx: Ctx,
+    input: GatewayDeploy,
+) -> Result<GatewayDeployment, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::deploy_gateway(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_set_gateway_disabled(
+    ctx: Ctx,
+    script_name: String,
+    disabled: bool,
+) -> Result<GatewayDeployment, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::set_gateway_disabled(&g, &script_name, disabled).await
+}
+
+#[server(input = Json)]
+pub async fn d1_test_gateway(
+    ctx: Ctx,
+    input: GatewayTestRequest,
+) -> Result<GatewayTestResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::test_gateway(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_publish_query(
+    ctx: Ctx,
+    input: PublishQueryRequest,
+) -> Result<GatewayDeployment, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::publish_query(&g, input).await
+}
+
+#[server(input = Json)]
+pub async fn d1_delete_gateway(
+    ctx: Ctx,
+    script_name: String,
+    confirmation: String,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::delete_gateway(&g, &script_name, &confirmation).await
+}
+
+#[server(input = Json)]
+pub async fn d1_export_gateway_project(
+    ctx: Ctx,
+    script_name: Option<String>,
+    draft: Option<GatewayDeploy>,
+) -> Result<GatewayProject, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::export_gateway_project(&g, script_name, draft).await
+}
+
+#[server(input = Json)]
+pub async fn d1_analytics(
+    ctx: Ctx,
+    database_id: String,
+    window: String,
+) -> Result<Analytics, AppError> {
+    let g = guarded!(ctx);
+    crate::server::d1::analytics(&g, &database_id, &window).await
 }

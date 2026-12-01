@@ -67,6 +67,7 @@ pub struct Entry {
     pub close: watch::Sender<bool>,
     req_window: Mutex<(Instant, u32)>,
     pub drive: crate::server::drive::DriveSession,
+    pub d1: crate::server::d1::D1Session,
 }
 
 impl Entry {
@@ -85,6 +86,7 @@ impl Entry {
             close: watch::channel(false).0,
             req_window: Mutex::new((now, 0)),
             drive: crate::server::drive::DriveSession::default(),
+            d1: crate::server::d1::D1Session::default(),
         }
     }
 
