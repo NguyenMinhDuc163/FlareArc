@@ -1,7 +1,9 @@
 use crate::api::*;
 use crate::components::*;
 use crate::d1::*;
+use crate::i18n::{t, ts};
 use crate::model::AppError;
+use crate::tx;
 use crate::util::*;
 use leptos::prelude::*;
 use leptos_meta::Title;
@@ -178,31 +180,31 @@ pub fn DatabasesPage() -> impl IntoView {
                 create_open.set(false);
                 create_name.set(String::new());
                 refresh.update(|value| *value += 1);
-                app.ok("Database created on Cloudflare.");
+                app.ok(&ts("d1.created"));
             },
         );
     };
     view! {
-        <Title text="Databases · FlareArc"/>
+        <Title text=move || format!("{} · FlareArc", ts("d1.title"))/>
         <Show when=move || selected.get().is_empty() fallback=move || view! {
             <DatabaseWorkspace app=app database_id=selected refresh=refresh on_back=Callback::new(move |_| selected.set(String::new()))/>
         }>
-            <PageHead title="Databases" sub="Inspect, query and connect Cloudflare D1 without leaving your account.">
+            <PageHead title=t("d1.title") sub=t("d1.sub")>
                 <button class="btn btn--primary" on:click=move |_| create_open.set(true)>
-                    <Icon name="plus"/>"New database"
+                    <Icon name="plus"/>{t("d1.new")}
                 </button>
             </PageHead>
             <section class="d1-overview">
                 <div class="d1-overview__toolbar">
-                    <div class="search"><Icon name="search"/><input class="input" placeholder="Search databases" on:input=move |event| search.set(event_target_value(&event))/></div>
-                    <button class="btn btn--icon" aria-label="Refresh databases" on:click=move |_| refresh.update(|value| *value += 1)><Icon name="refresh"/></button>
+                    <div class="search"><Icon name="search"/><input class="input" placeholder=t("d1.search") on:input=move |event| search.set(event_target_value(&event))/></div>
+                    <button class="btn btn--icon" aria-label=t("d1.refresh") on:click=move |_| refresh.update(|value| *value += 1)><Icon name="refresh"/></button>
                 </div>
                 <Suspense fallback=move || view! { <SkeletonRows n=6/> }>
                     {move || overview.get().map(|result| match result {
                         Err(error) => view! { <ErrorState err=error on_retry=Callback::new(move |_| overview.refetch())/> }.into_any(),
                         Ok(data) if data.databases.is_empty() => view! {
-                            <EmptyState icon="database" title="Create your first D1 database" body="Start with a table, import SQL, or connect an existing application. The database stays in your Cloudflare account.">
-                                <button class="btn btn--primary" on:click=move |_| create_open.set(true)>"Create database"</button>
+                            <EmptyState icon="database" title=t("d1.first_title") body=t("d1.first_body")>
+                                <button class="btn btn--primary" on:click=move |_| create_open.set(true)>{t("d1.create")}</button>
                             </EmptyState>
                         }.into_any(),
                         Ok(data) => {
@@ -214,9 +216,9 @@ pub fn DatabasesPage() -> impl IntoView {
                                     view! { <button class="d1-db-row" role="listitem" on:click=move |_| selected.set(id.clone())>
                                         <span class="d1-db-row__mark"><Icon name="database"/></span>
                                         <span><b>{database.name}</b><code>{database.uuid}</code></span>
-                                        <span><small>"Storage"</small><strong>{bytes(database.file_size)}</strong></span>
-                                        <span><small>"Region"</small><strong>{database.running_in_region.or(database.primary_location_hint).unwrap_or_else(|| "Automatic".into())}</strong></span>
-                                        <span><small>"Created"</small><strong>{database.created_at.unwrap_or_else(|| "Unavailable".into())}</strong></span>
+                                        <span><small>{t("d1.storage")}</small><strong>{bytes(database.file_size)}</strong></span>
+                                        <span><small>{t("d1.region")}</small><strong>{database.running_in_region.or(database.primary_location_hint).unwrap_or_else(|| ts("d1.automatic"))}</strong></span>
+                                        <span><small>{t("d1.created_at")}</small><strong>{database.created_at.unwrap_or_else(|| ts("d1.unavailable"))}</strong></span>
                                         <Icon name="chevron-right"/>
                                     </button> }
                                 }).collect_view()}
@@ -225,14 +227,14 @@ pub fn DatabasesPage() -> impl IntoView {
                     })}
                 </Suspense>
             </section>
-            <Confirm open=create_open title="Create a D1 database" confirm="Create database" pending=Signal::derive(move || busy.get()) on_confirm=Callback::new(move |_| create())>
-                <p class="muted">"The database is created in the selected Cloudflare account. Location is a placement hint, not a residency guarantee."</p>
-                <Field label="Database name" hint="Letters, numbers, hyphens and underscores.">
+            <Confirm open=create_open title=t("d1.create_title") confirm=t("d1.create") pending=Signal::derive(move || busy.get()) on_confirm=Callback::new(move |_| create())>
+                <p class="muted">{t("d1.create_body")}</p>
+                <Field label=t("d1.database_name") hint=t("d1.database_name_hint")>
                     <input class="input input--mono" autocomplete="off" prop:value=move || create_name.get() on:input=move |event| create_name.set(event_target_value(&event))/>
                 </Field>
-                <Field label="Location hint">
+                <Field label=t("d1.location_hint")>
                     <select class="select" on:change=move |event| create_location.set(event_target_value(&event))>
-                        <option value="">"Automatic"</option><option value="wnam">"Western North America"</option><option value="enam">"Eastern North America"</option><option value="weur">"Western Europe"</option><option value="eeur">"Eastern Europe"</option><option value="apac">"Asia Pacific"</option><option value="oc">"Oceania"</option>
+                        <option value="">{t("d1.automatic")}</option><option value="wnam">{t("d1.location.wnam")}</option><option value="enam">{t("d1.location.enam")}</option><option value="weur">{t("d1.location.weur")}</option><option value="eeur">{t("d1.location.eeur")}</option><option value="apac">{t("d1.location.apac")}</option><option value="oc">{t("d1.location.oc")}</option>
                     </select>
                 </Field>
             </Confirm>
@@ -277,22 +279,22 @@ fn DatabaseWorkspace(
     });
     view! {
         <header class="d1-work-head">
-            <button class="btn btn--ghost" on:click=move |_| on_back.run(())><Icon name="chevron-left"/>"Databases"</button>
+            <button class="btn btn--ghost" on:click=move |_| on_back.run(())><Icon name="chevron-left"/>{t("d1.title")}</button>
             <div class="d1-work-head__identity">
                 <span class="d1-db-row__mark"><Icon name="database"/></span>
                 <div>{move || database.get().and_then(Result::ok).map(|value| view! { <><h1>{value.name}</h1><code>{value.uuid}</code></> })}</div>
             </div>
-            <button class="btn btn--primary" on:click=move |_| tab.set("api".into())><Icon name="link"/>"Connect"</button>
+            <button class="btn btn--primary" on:click=move |_| tab.set("api".into())><Icon name="link"/>{t("d1.connect")}</button>
         </header>
         <div class="d1-workspace">
             <aside class="d1-tree">
-                <div class="d1-tree__head"><b>"Schema"</b><button class="btn btn--icon" aria-label="Refresh schema" on:click=move |_| schema_refresh.update(|value| *value += 1)><Icon name="refresh"/></button></div>
+                <div class="d1-tree__head"><b>{t("d1.schema")}</b><button class="btn btn--icon" aria-label=t("d1.refresh_schema") on:click=move |_| schema_refresh.update(|value| *value += 1)><Icon name="refresh"/></button></div>
                 <Suspense fallback=move || view! { <SkeletonRows n=5/> }>
                     {move || schema.get().map(|result| match result {
                         Err(error) => view! { <p class="error">{error.text()}</p> }.into_any(),
-                        Ok(value) if value.tables.is_empty() => view! { <p class="muted d1-tree__empty">"No tables yet. Create one in Structure or import SQL."</p> }.into_any(),
+                        Ok(value) if value.tables.is_empty() => view! { <p class="muted d1-tree__empty">{t("d1.no_tables")}</p> }.into_any(),
                         Ok(value) => view! { <div class="d1-tree__group">
-                            <span>"Tables and views"</span>
+                            <span>{t("d1.tables_views")}</span>
                             {value.tables.into_iter().map(|table| { let name = table.name.clone(); let select_name = name.clone(); view! {
                                 <button data-active=move || (selected_table.get() == name).to_string() on:click=move |_| { selected_table.set(select_name.clone()); tab.set("data".into()); }>
                                     <Icon name="table" small=true/><span>{table.name}</span><small>{table.columns.len()}</small>
@@ -303,9 +305,9 @@ fn DatabaseWorkspace(
                 </Suspense>
             </aside>
             <section class="d1-main">
-                <nav class="tabs d1-tabs" aria-label="Database workspace">
-                    {[("data","Data"),("structure","Structure"),("sql","SQL"),("relationships","Relationships"),("backups","Backups"),("usage","Usage"),("api","API Access"),("settings","Settings")].into_iter().map(|(id,label)| view! {
-                        <button aria-selected=move || (tab.get() == id).to_string() on:click=move |_| tab.set(id.into())>{label}</button>
+                <nav class="tabs d1-tabs" aria-label=t("d1.workspace")>
+                    {[("data","d1.tab.data"),("structure","d1.tab.structure"),("sql","d1.tab.sql"),("relationships","d1.tab.relationships"),("backups","d1.tab.backups"),("usage","d1.tab.usage"),("api","d1.tab.api"),("settings","d1.tab.settings")].into_iter().map(|(id,label)| view! {
+                        <button aria-selected=move || (tab.get() == id).to_string() on:click=move |_| tab.set(id.into())>{t(label)}</button>
                     }).collect_view()}
                 </nav>
                 <Show when=move || tab.get() == "data"><TableData app=app database_id=database_id selected_table=selected_table schema=schema/></Show>
@@ -873,7 +875,7 @@ fn SqlWorkspace(
                         refresh.update(|value| *value += 1)
                     }
                     result.set(Some(value));
-                    app.ok("SQL completed on D1.")
+                    app.ok(&ts("d1.sql.completed"))
                 }
                 Err(AppError::Conflict(message)) if message.contains("confirm") => {
                     error.set(String::new());
@@ -905,13 +907,13 @@ fn SqlWorkspace(
     });
     view! {
         <div class="d1-view d1-sql" data-view="sql">
-            <div class="d1-toolbar"><div><h2>"SQL editor"</h2><p>"Run selected SQL with Cmd/Ctrl+Enter. Write statements require a separate confirmation."</p></div><div class="actions"><button class="btn btn--secondary" on:click=move |_|show_params.update(|value|*value=!*value)><Icon name="settings"/>"Parameters"</button><button class="btn btn--secondary" on:click=move |_|saved.update(|values|values.push((format!("Saved query {}",values.len()+1),sql_text.get_untracked())))><Icon name="bookmark"/>"Save"</button><button class="btn btn--secondary" on:click=move |_| { explain.set(true); run_sql(false); explain.set(false); }><Icon name="activity"/>"Explain"</button><button id="d1-run-sql" class="btn btn--primary" class:is-busy=move||busy.get() disabled=move||busy.get() on:click=move |_| run_sql(false)><Icon name="rocket"/>"Run SQL"</button></div></div>
-            <Show when=move||show_params.get()><section class="d1-parameter-drawer"><div><h3>"Positional parameters"</h3><p>"One value per line, bound as an exact string to ?, ?1, ?2… in slot order. Empty lines are explicit empty strings; clear the field for zero parameters."</p></div><textarea class="input input--mono" rows="5" placeholder={"north\nactive"} prop:value=move||params_text.get() on:input=move|event|params_text.set(event_target_value(&event))></textarea><small>{move||format!("{} value(s)",if params_text.get().is_empty(){0}else{params_text.get().lines().count()})}</small></section></Show>
-            <div class="d1-editor-frame"><div class="d1-editor-tabs"><button aria-selected="true"><span></span>"Query 1"<i>"●"</i></button><button class="btn btn--icon" aria-label="New SQL tab"><Icon name="plus"/></button><span></span><small>"SQLite · D1"</small></div><div class="d1-editor" node_ref=host></div><textarea class="sr-only" node_ref=hidden prop:value=move||sql_text.get() on:input=move|event|sql_text.set(event_target_value(&event))></textarea><div class="d1-editor-status"><span>"Cmd/Ctrl+Enter runs selection"</span><span>{move||format!("{} bytes",sql_text.get().len())}</span></div></div>
-            <Show when=move||!error.get().is_empty()><div class="inline-note inline-note--bad"><Icon name="alert"/><div><b>"Query did not run"</b><p>{move||error.get()}</p></div></div></Show>
+            <div class="d1-toolbar"><div><h2>{t("d1.sql.title")}</h2><p>{t("d1.sql.sub")}</p></div><div class="actions"><button type="button" class="btn btn--secondary" on:click=move |_|show_params.update(|value|*value=!*value)><Icon name="settings"/>{t("d1.sql.parameters")}</button><button type="button" class="btn btn--secondary" on:click=move |_|saved.update(|values|values.push((tx!("d1.sql.saved_name",n=values.len()+1),sql_text.get_untracked())))><Icon name="bookmark"/>{t("d1.sql.save")}</button><button type="button" class="btn btn--secondary" on:click=move |_| { explain.set(true); run_sql(false); explain.set(false); }><Icon name="activity"/>{t("d1.sql.explain")}</button><button id="d1-run-sql" type="button" class="btn btn--primary" class:is-busy=move||busy.get() disabled=move||busy.get() on:click=move |event| { event.prevent_default(); event.stop_propagation(); run_sql(false); }><Icon name="rocket"/>{t("d1.sql.run")}</button></div></div>
+            <Show when=move||show_params.get()><section class="d1-parameter-drawer"><div><h3>{t("d1.sql.params_title")}</h3><p>{t("d1.sql.params_body")}</p></div><textarea class="input input--mono" rows="5" placeholder={"north\nactive"} prop:value=move||params_text.get() on:input=move|event|params_text.set(event_target_value(&event))></textarea><small>{move||tx!("d1.sql.value_count",n=if params_text.get().is_empty(){0}else{params_text.get().lines().count()})}</small></section></Show>
+            <div class="d1-editor-frame"><div class="d1-editor-tabs"><button type="button" aria-selected="true"><span></span>{t("d1.sql.query")}<i>"●"</i></button><button type="button" class="btn btn--icon" aria-label=t("d1.sql.new_tab")><Icon name="plus"/></button><span></span><small>"SQLite · D1"</small></div><div class="d1-editor" node_ref=host></div><textarea class="sr-only" node_ref=hidden prop:value=move||sql_text.get() on:input=move|event|sql_text.set(event_target_value(&event))></textarea><div class="d1-editor-status"><span>{t("d1.sql.shortcut")}</span><span>{move||tx!("d1.sql.bytes",n=sql_text.get().len())}</span></div></div>
+            <Show when=move||!error.get().is_empty()><div class="inline-note inline-note--bad"><Icon name="alert"/><div><b>{t("d1.sql.failed")}</b><p>{move||error.get()}</p></div></div></Show>
             <SqlResults app=app result=result/>
-            <div class="d1-query-library"><details><summary>"Session history"</summary>{move||history.get().into_iter().map(|sql|{let copy=sql.clone();view!{<article><code>{sql}</code><CopyButton text=Signal::derive(move||copy.clone())/></article>}}).collect_view()}</details><details><summary>"Saved in this session"</summary>{move||saved.get().into_iter().map(|(name,sql)|{let copy=sql.clone();view!{<article><b>{name}</b><code>{sql}</code><CopyButton text=Signal::derive(move||copy.clone())/></article>}}).collect_view()}</details></div>
-            <Confirm open=confirm_open title="Run write SQL?" confirm="Run confirmed SQL" danger=true pending=Signal::derive(move||busy.get()) on_confirm=Callback::new(move |_|{confirm_open.set(false);sql_text.set(pending_sql.get_untracked());run_sql(true)})><p>"This statement can change data or schema. D1 may commit even if the browser request is interrupted. Review the exact SQL before continuing."</p><CopyBox text=Signal::derive(move||pending_sql.get())/></Confirm>
+            <div class="d1-query-library"><details><summary>{t("d1.sql.history")}</summary>{move||history.get().into_iter().map(|sql|{let copy=sql.clone();view!{<article><code>{sql}</code><CopyButton text=Signal::derive(move||copy.clone())/></article>}}).collect_view()}</details><details><summary>{t("d1.sql.saved")}</summary>{move||saved.get().into_iter().map(|(name,sql)|{let copy=sql.clone();view!{<article><b>{name}</b><code>{sql}</code><CopyButton text=Signal::derive(move||copy.clone())/></article>}}).collect_view()}</details></div>
+            <Confirm open=confirm_open title=t("d1.sql.confirm_title") confirm=t("d1.sql.confirm") danger=true pending=Signal::derive(move||busy.get()) on_confirm=Callback::new(move |_|{confirm_open.set(false);sql_text.set(pending_sql.get_untracked());run_sql(true)})><p>{t("d1.sql.confirm_body")}</p><CopyBox text=Signal::derive(move||pending_sql.get())/></Confirm>
         </div>
     }
 }
@@ -938,25 +940,25 @@ fn SqlResults(app: Ap, result: RwSignal<Option<SqlResult>>) -> impl IntoView {
             move |file| {
                 #[cfg(feature = "hydrate")]
                 download_base64(file.filename, file.content_base64, file.mime);
-                app.ok(if file.truncated {
-                    "Exported the visible truncated result."
+                app.ok(&ts(if file.truncated {
+                    "d1.sql.export_truncated"
                 } else {
-                    "Exported the current result page."
-                });
+                    "d1.sql.export_page"
+                }));
             },
         );
     };
     view! {
         <section class="d1-results">
             <div class="d1-results__head">
-                <div><h3>"Results"</h3><p>{move||result.get().map(|value|format!("{} statement{}",value.statements.len(),if value.statements.len()==1{""}else{"s"})).unwrap_or_else(||"Run a query to inspect its result.".into())}</p></div>
-                <div class="actions"><button class="btn btn--secondary" disabled=move||busy.get()||result.get().is_none() on:click=move |_|export("json")><Icon name="code"/>"JSON"</button><button class="btn btn--secondary" disabled=move||busy.get()||result.get().is_none() on:click=move |_|export("csv")><Icon name="download"/>"CSV"</button></div>
+                <div><h3>{t("d1.sql.results")}</h3><p>{move||result.get().map(|value|tx!("d1.sql.statement_count",n=value.statements.len())).unwrap_or_else(||ts("d1.sql.result_empty"))}</p></div>
+                <div class="actions"><button type="button" class="btn btn--secondary" disabled=move||busy.get()||result.get().is_none() on:click=move |_|export("json")><Icon name="code"/>"JSON"</button><button type="button" class="btn btn--secondary" disabled=move||busy.get()||result.get().is_none() on:click=move |_|export("csv")><Icon name="download"/>"CSV"</button></div>
             </div>
             {move||result.get().map(|result|view!{
                 <div class="d1-result-tabs">{result.statements.into_iter().enumerate().map(|(index,grid)|{
                     let rows=grid.rows.len();
                     let truncated=grid.has_more;
-                    view!{<article class="d1-result"><div class="d1-result__meta"><b>{format!("Result {}",index+1)}</b><span>{format!("{rows} rows · {} ms wall",grid.meta.wall_time_ms)}</span>{grid.meta.duration_ms.map(|duration|view!{<span>{format!("{duration:.2} ms SQL")}</span>})}{grid.meta.rows_read.map(|rows|view!{<span>{format!("{rows} rows read")}</span>})}{grid.meta.rows_written.map(|rows|view!{<span>{format!("{rows} rows written")}</span>})}{truncated.then(||view!{<Badge tone="neutral" text="Result limit reached"/>})}</div><div class="d1-grid-wrap"><table class="d1-grid"><thead><tr>{grid.columns.iter().map(|column|view!{<th>{column.clone()}</th>}).collect_view()}</tr></thead><tbody>{grid.rows.into_iter().map(|row|view!{<tr>{row.into_iter().map(|value|view!{<td>{render_value(value)}</td>}).collect_view()}</tr>}).collect_view()}</tbody></table></div></article>}
+                    view!{<article class="d1-result"><div class="d1-result__meta"><b>{tx!("d1.sql.result",n=index+1)}</b><span>{tx!("d1.sql.rows_wall",rows=rows,ms=grid.meta.wall_time_ms)}</span>{grid.meta.duration_ms.map(|duration|view!{<span>{format!("{duration:.2} ms SQL")}</span>})}{grid.meta.rows_read.map(|rows|view!{<span>{tx!("d1.sql.rows_read",n=rows)}</span>})}{grid.meta.rows_written.map(|rows|view!{<span>{tx!("d1.sql.rows_written",n=rows)}</span>})}{truncated.then(||view!{<Badge tone="neutral" text=t("d1.sql.limit")/>})}</div><div class="d1-grid-wrap"><table class="d1-grid"><thead><tr>{grid.columns.iter().map(|column|view!{<th>{column.clone()}</th>}).collect_view()}</tr></thead><tbody>{grid.rows.into_iter().map(|row|view!{<tr>{row.into_iter().map(|value|view!{<td>{render_value(value)}</td>}).collect_view()}</tr>}).collect_view()}</tbody></table></div></article>}
                 }).collect_view()}</div>
             })}
         </section>

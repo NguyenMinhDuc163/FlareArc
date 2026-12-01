@@ -229,7 +229,7 @@ pub fn ErrorState(
             <p>{move || err.text()}</p>
             {forbidden.then(|| view! { <p>{t("err.forbidden_hint")}</p> })}
             <div class="actions">
-                {on_retry.map(|r| view! { <button class="btn btn--secondary" on:click=move |_| r.run(())><Icon name="refresh" small=true/>{t("common.try_again")}</button> })}
+                {on_retry.map(|r| view! { <button type="button" class="btn btn--secondary" on:click=move |_| r.run(())><Icon name="refresh" small=true/>{t("common.try_again")}</button> })}
                 {forbidden.then(|| view! { <a class="btn btn--ghost" href="/settings">{t("common.open_settings")}</a> })}
             </div>
         </div>
@@ -304,7 +304,7 @@ pub fn Drawer(
                             <h2>{move || title.get()}</h2>
                             {sub.clone().map(|s| view! { <p class="muted mono" style="font-size:13px;margin-top:6px">{s}</p> })}
                         </div>
-                        <button class="btn btn--icon" aria-label=t("common.close_panel") on:click=move |_| open.set(false)><Icon name="x"/></button>
+                        <button type="button" class="btn btn--icon" aria-label=t("common.close_panel") on:click=move |_| open.set(false)><Icon name="x"/></button>
                     </div>
                     {children.with_value(|c| c())}
                 </div>
@@ -339,8 +339,8 @@ pub fn Confirm(
                     <h2>{move || title.get()}</h2>
                     <div class="stack">{children.with_value(|c| c())}</div>
                     <div class="modal__foot">
-                        <button class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
-                        <button class=if danger { "btn btn--danger" } else { "btn btn--primary" } disabled=move || pending.get() class:is-busy=move || pending.get() on:click=move |_| on_confirm.run(())>{move || confirm.get()}</button>
+                        <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
+                        <button type="button" class=if danger { "btn btn--danger" } else { "btn btn--primary" } disabled=move || pending.get() class:is-busy=move || pending.get() on:click=move |_| on_confirm.run(())>{move || confirm.get()}</button>
                     </div>
                 </div>
             </div>

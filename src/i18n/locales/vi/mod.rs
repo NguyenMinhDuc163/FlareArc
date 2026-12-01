@@ -3,6 +3,7 @@
 mod access;
 mod checks;
 mod common;
+mod databases;
 mod deploy;
 mod dns;
 mod drive;
@@ -26,6 +27,7 @@ use super::Entries;
 
 pub const ALL: &[Entries] = &[
     common::ENTRIES,
+    databases::ENTRIES,
     login::ENTRIES,
     overview::ENTRIES,
     mcp::ENTRIES,
