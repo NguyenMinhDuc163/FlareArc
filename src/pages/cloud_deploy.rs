@@ -306,31 +306,62 @@ fn BuildView(app: Ap, platform: DeployPlatform, project: String) -> impl IntoVie
     let following = RwSignal::new(true);
     let busy = RwSignal::new(false);
     let query = RwSignal::new(String::new());
-    let detail = Resource::new(
-        move || (app.account().get(), tick.get()),
-        move |(_, _)| fetch_deploy_project(app.ctx(), platform, project.get_value()),
-    );
-    let logs = Resource::new(
-        move || {
-            let current = detail.get().and_then(Result::ok);
-            current
-                .and_then(|value| value.deployments.first().cloned())
-                .map(|deployment| (app.account().get(), tick.get(), deployment.id))
-        },
-        move |key| async move {
-            match key {
-                Some((_, _, id)) => deploy_logs(app.ctx(), platform, project.get_value(), id, None)
-                    .await
-                    .map(Some),
-                None => Ok(None),
-            }
-        },
-    );
+    let visible_detail = RwSignal::new(None::<DeployProjectDetail>);
+    let visible_logs = RwSignal::new(None::<DeployLog>);
+    let refresh_error = RwSignal::new(None::<AppError>);
     let account = StoredValue::new(account);
+    let updating = RwSignal::new(false);
     Effect::new(move |_| {
         let generation = tick.get();
-        let current = detail.get();
-        if following.get() && current.as_ref().is_some_and(|value| value.is_ok()) {
+        let current_account = app.account().get();
+        if Some(current_account) != account.try_get_value() {
+            return;
+        }
+        updating.set(true);
+        leptos::task::spawn_local(async move {
+            let result = fetch_deploy_project(app.ctx(), platform, project.get_value()).await;
+            let still_current = move || {
+                tick.try_get_untracked() == Some(generation)
+                    && app.account().try_get_untracked().as_ref()
+                        == account.try_get_value().as_ref()
+            };
+            if !still_current() {
+                return;
+            }
+            match result {
+                Ok(value) => {
+                    let deployment_id = value
+                        .deployments
+                        .first()
+                        .map(|deployment| deployment.id.clone());
+                    if visible_detail.get_untracked().as_ref() != Some(&value) {
+                        visible_detail.set(Some(value));
+                    }
+                    refresh_error.set(None);
+                    if let Some(id) = deployment_id {
+                        let result =
+                            deploy_logs(app.ctx(), platform, project.get_value(), id, None).await;
+                        if !still_current() {
+                            return;
+                        }
+                        match result {
+                            Ok(value) => {
+                                if visible_logs.get_untracked().as_ref() != Some(&value) {
+                                    visible_logs.set(Some(value));
+                                }
+                            }
+                            Err(error) => refresh_error.set(Some(error)),
+                        }
+                    }
+                }
+                Err(error) => refresh_error.set(Some(error)),
+            }
+            updating.set(false);
+        });
+    });
+    Effect::new(move |_| {
+        let generation = tick.get();
+        if following.get() && !updating.get() {
             later(5_000, move || {
                 if tick.try_get_untracked() == Some(generation)
                     && following.try_get_untracked() == Some(true)
@@ -350,13 +381,14 @@ fn BuildView(app: Ap, platform: DeployPlatform, project: String) -> impl IntoVie
                     <button class="btn btn--secondary" on:click=move |_| following.update(|value| *value = !*value)>
                         {move || if following.get() { "Pause updates" } else { "Resume updates" }}
                     </button>
-                    <button class="btn btn--secondary" on:click=move |_| tick.update(|value| *value += 1)>"Refresh"</button>
+                    <button class="btn btn--secondary" disabled=move || updating.get() on:click=move |_| tick.update(|value| *value += 1)>"Refresh"</button>
                 </div>
             </div>
-            <Suspense fallback=move || view! { <SkeletonRows n=3/> }>
-                {move || detail.get().map(|result| match result {
-                    Err(error) => view! { <ErrorState err=error on_retry=Callback::new(move |_| tick.update(|value| *value += 1))/> }.into_any(),
-                    Ok(value) => match value.deployments.first().cloned() {
+            {move || refresh_error.get().map(|error| view! {
+                <div class="inline-note inline-note--warn" role="status"><p>{error.to_string()}</p><button class="btn btn--secondary" on:click=move |_| tick.update(|value| *value += 1)>"Retry update"</button></div>
+            })}
+            <Show when=move || visible_detail.get().is_some() fallback=move || view! { <SkeletonRows n=3/> }>
+                {move || visible_detail.get().map(|value| match value.deployments.first().cloned() {
                         None => view! {
                             <div class="panel panel__body stack">
                                 <h3>"No build has started"</h3>
@@ -398,29 +430,28 @@ fn BuildView(app: Ap, platform: DeployPlatform, project: String) -> impl IntoVie
                                 </div>
                             }.into_any()
                         }
-                    }
                 })}
-            </Suspense>
+            </Show>
             <div class="search"><Icon name="search"/><input class="input" aria-label="Search build logs" placeholder="Find errors or text in build logs" on:input=move |event| query.set(event_target_value(&event))/></div>
-            <Suspense fallback=move || view! { <SkeletonRows n=6/> }>
-                {move || logs.get().map(|result| match result {
-                    Err(error) => view! { <ErrorState err=error on_retry=Callback::new(move |_| logs.refetch())/> }.into_any(),
-                    Ok(None) => view! { <p class="muted">"Build logs will appear when the deployment starts."</p> }.into_any(),
-                    Ok(Some(value)) => {
-                        let copied = value.lines.join("\n");
+            <CopyButton text=Signal::derive(move || visible_logs.get().map(|value| value.lines.join("\n")).unwrap_or_default()) label="Copy build logs"/>
+            <Show when=move || visible_logs.get().is_none()>
+                <p class="muted">"Waiting for build logs…"</p>
+            </Show>
+            <div class="fd-log" role="log" aria-live="off">
+                <For
+                    each=move || {
                         let filter = query.get().to_ascii_lowercase();
-                        let empty = value.lines.is_empty();
-                        view! {
-                            <CopyButton text=Signal::derive(move || copied.clone()) label="Copy build logs"/>
-                            {empty.then(|| view! { <p class="muted">"Cloudflare has not returned log lines yet."</p> })}
-                            <div class="fd-log" role="log" aria-live="off">
-                                {value.lines.into_iter().filter(|line| filter.is_empty() || line.to_ascii_lowercase().contains(&filter)).map(|line| view! { <div>{line}</div> }).collect_view()}
-                            </div>
-                            {value.truncated.then(|| view! { <p class="muted">"Showing the latest available log lines."</p> })}
-                        }.into_any()
+                        visible_logs.get().map(|value| value.lines).unwrap_or_default().into_iter().enumerate()
+                            .filter(|(_, line)| filter.is_empty() || line.to_ascii_lowercase().contains(&filter))
+                            .collect::<Vec<_>>()
                     }
-                })}
-            </Suspense>
+                    key=|(index, line)| (*index, line.clone())
+                    children=|(_, line)| view! { <div>{line}</div> }
+                />
+            </div>
+            <Show when=move || visible_logs.get().is_some_and(|value| value.truncated)>
+                <p class="muted">"Showing the latest available log lines."</p>
+            </Show>
         </section>
     }
 }
