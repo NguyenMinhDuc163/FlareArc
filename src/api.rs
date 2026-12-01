@@ -1,6 +1,7 @@
 //! Server functions: the only door between the browser and Cloudflare. Each call re-checks the
 //! session, the CSRF token and that the account belongs to the OAuth grant.
 
+use crate::cloud_deploy::*;
 use crate::d1::*;
 use crate::drive::*;
 use crate::model::*;
@@ -344,6 +345,150 @@ pub async fn redirect_delete(ctx: Ctx, zone: String, id: String) -> Result<Redir
 pub async fn quick_deploy(ctx: Ctx, input: DeployInput) -> Result<DeployReport, AppError> {
     let g = guarded!(ctx);
     crate::server::ops::deploy::run(&g, input).await
+}
+
+// ---------------------------------------------------------- FlareArc Deploy
+
+#[server(input = Json)]
+pub async fn deploy_projects(ctx: Ctx) -> Result<DeployProjectList, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::projects(&g).await
+}
+
+#[server(input = Json)]
+pub async fn fetch_deploy_project(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    name: String,
+) -> Result<DeployProjectDetail, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::project(&g, platform, &name).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_logs(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    name: String,
+    deployment_id: String,
+    cursor: Option<String>,
+) -> Result<DeployLog, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::logs(&g, platform, &name, &deployment_id, cursor).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_run_action(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    name: String,
+    deployment_id: String,
+    action: DeploymentAction,
+    version_id: Option<String>,
+) -> Result<Deployment, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::deployment_action(
+        &g,
+        platform,
+        &name,
+        &deployment_id,
+        action,
+        version_id,
+    )
+    .await
+}
+
+#[server(input = Json)]
+pub async fn deploy_inspect_public_repo(
+    ctx: Ctx,
+    request: PublicRepoRequest,
+) -> Result<RepoInspection, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::inspect_public_repo(&g, request).await
+}
+
+#[server(input = Json)]
+pub async fn validate_deploy_config(
+    ctx: Ctx,
+    config: ProjectConfig,
+) -> Result<DeployPreflight, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::preflight(&g, config).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_create_project(
+    ctx: Ctx,
+    config: ProjectConfig,
+) -> Result<CreateProjectResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::create_project(&g, config).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_add_domain(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    project: String,
+    input: DomainInput,
+) -> Result<DomainStatus, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::add_domain(&g, platform, &project, input).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_remove_domain(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    project: String,
+    domain: String,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::remove_domain(&g, platform, &project, &domain).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_save_variable(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    project: String,
+    input: VariableInput,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::save_variable(&g, platform, &project, input).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_create_hook(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    project: String,
+    input: HookInput,
+) -> Result<DeployHook, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::create_hook(&g, platform, &project, input).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_remove_hook(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    project: String,
+    hook_id: String,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::remove_hook(&g, platform, &project, &hook_id).await
+}
+
+#[server(input = Json)]
+pub async fn deploy_delete_project(
+    ctx: Ctx,
+    platform: DeployPlatform,
+    project: String,
+    confirmation: String,
+) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::cloud_deploy::delete_project(&g, platform, &project, &confirmation).await
 }
 
 // ------------------------------------------------- zone detection, preflight, diagnostics

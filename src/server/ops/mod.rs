@@ -2,6 +2,7 @@
 //! already enforced. Request paths are assembled only from ids validated as Cloudflare ids.
 
 pub mod access;
+pub mod cloud_deploy;
 pub mod deploy;
 pub mod diagnose;
 pub mod dns;
