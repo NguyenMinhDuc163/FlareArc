@@ -56,6 +56,17 @@ fn messages(v: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
+fn has_error_code(value: &Value, code: i64) -> bool {
+    value
+        .get("errors")
+        .and_then(Value::as_array)
+        .is_some_and(|errors| {
+            errors
+                .iter()
+                .any(|error| error.get("code").and_then(Value::as_i64) == Some(code))
+        })
+}
+
 pub fn error_summary(body: &[u8]) -> Option<String> {
     serde_json::from_slice::<Value>(body)
         .ok()
@@ -74,6 +85,14 @@ pub fn parse_envelope(
     let parsed: Option<Value> = serde_json::from_slice(body).ok();
     let msg = error_summary(body);
     match status {
+        401 if parsed
+            .as_ref()
+            .is_some_and(|value| has_error_code(value, 8_000_011)) =>
+        {
+            return Err(AppError::Upstream(msg.unwrap_or_else(|| {
+                "Cloudflare Pages reported a Git installation failure.".into()
+            })))
+        }
         401 => return Err(AppError::Unauthenticated),
         403 => {
             return Err(AppError::Forbidden(msg.unwrap_or_else(|| {

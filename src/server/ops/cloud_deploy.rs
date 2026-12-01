@@ -126,7 +126,12 @@ fn worker_project(v: &Value) -> Option<DeployProject> {
 pub async fn projects(g: &Guard) -> Result<DeployProjectList, AppError> {
     let mut out = DeployProjectList::default();
     let pages_path = format!("/accounts/{}/pages/projects", g.account);
-    match g.app.cf.get_all(g.az(), &pages_path, &[]).await {
+    match g
+        .app
+        .cf
+        .get_all(g.az(), &pages_path, &[("per_page", "10".into())])
+        .await
+    {
         Ok(rows) => out.projects.extend(rows.iter().filter_map(page_project)),
         Err(e) => out.issues.push(ProviderIssue {
             platform: DeployPlatform::Pages,
@@ -1118,9 +1123,6 @@ pub async fn preflight(g: &Guard, config: ProjectConfig) -> Result<DeployPreflig
     if config.platform == DeployPlatform::Workers {
         out.valid = false;
         out.blockers.push("Workers Builds needs an existing Worker tag, repository connection and durable build token. FlareArc will not create a public placeholder or substitute the user's OAuth token. Create/connect the Worker in Cloudflare, then refresh to manage it here.".into());
-    }
-    if config.platform == DeployPlatform::Pages {
-        out.warnings.push("Cloudflare must already have access to this repository through its official GitHub App. If creation reports a connection error, grant the repository in Cloudflare and retry this same configuration.".into());
     }
     Ok(out)
 }

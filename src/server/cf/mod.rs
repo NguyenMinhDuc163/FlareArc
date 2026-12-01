@@ -201,8 +201,11 @@ impl Cf {
         let mut page = 1u32;
         loop {
             let mut q: Vec<(&str, String)> = query.to_vec();
+            q.retain(|(key, _)| *key != "page");
             q.push(("page", page.to_string()));
-            q.push(("per_page", PER_PAGE.to_string()));
+            if !q.iter().any(|(key, _)| *key == "per_page") {
+                q.push(("per_page", PER_PAGE.to_string()));
+            }
             let env = self.send(az, Method::GET, path, &q, None).await?;
             let total_pages = env.total_pages();
             match env.result {

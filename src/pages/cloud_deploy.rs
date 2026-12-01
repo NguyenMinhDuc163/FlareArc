@@ -81,7 +81,7 @@ pub fn DeployPage() -> impl IntoView {
                     </Suspense>
                 </section>
             }>
-                <ImportProject app=app on_close=Callback::new(move |_|importing.set(false)) on_created=Callback::new(move |project:DeployProject|{importing.set(false);refresh.update(|v|*v+=1);selected.set(Some((project.platform,project.name)))})/>
+                <ImportProject app=app on_close=Callback::new(move |_|{importing.set(false);refresh.update(|v|*v+=1)}) on_created=Callback::new(move |project:DeployProject|{importing.set(false);refresh.update(|v|*v+=1);selected.set(Some((project.platform,project.name)))})/>
             </Show>
         }>
             {move || selected.get().map(|(platform,name)| view! { <ProjectWorkspace app=app platform=platform name=name refresh=refresh on_back=Callback::new(move |_|selected.set(None)) on_deleted=Callback::new(move |_|{selected.set(None);refresh.update(|v|*v+=1)})/> })}
@@ -183,7 +183,49 @@ fn ImportProject(
     view! {<section class="fd-import"><div class="fd-work-head"><button class="btn btn--secondary" on:click=move |_|{if step.get_untracked()>1{step.update(|v|*v-=1)}else{on_close.run(())}}><Icon name="chevron-left"/>"Back"</button><div><h1>"Import Git repository"</h1><p>"Inspect configuration without cloning or executing repository code."</p></div></div><div class="fd-wizard"><nav class="fd-wizard__steps" aria-label="Import progress">{[(1,"Repository"),(2,"Configure"),(3,"Review")].into_iter().map(|(n,label)|view!{<span data-active=move||(step.get()==n).to_string() data-done=move||(step.get()>n).to_string()><i>{n}</i><b>{label}</b></span>}).collect_view()}</nav>
         <Show when=move||step.get()==1><div class="fd-wizard__body"><div class="fd-import-hero"><div><h2>"Bring the repository. Keep the build native."</h2><p>"FlareArc reads a bounded set of public metadata and configuration files. Cloudflare performs the build, deploy and HTTPS work."</p></div><div class="fd-pipeline" role="img" aria-label="GitHub repository flows through framework detection to Cloudflare"><span>"GitHub"</span><i></i><span>"Detect"</span><i></i><span>"Cloudflare"</span></div></div><div class="panel panel__body stack"><Field label="Public GitHub repository URL" hint="Private repositories need the operator GitHub App and Cloudflare GitHub App grant."><input class="input input--mono" placeholder="https://github.com/owner/repository" prop:value=move||repo_url.get() on:input=move|event|repo_url.set(event_target_value(&event))/></Field><Field label="Root directory" hint="Optional relative path for a monorepo."><input class="input input--mono" placeholder="apps/web" prop:value=move||root.get() on:input=move|event|root.set(event_target_value(&event))/></Field><div class="inline-note"><Icon name="lock"/><p>"No source is cloned, built or executed on FlareArc. Private repositories are never fetched from a URL without a grant."</p></div><button class="btn btn--primary" disabled=move||busy.get()||repo_url.get().trim().is_empty() class:is-busy=move||busy.get() on:click=move |_|inspect()>"Inspect repository"</button></div></div></Show>
         <Show when=move||step.get()==2>{move||inspected.get().map(|inspection|{let detection=inspection.detection;view!{<div class="fd-wizard__body"><section class="fd-detection"><div class="fd-detection__mark"><Icon name="code"/></div><div><span>"Detected configuration"</span><h2>{detection.framework.clone()}</h2><p>{detection.evidence.join(" ")}</p></div><Badge tone=if detection.compatible{"ok"}else{"warn"} text=if detection.compatible{"Compatible"}else{"Needs repository work"}/></section>{detection.warnings.into_iter().map(|warning|view!{<div class="inline-note inline-note--warn"><Icon name="alert"/><p>{warning}</p></div>}).collect_view()}<div class="panel panel__body stack"><div class="form-grid"><Field label="Project name"><input class="input input--mono" prop:value=move||name.get() on:input=move|event|name.set(event_target_value(&event).to_ascii_lowercase())/></Field><Field label="Platform"><select class="select" on:change=move|event|platform.set(if event_target_value(&event)=="workers"{DeployPlatform::Workers}else{DeployPlatform::Pages})><option value="pages" selected=move||platform.get()==DeployPlatform::Pages>"Pages"</option><option value="workers" selected=move||platform.get()==DeployPlatform::Workers>"Workers"</option></select></Field><Field label="Production branch"><input class="input input--mono" prop:value=move||branch.get() on:input=move|event|branch.set(event_target_value(&event))/></Field><Field label="Output directory"><input class="input input--mono" prop:value=move||output.get() on:input=move|event|output.set(event_target_value(&event))/></Field><Field label="Build command" class="span-2"><input class="input input--mono" prop:value=move||build.get() on:input=move|event|build.set(event_target_value(&event))/></Field></div><details class="fd-advanced" open=move||advanced.get() on:toggle=move|event|advanced.set(event_target_checked(&event))><summary>"Advanced settings"</summary><div class="stack"><Field label="Deploy command" hint="Workers only; the repository must declare a supported deploy contract."><input class="input input--mono" prop:value=move||deploy.get() on:input=move|event|deploy.set(event_target_value(&event))/></Field><label class="check"><input type="checkbox" prop:checked=move||auto_production.get() on:change=move|event|auto_production.set(event_target_checked(&event))/>"Deploy production branch pushes"</label><label class="check"><input type="checkbox" prop:checked=move||auto_preview.get() on:change=move|event|auto_preview.set(event_target_checked(&event))/>"Build preview branches"</label></div></details><div class="fd-publish-note"><Icon name="globe"/><p>"Deploy creates a public Cloudflare resource and may use quota or billable services under your plan. It does not change repository files."</p></div><button class="btn btn--primary" disabled=move||busy.get()||!detection.compatible class:is-busy=move||busy.get() on:click=move |_|check()>"Review deployment"</button></div></div>}})}</Show>
-        <Show when=move||step.get()==3>{move||preflight.get().map(|result|view!{<div class="fd-wizard__body"><section><h2>"Deployment review"</h2><p class="muted">"The checks are read-only. Cloudflare verifies write permission and the native Git connection during creation."</p></section><div class="fd-review">{result.checks.into_iter().map(|(label,value)|view!{<div><span>{label}</span><b>{value}</b></div>}).collect_view()}</div>{result.blockers.into_iter().map(|message|view!{<div class="inline-note inline-note--warn"><Icon name="alert"/><p>{message}</p></div>}).collect_view()}{result.warnings.into_iter().map(|message|view!{<div class="inline-note"><Icon name="info"/><p>{message}</p></div>}).collect_view()}<button class="btn btn--primary btn--xl" disabled=move||busy.get()||!result.valid class:is-busy=move||busy.get() on:click=move |_|create()><Icon name="rocket"/>"Deploy project"</button></div>})}</Show>
+        <Show when=move || step.get() == 3>
+            {move || preflight.get().map(|result| {
+                let valid = result.valid;
+                view! {
+                    <div class="fd-wizard__body">
+                        <section><h2>"Deployment review"</h2></section>
+                        <div class="fd-review">
+                            {result.checks.into_iter().map(|(label, value)| view! {
+                                <div><span>{label}</span><b>{value}</b></div>
+                            }).collect_view()}
+                        </div>
+                        {result.blockers.into_iter().map(|message| view! {
+                            <div class="inline-note inline-note--warn"><Icon name="alert"/><p>{message}</p></div>
+                        }).collect_view()}
+                        {result.warnings.into_iter().map(|message| view! {
+                            <div class="inline-note"><Icon name="info"/><p>{message}</p></div>
+                        }).collect_view()}
+                        <Show when=move || platform.get() == DeployPlatform::Pages>
+                            <div class="inline-note">
+                                <Icon name="link"/>
+                                <div class="stack">
+                                    <div>
+                                        <b>"First time connecting this repository?"</b>
+                                        <p>"In Cloudflare, choose Create application, continue to Pages, then import your Git repository. Cloudflare verifies the GitHub connection during project creation."</p>
+                                    </div>
+                                    <div class="actions">
+                                        <a class="btn btn--secondary" href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener noreferrer">
+                                            <Icon name="external"/>"Set up GitHub in Cloudflare"
+                                        </a>
+                                        <button class="btn btn--secondary" disabled=move || busy.get() on:click=move |_| on_close.run(())>
+                                            <Icon name="refresh"/>"Refresh projects"
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </Show>
+                        <button class="btn btn--primary btn--xl" disabled=move || busy.get() || !valid class:is-busy=move || busy.get() on:click=move |_| create()>
+                            <Icon name="rocket"/>"Deploy project"
+                        </button>
+                    </div>
+                }
+            })}
+        </Show>
     </div></section>}
 }
 

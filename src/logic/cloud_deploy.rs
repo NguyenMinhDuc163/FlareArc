@@ -151,10 +151,11 @@ pub fn detect(files: &[RepoFile]) -> DetectionResult {
         .or_else(|| map.get(".nvmrc").map(|v| v.trim().to_string()));
     let run = |name: &str| {
         script(&package, name).map(|_| {
-            format!(
-                "{} run {name}",
-                r.package_manager.as_deref().unwrap_or("npm")
-            )
+            let manager = match r.package_manager.as_deref() {
+                Some("yarn") | None => "npm",
+                Some(manager) => manager,
+            };
+            format!("{manager} run {name}")
         })
     };
 
