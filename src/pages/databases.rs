@@ -398,11 +398,34 @@ fn TableData(
     let selected_rows = RwSignal::new(Vec::<Vec<(String, CellInput)>>::new());
     let bulk_open = RwSignal::new(false);
     let bulk_confirmation = RwSignal::new(String::new());
+    let previous_table = RwSignal::new(String::new());
+    Effect::new(move |_| {
+        let table = selected_table.get();
+        if previous_table.get_untracked() != table {
+            previous_table.set(table);
+            page.set(1);
+            filters.set(vec![]);
+            filter_column.set(String::new());
+            filter_value.set(String::new());
+            sort_column.set(String::new());
+            sort_desc.set(false);
+            selected_rows.set(vec![]);
+            editor_open.set(false);
+            bulk_open.set(false);
+            bulk_confirmation.set(String::new());
+        }
+    });
     let rows = Resource::new(
         move || {
+            let table = selected_table.get();
+            let table_ready = schema
+                .get()
+                .and_then(Result::ok)
+                .is_some_and(|value| value.tables.iter().any(|candidate| candidate.name == table));
             (
                 database_id.get(),
-                selected_table.get(),
+                table,
+                table_ready,
                 page.get(),
                 page_size.get(),
                 filters.get(),
@@ -411,7 +434,10 @@ fn TableData(
                 reload.get(),
             )
         },
-        move |(database_id, table, page, page_size, filters, sort, desc, _)| {
+        move |(database_id, table, table_ready, page, page_size, filters, sort, desc, _)| async move {
+            if !table_ready {
+                return Ok(ResultGrid::default());
+            }
             let sorts = if sort.is_empty() {
                 vec![]
             } else {
@@ -436,6 +462,7 @@ fn TableData(
                     page_size,
                 },
             )
+            .await
         },
     );
     let current_table = move || {
@@ -562,6 +589,7 @@ fn TableData(
             <Suspense fallback=move || view! { <div class="d1-grid-skeleton"><SkeletonRows n=8/></div> }>
                 {move || rows.get().map(|result| match result {
                     Err(error) => view! { <ErrorState err=error on_retry=Callback::new(move |_| rows.refetch())/> }.into_any(),
+                    Ok(_) if selected_table.get().is_empty() => view! { <EmptyState icon="table" title="No tables yet" body="Create a table in Structure or import SQL to start storing data."/> }.into_any(),
                     Ok(grid) if grid.columns.is_empty() => view! { <EmptyState icon="table" title="No rows to show" body="This table is empty, or the selected object does not return row data."/> }.into_any(),
                     Ok(grid) => {
                         let columns = grid.columns.clone();
@@ -783,7 +811,7 @@ fn SqlWorkspace(
     schema: Resource<Result<Schema, AppError>>,
     refresh: RwSignal<u32>,
 ) -> impl IntoView {
-    let sql_text = RwSignal::new("SELECT name, type\nFROM sqlite_schema\nWHERE name NOT LIKE 'sqlite_%'\nORDER BY type, name\nLIMIT 100;".to_string());
+    let sql_text = RwSignal::new("SELECT name, type\nFROM sqlite_schema\nWHERE name NOT LIKE 'sqlite_%'\n  AND name NOT GLOB '_cf_*'\nORDER BY type, name\nLIMIT 100;".to_string());
     let host = NodeRef::<leptos::html::Div>::new();
     let hidden = NodeRef::<leptos::html::Textarea>::new();
     let result = RwSignal::new(None::<SqlResult>);
