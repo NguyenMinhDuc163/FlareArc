@@ -9,6 +9,7 @@
 pub mod api;
 pub mod app;
 pub mod assets;
+pub mod cloud_deploy;
 pub mod components;
 pub mod d1;
 pub mod drive;

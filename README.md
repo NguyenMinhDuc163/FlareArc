@@ -132,6 +132,16 @@ D1 is SQLite-compatible but does not expose a TCP host, port, user, password or 
 
 SQL export/import follows Cloudflare's polling protocol. Direct Drive backup streams a completed D1 export into a private same-account R2 bucket, enforces jurisdiction compatibility and never makes the object public; large files fall back to Drive's multipart upload. Imports and Time Travel can execute or revert arbitrary writes, so the UI requires explicit confirmation. Workers, D1, R2 and API usage can be billed separately.
 
+### Deploy: Pages, Workers and Git repositories
+
+Enable the official OAuth scope IDs for **Pages Read/Write**, **Workers Scripts Read/Write**, and the Workers Builds permissions needed by the features you enable. Resolve the current IDs from Cloudflare's OAuth scope registry; permission labels are not scope strings. Existing sessions must reconnect after the OAuth client changes.
+
+Deploy reads existing Pages projects and Workers, follows provider deployment/build history, retrieves redacted logs, and exposes only actions supported by the corresponding Cloudflare API. Pages projects can be imported from a public GitHub repository after FlareArc inspects a bounded configuration-file allowlist. Cloudflare's official GitHub App must already have access to the repository before native Git project creation succeeds. Private repository discovery requires an operator-managed GitHub App with Metadata and Contents read permission; until that connection is configured, use Cloudflare's official Git connection and refresh the resulting project in FlareArc. FlareArc never accepts a personal access token in the browser.
+
+Workers Builds may require an existing Worker tag, repository connection, and a durable build token owned by the Cloudflare user. FlareArc does not substitute the short-lived login OAuth token, create a public placeholder Worker, or overwrite a complete Worker version to change one binding. When Cloudflare cannot authorize that contract through the current grant, the UI links to the matching Dashboard configuration and imports the real state on refresh.
+
+Direct Upload accepts only already-built static artifacts. The Cloudflare assets manifest/upload-session protocol is not represented as a raw ZIP deployment; use the linked Workers Static Assets or Pages Direct Upload flow when the OAuth/API contract is unavailable. Custom-domain readiness always follows Cloudflare's DNS and certificate state, not DNS existence alone.
+
 ### 3. Start FlareArc
 
 ```bash

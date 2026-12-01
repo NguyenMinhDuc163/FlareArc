@@ -1,4 +1,5 @@
 pub mod applications;
+pub mod cloud_deploy;
 pub mod databases;
 pub mod deploy;
 pub mod dns;

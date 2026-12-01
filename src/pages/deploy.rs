@@ -28,7 +28,7 @@ fn step_detail(d: &str) -> String {
 }
 
 #[component]
-pub fn DeployPage() -> impl IntoView {
+pub fn QuickDeployPage() -> impl IntoView {
     let app = use_ap();
     let zones = Resource::new(move || app.ctx(), |c| list_zones(c));
     let tunnels = Resource::new(move || app.ctx(), |c| list_tunnels(c));
