@@ -169,6 +169,10 @@ pub struct DetectionResult {
     pub deploy_command: String,
     pub output_dir: String,
     pub package_manager: Option<String>,
+    #[serde(default)]
+    pub package_manager_version: Option<String>,
+    #[serde(default)]
+    pub package_managers: Vec<String>,
     pub node_version: Option<String>,
     pub environment_names: Vec<String>,
     pub evidence: Vec<String>,
@@ -192,6 +196,12 @@ pub struct RepoInspection {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectConfig {
+    #[serde(default)]
+    pub package_manager: Option<String>,
+    #[serde(default)]
+    pub package_manager_version: Option<String>,
+    #[serde(default)]
+    pub node_version: Option<String>,
     pub name: String,
     pub platform: DeployPlatform,
     pub repository: GitRepository,

@@ -44,6 +44,25 @@ pub fn relative_path(label: &str, value: &str, empty_ok: bool) -> Result<String,
 
 pub fn validate_config(mut c: ProjectConfig) -> Result<ProjectConfig, String> {
     c.name = project_name(&c.name)?;
+    if c.package_manager
+        .as_deref()
+        .is_some_and(|manager| !matches!(manager, "npm" | "yarn" | "pnpm" | "bun"))
+    {
+        return Err("Choose npm, Yarn, pnpm or Bun.".into());
+    }
+    for version in [&c.package_manager_version, &c.node_version]
+        .into_iter()
+        .flatten()
+    {
+        if version.is_empty()
+            || version.len() > 64
+            || !version
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        {
+            return Err("Use a version number such as 1.22.22 or 22.".into());
+        }
+    }
     c.root_dir = relative_path("Root directory", &c.root_dir, true)?;
     c.output_dir = relative_path(
         "Output directory",
@@ -126,6 +145,16 @@ pub fn detect(files: &[RepoFile]) -> DetectionResult {
         ..Default::default()
     };
     r.environment_names = env_names(map.get(".env.example"));
+    r.package_managers = [
+        ("package-lock.json", "npm"),
+        ("yarn.lock", "yarn"),
+        ("pnpm-lock.yaml", "pnpm"),
+        ("bun.lockb", "bun"),
+    ]
+    .into_iter()
+    .filter(|(path, _)| map.contains_key(path))
+    .map(|(_, manager)| manager.to_string())
+    .collect();
     r.package_manager = package
         .get("packageManager")
         .and_then(Value::as_str)
@@ -144,6 +173,33 @@ pub fn detect(files: &[RepoFile]) -> DetectionResult {
             }
             found.first().map(|(_, p)| p.to_string())
         });
+    r.package_manager_version = package
+        .get("packageManager")
+        .and_then(Value::as_str)
+        .and_then(|value| {
+            value
+                .split_once('@')
+                .map(|(_, version)| version.split('+').next().unwrap_or(version).to_string())
+        })
+        .or_else(|| {
+            (r.package_manager.as_deref() == Some("yarn")
+                && map
+                    .get("yarn.lock")
+                    .is_some_and(|content| content.contains("# yarn lockfile v1")))
+            .then(|| "1.22.22".into())
+        });
+    if let Some(manager) = r.package_manager.as_ref() {
+        if !r.package_managers.contains(manager) {
+            r.package_managers.push(manager.clone());
+        }
+        r.evidence.push(format!(
+            "Package manager: {manager}{}.",
+            r.package_manager_version
+                .as_ref()
+                .map(|version| format!(" {version}"))
+                .unwrap_or_default()
+        ));
+    }
     r.node_version = package
         .pointer("/engines/node")
         .and_then(Value::as_str)
@@ -151,10 +207,7 @@ pub fn detect(files: &[RepoFile]) -> DetectionResult {
         .or_else(|| map.get(".nvmrc").map(|v| v.trim().to_string()));
     let run = |name: &str| {
         script(&package, name).map(|_| {
-            let manager = match r.package_manager.as_deref() {
-                Some("yarn") | None => "npm",
-                Some(manager) => manager,
-            };
+            let manager = r.package_manager.as_deref().unwrap_or("npm");
             format!("{manager} run {name}")
         })
     };

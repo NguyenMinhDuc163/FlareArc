@@ -1162,6 +1162,22 @@ pub async fn preflight(g: &Guard, config: ProjectConfig) -> Result<DeployPreflig
     };
     out.checks
         .push(("GitHub connection".into(), out.git_connection.clone()));
+    if let Some(manager) = config.package_manager.as_ref() {
+        out.checks.push((
+            "Package manager".into(),
+            format!(
+                "{manager} {}",
+                config
+                    .package_manager_version
+                    .as_deref()
+                    .unwrap_or("(Cloudflare default)")
+            ),
+        ));
+        out.checks.push((
+            "Dependencies".into(),
+            "Installed before the build command".into(),
+        ));
+    }
     if config.platform == DeployPlatform::Workers {
         out.valid = false;
         out.blockers.push("Workers Builds needs an existing Worker tag, repository connection and durable build token. FlareArc will not create a public placeholder or substitute the user's OAuth token. Create/connect the Worker in Cloudflare, then refresh to manage it here.".into());
@@ -1181,7 +1197,54 @@ pub async fn create_project(
     if config.platform != DeployPlatform::Pages {
         return Err(AppError::Invalid("Workers project creation is unavailable until Cloudflare returns an existing Worker tag, repository connection and usable build token for this account.".into()));
     }
-    let body = json!({"name":config.name,"production_branch":config.production_branch,"build_config":{"build_command":config.build_command,"destination_dir":config.output_dir,"root_dir":config.root_dir},"source":{"type":"github","config":{"owner":config.repository.owner,"owner_id":config.repository.owner_id,"repo_name":config.repository.name,"repo_id":config.repository.id,"production_branch":config.production_branch,"deployments_enabled":config.production_deployments||config.preview_deployments,"production_deployments_enabled":config.production_deployments,"preview_deployment_setting":if config.preview_deployments{"all"}else{"none"}}}});
+    let mut body = json!({"name":config.name,"production_branch":config.production_branch,"build_config":{"build_command":config.build_command,"destination_dir":config.output_dir,"root_dir":config.root_dir},"source":{"type":"github","config":{"owner":config.repository.owner,"owner_id":config.repository.owner_id,"repo_name":config.repository.name,"repo_id":config.repository.id,"production_branch":config.production_branch,"deployments_enabled":config.production_deployments||config.preview_deployments,"production_deployments_enabled":config.production_deployments,"preview_deployment_setting":if config.preview_deployments{"all"}else{"none"}}}});
+    let mut variables = serde_json::Map::new();
+    if let Some(manager) = config.package_manager.as_deref() {
+        let install = match manager {
+            "npm" => "npm ci",
+            "yarn"
+                if config
+                    .package_manager_version
+                    .as_deref()
+                    .is_some_and(|version| version.starts_with("1.")) =>
+            {
+                "yarn install --frozen-lockfile"
+            }
+            "yarn" => "yarn install --immutable",
+            "pnpm" => "pnpm install --frozen-lockfile",
+            "bun" => "bun install --frozen-lockfile",
+            _ => unreachable!(),
+        };
+        variables.insert(
+            "SKIP_DEPENDENCY_INSTALL".into(),
+            json!({"type":"plain_text","value":"1"}),
+        );
+        body["build_config"]["build_command"] = json!(if config.build_command.trim().is_empty() {
+            install.to_string()
+        } else {
+            format!("{install} && {}", config.build_command)
+        });
+        if let Some(version) = config.package_manager_version.as_deref() {
+            let key = match manager {
+                "npm" => "NPM_VERSION",
+                "yarn" => "YARN_VERSION",
+                "pnpm" => "PNPM_VERSION",
+                "bun" => "BUN_VERSION",
+                _ => unreachable!(),
+            };
+            variables.insert(key.into(), json!({"type":"plain_text","value":version}));
+        }
+    }
+    if let Some(version) = config.node_version.as_deref() {
+        variables.insert(
+            "NODE_VERSION".into(),
+            json!({"type":"plain_text","value":version}),
+        );
+    }
+    if !variables.is_empty() {
+        body["deployment_configs"] =
+            json!({"production":{"env_vars":variables},"preview":{"env_vars":variables}});
+    }
     let path = format!("/accounts/{}/pages/projects", g.account);
     let v = g
         .app
