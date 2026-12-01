@@ -737,6 +737,49 @@ async fn available_key(
     ))
 }
 
+/// Copies a provider-issued, already validated HTTPS response into private R2 storage.
+/// The response body stays streaming and is never persisted to local disk.
+pub async fn put_provider_stream(
+    g: &Guard,
+    bucket: &BucketRef,
+    key: &str,
+    response: reqwest::Response,
+    metadata: HashMap<String, String>,
+) -> Result<ObjectDetails, AppError> {
+    validate_bucket_name(&bucket.name).map_err(AppError::Invalid)?;
+    validate_key(key, false).map_err(AppError::Invalid)?;
+    let size = response.content_length().ok_or_else(|| {
+        AppError::Upstream("Cloudflare's export download did not include a content length; download it manually to avoid an unbounded server transfer.".into())
+    })?;
+    if size == 0 || size > SINGLE_UPLOAD_LIMIT {
+        return Err(AppError::Invalid(format!(
+            "Direct backup supports exports up to {} MiB. Download this export and upload it through Drive for multipart handling.",
+            SINGLE_UPLOAD_LIMIT / 1024 / 1024
+        )));
+    }
+    let client = s3(g, bucket, true).await?;
+    let key = available_key(&client, &bucket.name, key).await?;
+    let body = reqwest::Body::wrap_stream(response.bytes_stream());
+    client
+        .put_object()
+        .bucket(&bucket.name)
+        .key(&key)
+        .content_type("application/sql")
+        .content_length(size as i64)
+        .set_metadata(Some(metadata))
+        .body(ByteStream::from_body_1_x(body))
+        .send()
+        .await
+        .map_err(provider_error)?;
+    let details = details(g, bucket, &key).await?;
+    if details.entry.size != Some(size) {
+        return Err(AppError::Conflict(
+            "R2 stored the backup but its reported size did not match the D1 export. Inspect the object before restoring.".into(),
+        ));
+    }
+    Ok(details)
+}
+
 pub async fn mutate(g: &Guard, m: ObjectMutation) -> Result<BulkResult, AppError> {
     validate_bucket_name(&m.bucket.name).map_err(AppError::Invalid)?;
     validate_key(&m.source, m.operation == DriveOperation::Restore).map_err(AppError::Invalid)?;

@@ -1,5 +1,6 @@
 //! Pure business logic. No I/O, no credentials, compiled for both native and WASM.
 
+pub mod d1;
 pub mod deploy;
 pub mod diagnose;
 pub mod dns;

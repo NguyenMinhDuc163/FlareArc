@@ -10,6 +10,7 @@ pub mod api;
 pub mod app;
 pub mod assets;
 pub mod components;
+pub mod d1;
 pub mod drive;
 pub mod i18n;
 pub mod logic;

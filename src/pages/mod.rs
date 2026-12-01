@@ -1,4 +1,5 @@
 pub mod applications;
+pub mod databases;
 pub mod deploy;
 pub mod dns;
 pub mod drive;

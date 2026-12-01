@@ -2,14 +2,22 @@
   "name": "flarearc-assets",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Build-time asset pipeline for FlareArc (Tailwind CSS, xterm.js bundle). Not used at runtime.",
   "scripts": {
     "build:css": "tailwindcss -i style/main.css -o public/app.css --minify",
     "watch:css": "tailwindcss -i style/main.css -o public/app.css --watch",
     "build:term": "esbuild js/terminal.js --bundle --format=esm --minify --sourcemap --outfile=public/js/terminal.js",
-    "build:assets": "node scripts/copy-assets.mjs && npm run build:css && npm run build:term"
+    "build:d1": "esbuild js/d1-editor.js --bundle --format=esm --minify --sourcemap --outfile=public/js/d1-editor.js",
+    "test:worker": "node --test worker/d1-gateway.test.mjs",
+    "build:assets": "node scripts/copy-assets.mjs && npm run build:css && npm run build:term && npm run build:d1"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0"
   },

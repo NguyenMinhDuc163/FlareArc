@@ -59,6 +59,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/policies") view=pages::policies::PoliciesPage/>
                     <Route path=path!("/dns") view=pages::dns::DnsPage/>
                     <Route path=path!("/drive") view=pages::drive::DrivePage/>
+                    <Route path=path!("/databases") view=pages::databases::DatabasesPage/>
                     <Route path=path!("/rules") view=pages::rules::RulesPage/>
                     <Route path=path!("/deploy") view=pages::deploy::DeployPage/>
                     <Route path=path!("/ssh") view=pages::ssh::SshPage/>
@@ -158,6 +159,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/remote-access"><Icon name="monitor"/>{t("nav.remote_access")}</A>
                     <A href="/mcp-server"><Icon name="link"/>{t("nav.mcp")}</A>
                     <A href="/drive"><Icon name="folder"/>{t("drive.title")}</A>
+                    <A href="/databases"><Icon name="database"/>"Databases"</A>
                     <div class="nav__label">{t("nav.protect")}</div>
                     <A href="/applications"><Icon name="shield"/>{t("nav.applications")}</A>
                     <A href="/policies"><Icon name="policy"/>{t("nav.policies")}</A>

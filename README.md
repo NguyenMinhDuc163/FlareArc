@@ -55,6 +55,7 @@ FlareArc is an independent project and is not affiliated with Cloudflare.
 | **Web SSH** | Browser terminal for operator-approved destinations, or launch Cloudflare Browser SSH. |
 | **MCP Server** | Connect compatible AI agents with scoped grants and approval-based changes. |
 | **Drive** | Browse Cloudflare R2, upload directly with multipart progress, share files and create bucket-scoped S3 credentials. |
+| **Databases** | Manage D1 data and schema, run SQL, inspect relationships, import/export, restore Time Travel, back up to R2 and deploy independent API Gateways. |
 
 ## How it works
 
@@ -63,7 +64,7 @@ flowchart LR
     U[Browser] --> F[FlareArc]
     A[AI agent] -->|Optional MCP| F
     F -->|OAuth 2.0| C[Cloudflare API]
-    C --> T[Tunnels / DNS / Access / R2]
+    C --> T[Tunnels / DNS / Access / R2 / D1 / Workers]
     T -. Configuration .-> D[cloudflared]
     D --> O[Your services]
 ```
@@ -116,6 +117,20 @@ Keep the client secret private and grant only the permissions you need. The call
 R2 Cloud additionally requires R2 bucket read/write permissions. Keep **Account API Tokens Write** in `CF_OAUTH_OPTIONAL_SCOPES`: normal login does not request it, and the user grants it only after selecting **Enable R2 Cloud**. Declining this optional permission never blocks the rest of FlareArc. FlareArc resolves the selectable R2 permission-group IDs from Cloudflare at runtime, creates only bucket-scoped expiring credentials, keeps transfer credentials in server memory, and never stores their secrets.
 
 Existing buckets remain ordinary buckets: FlareArc does not add hidden metadata, enable public access, or simulate Trash. A Drive created in FlareArc is private and carries a `.flarearc/manifest.json`; its reserved namespace supports managed recovery metadata. R2 must already be activated for the account.
+
+### D1 Databases and application connections
+
+Enable the official OAuth scope IDs corresponding to D1 Read/Write, Workers Scripts Read/Write and Account Analytics Read for the Databases features you want. Database backup also needs the Drive permissions above. Resolve IDs from Cloudflare's OAuth scope registry; do not paste permission labels into `CF_OAUTH_SCOPES`. After changing a static OAuth client, existing users must disconnect and authorize again.
+
+FlareArc offers three connection paths:
+
+- **Backend API Gateway** is the default for an external production backend. FlareArc deploys a user-owned Worker with an explicit allowlist, a D1 binding and a one-time server key. Its runtime calls only Cloudflare D1 and continues when FlareArc is offline, logged out or uninstalled. Never embed its key in browser or mobile code.
+- **Native Worker binding** is the shortest path for code already running on Cloudflare Workers. Merge the generated `d1_databases` binding into Wrangler rather than replacing existing configuration.
+- **Cloudflare REST** is for trusted administration and low-volume scripts. Its token is account-scoped because Cloudflare does not provide a per-database D1 token boundary. It shares Cloudflare API rate limits and is not a browser data plane.
+
+D1 is SQLite-compatible but does not expose a TCP host, port, user, password or production `DATABASE_URL`. The in-app guides provide verified configurations for Wrangler, Drizzle, Prisma's D1 adapter and TablePlus. Generated Gateways include OpenAPI, language-neutral curl examples and a self-contained project export without secrets. Custom domains, routes and account quotas remain under the user's Cloudflare Dashboard or Wrangler control.
+
+SQL export/import follows Cloudflare's polling protocol. Direct Drive backup streams a completed D1 export into a private same-account R2 bucket, enforces jurisdiction compatibility and never makes the object public; large files fall back to Drive's multipart upload. Imports and Time Travel can execute or revert arbitrary writes, so the UI requires explicit confirmation. Workers, D1, R2 and API usage can be billed separately.
 
 ### 3. Start FlareArc
 
