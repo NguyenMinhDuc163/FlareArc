@@ -2,9 +2,8 @@
 # For a self-contained build from source, use ./Dockerfile instead.
 # The runner and this base are both Ubuntu 24.04, so the glibc versions match.
 FROM ubuntu:24.04
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin flarearc
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin flarearc
+COPY dist/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 WORKDIR /app
 COPY dist/flarearc /app/flarearc
 COPY dist/site /app/site
