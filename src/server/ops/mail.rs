@@ -107,9 +107,10 @@ pub async fn overview(g: &Guard, zone: &str) -> Result<Value, AppError> {
         .map(|r| json!({"content":r.content,"priority":r.priority}))
         .collect();
     let cf = &g.app.cf;
+    let route_dns_path = format!("{root}/dns");
     let (route, route_dns, domains) = tokio::join!(
         cf.get_value(g.az(), &root, &[]),
-        cf.get_value(g.az(), &format!("{root}/dns"), &[]),
+        cf.get_value(g.az(), &route_dns_path, &[]),
         async {
             cf.get_all(g.az(), &sending(&z.id), &[])
                 .await
@@ -803,7 +804,7 @@ pub async fn remove_sending(g: &Guard, zone: &str, tag: &str) -> Result<(), AppE
         .get_value(g.az(), &path, &[])
         .await
         .map_err(|e| g.map(e))?;
-    if current["tag"].as_str() != Some(tag) && current["id"].as_str() != Some(tag) {
+    if current["tag"].as_str() != Some(&*tag) && current["id"].as_str() != Some(&*tag) {
         return Err(AppError::Conflict(
             "Cloudflare returned a different sending domain; nothing was deleted.".into(),
         ));
@@ -833,7 +834,7 @@ pub async fn set_sending_preferences(
         .get_value(g.az(), &path, &[])
         .await
         .map_err(|e| g.map(e))?;
-    if current["tag"].as_str() != Some(tag) && current["id"].as_str() != Some(tag) {
+    if current["tag"].as_str() != Some(&*tag) && current["id"].as_str() != Some(&*tag) {
         return Err(AppError::Conflict(
             "Cloudflare returned a different sending domain; nothing was changed.".into(),
         ));
