@@ -122,6 +122,40 @@ fn to_input(f: &Form) -> Result<DnsInput, String> {
     })
 }
 
+fn record_to_input(r: &DnsRecord) -> DnsInput {
+    DnsInput {
+        rtype: r.rtype.clone(),
+        name: r.name.clone(),
+        content: r.content.clone(),
+        ttl: r.ttl,
+        proxied: r.proxied.unwrap_or(false),
+        priority: r.priority,
+        comment: r.comment.clone().unwrap_or_default(),
+        data: r.data.clone(),
+    }
+}
+
+/// Parse a JSON export and return (records, type_summary) or an error string.
+fn parse_import_json(text: &str) -> Result<(Vec<DnsInput>, String), String> {
+    let records: Vec<DnsRecord> = serde_json::from_str(text)
+        .map_err(|_| ts("dns.import_bad_file"))?;
+    if records.is_empty() {
+        return Err(ts("dns.import_bad_file"));
+    }
+    // Build a type summary: "A: 2, CNAME: 3, MX: 1"
+    let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for r in &records {
+        *counts.entry(r.rtype.as_str()).or_insert(0) += 1;
+    }
+    let summary = counts
+        .iter()
+        .map(|(t, n)| format!("{t}: {n}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let inputs = records.iter().map(record_to_input).collect();
+    Ok((inputs, summary))
+}
+
 #[component]
 pub fn DnsPage() -> impl IntoView {
     let app = use_ap();
@@ -187,6 +221,77 @@ pub fn DnsPage() -> impl IntoView {
         }
     });
 
+    // ---- export ----
+    let export_busy = RwSignal::new(false);
+    let do_export = move |_| {
+        let (c, z, zn) = (app.ctx(), zone.get_untracked(), zone_name.get_untracked());
+        if z.is_empty() || export_busy.get_untracked() { return; }
+        export_busy.set(true);
+        leptos::task::spawn_local(async move {
+            match dns_export_all(c, z).await {
+                Ok(records) => {
+                    let filename = format!("dns-{}.json", if zn.is_empty() { "records".to_string() } else { zn });
+                    match serde_json::to_string_pretty(&records) {
+                        Ok(json) => {
+                            download_json(&filename, &json);
+                            app.ok(&crate::tx!("dns.exported", n = records.len() as u32));
+                        }
+                        Err(_) => app.toast(false, "Could not serialise records."),
+                    }
+                }
+                Err(e) => app.fail(&e),
+            }
+            export_busy.set(false);
+        });
+    };
+
+    // ---- import ----
+    let import_open = RwSignal::new(false);
+    let import_records: RwSignal<Vec<DnsInput>> = RwSignal::new(vec![]);
+    let import_summary = RwSignal::new(String::new());
+    let import_err = RwSignal::new(String::new());
+    let import_busy = RwSignal::new(false);
+
+    let on_file_change = move |e: leptos::ev::Event| {
+        import_records.set(vec![]);
+        import_summary.set(String::new());
+        import_err.set(String::new());
+        spawn_read_file(e, move |result| match result {
+            Ok(text) => match parse_import_json(&text) {
+                Ok((inputs, summary)) => {
+                    import_records.set(inputs);
+                    import_summary.set(summary);
+                }
+                Err(msg) => import_err.set(msg),
+            },
+            Err(msg) => import_err.set(msg),
+        });
+    };
+
+    let do_import = move |_| {
+        let inputs = import_records.get_untracked();
+        if inputs.is_empty() || import_busy.get_untracked() { return; }
+        let (c, z) = (app.ctx(), zone.get_untracked());
+        import_busy.set(true);
+        leptos::task::spawn_local(async move {
+            match dns_import_batch(c, z, inputs).await {
+                Ok(res) => {
+                    if res.failed == 0 {
+                        app.ok(&crate::tx!("dns.import_ok", created = res.created));
+                    } else {
+                        app.toast(false, &crate::tx!("dns.import_partial", created = res.created, failed = res.failed));
+                    }
+                    import_open.set(false);
+                    import_records.set(vec![]);
+                    import_summary.set(String::new());
+                    records.refetch();
+                }
+                Err(e) => app.fail(&e),
+            }
+            import_busy.set(false);
+        });
+    };
+
     let submit = move |e: leptos::ev::SubmitEvent| {
         e.prevent_default();
         let input = match to_input(&form.get_untracked()) {
@@ -238,6 +343,8 @@ pub fn DnsPage() -> impl IntoView {
         <Title text="DNS | FlareArc"/>
         <PageHead title=t("dns.title") sub=t("dns.sub")>
             <ZonePicker zone zones/>
+            <button class="btn btn--secondary" disabled=move || zone.get().is_empty() aria-label=t("dns.import_btn") title=t("dns.import_btn") on:click=move |_| { import_records.set(vec![]); import_summary.set(String::new()); import_err.set(String::new()); import_open.set(true); }><Icon name="upload" small=true/>{t("dns.import_btn")}</button>
+            <button class="btn btn--secondary" disabled=move || zone.get().is_empty() || export_busy.get() aria-label=t("dns.export_aria") on:click=do_export class:is-busy=move || export_busy.get()><Icon name="download" small=true/>{t("dns.export")}</button>
             <button class="btn btn--primary" disabled=move || zone.get().is_empty() on:click=move |_| { status.set(String::new()); form.set(blank()); open.set(true); }><Icon name="plus" small=true/>{t("dns.add_record")}</button>
         </PageHead>
         <form class="toolbar" on:submit=move |e| { e.prevent_default(); applied.set(search.get_untracked()); }>
@@ -319,5 +426,53 @@ pub fn DnsPage() -> impl IntoView {
         <Confirm open=del_open title=t("dns.del_title") confirm=t("dns.del_confirm") danger=true pending=busy on_confirm=do_delete>
             {move || del.get().map(|r| view! { <p><span class="mono">{r.rtype}" "{r.name}</span>" "{t("dns.del_body")}</p> })}
         </Confirm>
+
+        // ---- Import drawer ----
+        <Drawer open=import_open title=t("dns.import_title") sub=ts("dns.import_sub")>
+            <div class="drawer__body">
+                <div class="form-grid">
+                    <div class="field span-2">
+                        <label class="btn btn--secondary" style="cursor:pointer;width:fit-content">
+                            <Icon name="upload" small=true/>
+                            {t("dns.import_pick")}
+                            <input type="file" accept=".json,application/json" style="display:none" on:change=on_file_change/>
+                        </label>
+                    </div>
+                    {move || {
+                        let n = import_records.get().len();
+                        let summary = import_summary.get();
+                        let err = import_err.get();
+                        if !err.is_empty() {
+                            view! {
+                                <p class="span-2 form-status" role="alert" style="color:var(--bad)">{err}</p>
+                            }.into_any()
+                        } else if n > 0 {
+                            view! {
+                                <p class="span-2" style="color:var(--ok)">
+                                    <Icon name="check" small=true/>
+                                    " "
+                                    {crate::tx!("dns.import_preview", n = n as u32)}
+                                    {(!summary.is_empty()).then(|| view! { <span class="muted" style="margin-left:.4em;font-size:13px">"("{summary}")"</span> })}
+                                </p>
+                            }.into_any()
+                        } else {
+                            view! { <span></span> }.into_any()
+                        }
+                    }}
+                </div>
+                <div class="drawer__foot" style="margin:auto calc(-1 * var(--s-5)) calc(-1 * var(--s-5))">
+                    <button type="button" class="btn btn--secondary" on:click=move |_| import_open.set(false)>{t("common.cancel")}</button>
+                    <button type="button" class="btn btn--primary"
+                        class:is-busy=move || import_busy.get()
+                        disabled=move || import_busy.get() || import_records.get().is_empty()
+                        on:click=do_import>
+                        {move || {
+                            let n = import_records.get().len();
+                            if n > 0 { crate::tx!("dns.import_start", n = n as u32) } else { ts("dns.import_btn") }
+                        }}
+                    </button>
+                </div>
+            </div>
+        </Drawer>
     }
 }

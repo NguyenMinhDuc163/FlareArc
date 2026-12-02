@@ -378,6 +378,14 @@ pub struct DnsQuery {
     pub rtype: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DnsImportResult {
+    pub created: u32,
+    pub failed: u32,
+    /// One message per failed record (capped to keep response size small).
+    pub errors: Vec<String>,
+}
+
 // ---------------------------------------------------------------- Redirects
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

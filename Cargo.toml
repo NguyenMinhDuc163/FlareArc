@@ -58,7 +58,7 @@ js-sys = { version = "0.3", optional = true }
 web-sys = { version = "0.3", optional = true, features = [
   "Window", "Document", "Element", "HtmlElement", "HtmlInputElement", "Storage",
   "MediaQueryList", "DomTokenList", "Navigator", "Clipboard", "Location",
-  "File", "FileList", "Blob", "EventTarget",
+  "File", "FileList", "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "EventTarget",
 ] }
 sqlparser = { version = "0.59.0", default-features = false, features = ["std"], optional = true }
 zip = { version = "7.0.0", default-features = false, features = ["deflate"], optional = true }

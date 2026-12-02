@@ -282,6 +282,22 @@ pub async fn dns_delete(ctx: Ctx, zone: String, id: String) -> Result<(), AppErr
     crate::server::ops::dns::delete(&g, &zone, &id).await
 }
 
+#[server(input = Json)]
+pub async fn dns_export_all(ctx: Ctx, zone: String) -> Result<Vec<DnsRecord>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::dns::export_all(&g, &zone).await
+}
+
+#[server(input = Json)]
+pub async fn dns_import_batch(
+    ctx: Ctx,
+    zone: String,
+    records: Vec<DnsInput>,
+) -> Result<DnsImportResult, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::dns::import_batch(&g, &zone, records).await
+}
+
 // ---------------------------------------------------------------- redirects
 
 #[server(input = Json)]

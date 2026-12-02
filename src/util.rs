@@ -239,6 +239,78 @@ pub fn current_theme() -> String {
     "dark".into()
 }
 
+/// Triggers a browser download of `content` as a JSON file named `filename`.
+#[cfg(feature = "hydrate")]
+pub fn download_json(filename: &str, content: &str) {
+    use wasm_bindgen::JsCast;
+    use wasm_bindgen::JsValue;
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(document) = window.document() else {
+        return;
+    };
+    let arr = js_sys::Array::new();
+    arr.push(&JsValue::from_str(content));
+    let mut opts = web_sys::BlobPropertyBag::new();
+    opts.type_("application/json");
+    let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&arr, &opts) else {
+        return;
+    };
+    let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) else {
+        return;
+    };
+    let Ok(el) = document.create_element("a") else {
+        return;
+    };
+    let a: web_sys::HtmlAnchorElement = el.unchecked_into();
+    a.set_href(&url);
+    a.set_download(filename);
+    let Some(body) = document.body() else {
+        return;
+    };
+    let _ = body.append_child(&a);
+    a.click();
+    let _ = body.remove_child(&a);
+    let _ = web_sys::Url::revoke_object_url(&url);
+}
+#[cfg(not(feature = "hydrate"))]
+pub fn download_json(_filename: &str, _content: &str) {}
+
+/// Reads the first file from a file-input change event and calls `on_text` with its content.
+/// No-op in SSR builds.
+#[cfg(feature = "hydrate")]
+pub fn spawn_read_file<F>(e: leptos::ev::Event, on_text: F)
+where
+    F: FnOnce(Result<String, String>) + 'static,
+{
+    use wasm_bindgen::JsCast;
+    let Some(input) = e
+        .target()
+        .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+    else {
+        return;
+    };
+    let Some(files) = input.files() else { return };
+    let Some(file) = files.get(0) else { return };
+    let promise = file.text();
+    leptos::task::spawn_local(async move {
+        match wasm_bindgen_futures::JsFuture::from(promise).await {
+            Ok(val) => on_text(
+                val.as_string()
+                    .ok_or_else(|| "Could not read file as text.".to_string()),
+            ),
+            Err(_) => on_text(Err("Failed to read file.".to_string())),
+        }
+    });
+}
+#[cfg(not(feature = "hydrate"))]
+pub fn spawn_read_file<F>(_e: leptos::ev::Event, _on_text: F)
+where
+    F: FnOnce(Result<String, String>) + 'static,
+{
+}
+
 /// Copies to the clipboard. Returns immediately; the caller shows its own feedback.
 #[cfg(feature = "hydrate")]
 pub fn copy_text(text: String) {

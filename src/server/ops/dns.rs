@@ -1,7 +1,7 @@
 use super::id_arg;
 use crate::logic::dns as logic;
 use crate::logic::dns::DnsPlan;
-use crate::model::{AppError, DnsInput, DnsOutcome, DnsPage, DnsQuery, DnsRecord};
+use crate::model::{AppError, DnsImportResult, DnsInput, DnsOutcome, DnsPage, DnsQuery, DnsRecord};
 use crate::server::guard::Guard;
 
 fn path(zone: &str) -> String {
@@ -108,6 +108,65 @@ pub async fn delete(g: &Guard, zone_id: &str, record_id: &str) -> Result<(), App
         .await
         .map_err(|e| g.map(e))?;
     Ok(())
+}
+
+/// Fetches every DNS record in the zone (all pages) for export.
+pub async fn export_all(g: &Guard, zone_id: &str) -> Result<Vec<DnsRecord>, AppError> {
+    let z = g.zone(zone_id).await?;
+    let rows = g
+        .app
+        .cf
+        .get_all(g.az(), &path(&z.id), &[("order", "type".to_string())])
+        .await
+        .map_err(|e| g.map(e))?;
+    Ok(rows.iter().filter_map(logic::from_api).collect())
+}
+
+/// Creates a batch of records in a zone. Each record is validated and created independently;
+/// failures are collected rather than aborting the whole batch.
+pub async fn import_batch(
+    g: &Guard,
+    zone_id: &str,
+    records: Vec<DnsInput>,
+) -> Result<DnsImportResult, AppError> {
+    const MAX: usize = 500;
+    let z = g.zone(zone_id).await?;
+    let mut created = 0u32;
+    let mut failed = 0u32;
+    let mut errors: Vec<String> = Vec::new();
+
+    for input in records.into_iter().take(MAX) {
+        let input = match logic::validate_input(input, &z.name) {
+            Ok(i) => i,
+            Err(e) => {
+                failed += 1;
+                if errors.len() < 20 {
+                    errors.push(e);
+                }
+                continue;
+            }
+        };
+        match g
+            .app
+            .cf
+            .post(g.az(), &path(&z.id), &logic::payload(&input))
+            .await
+        {
+            Ok(_) => created += 1,
+            Err(e) => {
+                failed += 1;
+                if errors.len() < 20 {
+                    errors.push(g.map(e).to_string());
+                }
+            }
+        }
+    }
+
+    Ok(DnsImportResult {
+        created,
+        failed,
+        errors,
+    })
 }
 
 /// Creates (or, with consent, repoints) the proxied CNAME for a tunnel hostname.
