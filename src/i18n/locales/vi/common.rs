@@ -35,6 +35,7 @@ pub const ENTRIES: Entries = &[
     ("nav.policies", "Chính sách"),
     ("nav.zones", "Zone"),
     ("nav.dns", "DNS"),
+    ("nav.mail", "Thư"),
     ("nav.rules", "Quy tắc"),
     ("nav.account", "Tài khoản"),
     ("nav.settings", "Cài đặt"),

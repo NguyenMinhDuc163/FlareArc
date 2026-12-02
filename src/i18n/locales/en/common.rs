@@ -35,6 +35,7 @@ pub const ENTRIES: Entries = &[
     ("nav.policies", "Policies"),
     ("nav.zones", "Zones"),
     ("nav.dns", "DNS"),
+    ("nav.mail", "Mail"),
     ("nav.rules", "Rules"),
     ("nav.account", "Account"),
     ("nav.settings", "Settings"),

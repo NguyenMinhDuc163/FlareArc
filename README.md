@@ -108,15 +108,28 @@ CF_OAUTH_REDIRECT_URI=https://flarearc.example.com/auth/callback
 CF_OAUTH_CLIENT_ID=your-client-id
 CF_OAUTH_CLIENT_SECRET=your-client-secret
 CF_OAUTH_SCOPES=your-space-separated-scope-ids
-CF_OAUTH_OPTIONAL_SCOPES=account-api-tokens.write
+CF_OAUTH_OPTIONAL_SCOPES=account_api_tokens:create
 MCP_ENABLED=false
 ```
 
 Keep the client secret private and grant only the permissions you need. The callback must exactly match the registered redirect URL.
 
-R2 Cloud additionally requires R2 bucket read/write permissions. Keep **Account API Tokens Write** in `CF_OAUTH_OPTIONAL_SCOPES`: normal login does not request it, and the user grants it only after selecting **Enable R2 Cloud**. Declining this optional permission never blocks the rest of FlareArc. FlareArc resolves the selectable R2 permission-group IDs from Cloudflare at runtime, creates only bucket-scoped expiring credentials, keeps transfer credentials in server memory, and never stores their secrets.
+R2 Cloud additionally requires R2 bucket read/write permissions. Keep the current account token provisioning scope (`account_api_tokens:create`) in `CF_OAUTH_OPTIONAL_SCOPES`: normal login does not request it, and the user grants it only when a credential flow needs it. Declining this optional permission never blocks the rest of FlareArc. FlareArc resolves the selectable R2 permission-group IDs from Cloudflare at runtime, creates only bucket-scoped expiring credentials, keeps transfer credentials in server memory, and never stores their secrets.
 
 Existing buckets remain ordinary buckets: FlareArc does not add hidden metadata, enable public access, or simulate Trash. A Drive created in FlareArc is private and carries a `.flarearc/manifest.json`; its reserved namespace supports managed recovery metadata. R2 must already be activated for the account.
+
+### Mail permissions
+
+Mail reads Email Routing settings, rules, destinations, Email Sending domains, and DNS
+records for the selected zone. Creating an address needs Email Routing Rules Write;
+activating Routing needs its DNS write permission. Sending domain setup and the
+composer need Email Sending permissions. Activity additionally needs Analytics Read.
+Resolve OAuth scope IDs from Cloudflare's `GET /oauth/scopes` registry and register
+them on the OAuth client; permission labels are not scope IDs. Creating account-owned
+SMTP/API credentials requires account token provisioning. Cloudflare documents
+`account_api_tokens:create` for eligible OAuth clients, but eligibility and granted
+roles must be checked on the actual account. If unavailable, create the Email Sending
+token in Cloudflare Dashboard. The OAuth redirect URI remains unchanged.
 
 ### D1 Databases and application connections
 

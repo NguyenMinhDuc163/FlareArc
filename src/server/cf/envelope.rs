@@ -84,7 +84,55 @@ pub fn parse_envelope(
 ) -> Result<Envelope, AppError> {
     let parsed: Option<Value> = serde_json::from_slice(body).ok();
     let msg = error_summary(body);
+    let code = |wanted| {
+        parsed
+            .as_ref()
+            .is_some_and(|value| has_error_code(value, wanted))
+    };
+    if code(10105) {
+        return Err(AppError::Forbidden(
+            "This account is not entitled to use Email Sending. Review the Email Service plan in Cloudflare. (code 10105)".into(),
+        ));
+    }
+    if code(10203) {
+        return Err(AppError::Forbidden(
+            "Email Sending is disabled for this account or zone. (code 10203)".into(),
+        ));
+    }
+    if code(10204) {
+        return Err(AppError::Conflict(
+            "The exact sender domain is not configured for Email Sending. (code 10204)".into(),
+        ));
+    }
+    if code(10205) {
+        return Err(AppError::Conflict(
+            "Cloudflare rejected a suppressed recipient or sender. Review Suppressions; do not remove an entry without recipient consent. (code 10205)".into(),
+        ));
+    }
+    if code(10206) {
+        return Err(AppError::Conflict(
+            "Email Sending setup is not ready. Cloudflare confirms no email was sent; wait for DNS and retry manually. (code 10206)".into(),
+        ));
+    }
+    if code(10207) {
+        return Err(AppError::Forbidden(
+            "Cloudflare has paused Email Sending for this account. (code 10207)".into(),
+        ));
+    }
+    if code(10208) {
+        return Err(AppError::Forbidden(
+            "This plan can send only to verified destination addresses. Verify the recipient or review the plan. (code 10208)".into(),
+        ));
+    }
     match status {
+        401 if parsed
+            .as_ref()
+            .is_some_and(|value| has_error_code(value, 10103)) =>
+        {
+            return Err(AppError::Forbidden(
+                "Cloudflare requires an Email Sending API token for this endpoint. Connect an application with an Email Sending token instead. (code 10103)".into(),
+            ))
+        }
         401 if parsed
             .as_ref()
             .is_some_and(|value| has_error_code(value, 8_000_011)) =>

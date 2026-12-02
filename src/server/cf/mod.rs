@@ -135,17 +135,11 @@ impl Cf {
         let latency_ms = started.elapsed().as_millis();
         let result = parse_envelope(status, retry_after, &bytes);
         if let Err(error) = &result {
-            tracing::error!(
-                provider = "cloudflare",
-                method = %method_name,
-                path,
-                status,
-                request_id,
-                latency_ms,
-                response_bytes = bytes.len(),
-                cloudflare_error = envelope::error_summary(&bytes)
-                    .as_deref()
-                    .unwrap_or_else(|| match error {
+            let cloudflare_error = if path.contains("/email/") {
+                "Email API request failed".to_owned()
+            } else {
+                envelope::error_summary(&bytes).unwrap_or_else(|| {
+                    match error {
                         AppError::Unauthenticated => "Unauthenticated",
                         AppError::Forbidden(_) => "Forbidden",
                         AppError::NotFound(_) => "Not found",
@@ -154,7 +148,19 @@ impl Cf {
                         AppError::RateLimited(_) => "Rate limited",
                         AppError::Upstream(_) => "Upstream failure",
                         AppError::Internal(_) => "Internal failure",
-                    }),
+                    }
+                    .to_owned()
+                })
+            };
+            tracing::error!(
+                provider = "cloudflare",
+                method = %method_name,
+                path,
+                status,
+                request_id,
+                latency_ms,
+                response_bytes = bytes.len(),
+                cloudflare_error,
                 "outbound API request failed"
             );
         } else {
