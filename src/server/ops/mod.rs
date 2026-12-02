@@ -6,6 +6,7 @@ pub mod cloud_deploy;
 pub mod deploy;
 pub mod diagnose;
 pub mod dns;
+pub mod mail;
 pub mod preflight;
 pub mod redirects;
 pub mod remote_access;

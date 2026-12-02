@@ -1077,3 +1077,254 @@ pub async fn d1_analytics(
     let g = guarded!(ctx);
     crate::server::d1::analytics(&g, &database_id, &window).await
 }
+
+// ------------------------------------------------------------------- mail
+#[server(input = Json)]
+pub async fn mail_overview(ctx: Ctx, zone: String) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::overview(&g, &zone).await
+}
+#[server(input = Json)]
+pub async fn mail_diagnose(ctx: Ctx, zone: String) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::diagnose(&g, &zone).await
+}
+#[server(input = Json)]
+pub async fn mail_destinations(ctx: Ctx) -> Result<Vec<serde_json::Value>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::destinations(&g).await
+}
+#[server(input = Json)]
+pub async fn mail_add_destination(
+    ctx: Ctx,
+    address: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::add_destination(&g, &address).await
+}
+#[server(input = Json)]
+pub async fn mail_remove_destination(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::remove_destination(&g, &id).await
+}
+#[server(input = Json)]
+pub async fn mail_rules(ctx: Ctx, zone: String) -> Result<Vec<serde_json::Value>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::rules(&g, &zone).await
+}
+#[server(input = Json)]
+pub async fn mail_workers(ctx: Ctx) -> Result<Vec<serde_json::Value>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::workers(&g).await
+}
+#[server(input = Json)]
+pub async fn mail_add_rule(
+    ctx: Ctx,
+    zone: String,
+    local: String,
+    action: String,
+    target: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::add_rule(&g, &zone, &local, &action, &target).await
+}
+#[server(input = Json)]
+pub async fn mail_remove_rule(ctx: Ctx, zone: String, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::remove_rule(&g, &zone, &id).await
+}
+#[server(input = Json)]
+pub async fn mail_activate_routing(ctx: Ctx, zone: String) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::activate_routing(&g, &zone).await
+}
+#[server(input = Json)]
+pub async fn mail_deactivate_routing(
+    ctx: Ctx,
+    zone: String,
+    confirmed: bool,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::deactivate_routing(&g, &zone, confirmed).await
+}
+#[server(input = Json)]
+pub async fn mail_create_sending(
+    ctx: Ctx,
+    zone: String,
+    name: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::create_sending(&g, &zone, &name).await
+}
+#[server(input = Json)]
+pub async fn mail_remove_sending(ctx: Ctx, zone: String, tag: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::remove_sending(&g, &zone, &tag).await
+}
+#[server(input = Json)]
+pub async fn mail_set_sending_preferences(
+    ctx: Ctx,
+    zone: String,
+    tag: String,
+    preview_enabled: bool,
+    drop_suppressed_recipients: bool,
+    confirmed: bool,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::set_sending_preferences(
+        &g,
+        &zone,
+        &tag,
+        preview_enabled,
+        drop_suppressed_recipients,
+        confirmed,
+    )
+    .await
+}
+#[server(input = Json)]
+pub async fn mail_sending_dns(
+    ctx: Ctx,
+    zone: String,
+    tag: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::sending_dns(&g, &zone, &tag).await
+}
+
+#[server(input = Json)]
+pub async fn mail_set_rule_enabled(
+    ctx: Ctx,
+    zone: String,
+    id: String,
+    enabled: bool,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::set_rule_enabled(&g, &zone, &id, enabled).await
+}
+#[server(input = Json)]
+pub async fn mail_update_rule_action(
+    ctx: Ctx,
+    zone: String,
+    id: String,
+    action: String,
+    target: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::update_rule_action(&g, &zone, &id, &action, &target).await
+}
+#[server(input = Json)]
+pub async fn mail_catch_all(ctx: Ctx, zone: String) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::catch_all(&g, &zone).await
+}
+#[server(input = Json)]
+pub async fn mail_set_catch_all(
+    ctx: Ctx,
+    zone: String,
+    enabled: bool,
+    action: String,
+    target: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::set_catch_all(&g, &zone, enabled, &action, &target).await
+}
+#[server(input = Json)]
+pub async fn mail_set_plus_addressing(
+    ctx: Ctx,
+    zone: String,
+    enabled: bool,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::set_plus_addressing(&g, &zone, enabled).await
+}
+
+#[server(input = Json, endpoint = "mail_send")]
+pub async fn mail_send(ctx: Ctx, input: MailSendInput) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::send_mail(&g, input).await
+}
+#[server(input = Json)]
+pub async fn mail_suppressions(ctx: Ctx) -> Result<Vec<serde_json::Value>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::suppressions(&g).await
+}
+#[server(input = Json)]
+pub async fn mail_add_suppression(
+    ctx: Ctx,
+    zone: String,
+    address: String,
+    note: String,
+    scope_type: String,
+    scope_value: String,
+    expires_at: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::add_suppression(
+        &g,
+        &zone,
+        &address,
+        &note,
+        &scope_type,
+        &scope_value,
+        &expires_at,
+    )
+    .await
+}
+#[server(input = Json)]
+pub async fn mail_remove_suppression(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::remove_suppression(&g, &id).await
+}
+#[server(input = Json)]
+pub async fn mail_update_suppression(
+    ctx: Ctx,
+    id: String,
+    note: String,
+    expires_at: String,
+) -> Result<serde_json::Value, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::update_suppression(&g, &id, &note, &expires_at).await
+}
+
+#[server(input = Json)]
+pub async fn mail_create_token(
+    ctx: Ctx,
+    name: String,
+    days: u32,
+    confirmed: bool,
+) -> Result<MailTokenSecret, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::create_mail_token(&g, &name, days, confirmed).await
+}
+#[server(input = Json)]
+pub async fn mail_tokens(ctx: Ctx) -> Result<Vec<serde_json::Value>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::mail_tokens(&g).await
+}
+#[server(input = Json)]
+pub async fn mail_revoke_token(ctx: Ctx, id: String) -> Result<(), AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::revoke_mail_token(&g, &id).await
+}
+
+#[server(input = Json)]
+pub async fn mail_activity(
+    ctx: Ctx,
+    zone: String,
+    kind: String,
+    days: u8,
+) -> Result<Vec<serde_json::Value>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::activity(&g, &zone, &kind, days).await
+}
+
+#[server(input = Json)]
+pub async fn mail_metrics(
+    ctx: Ctx,
+    zone: String,
+    kind: String,
+    days: u8,
+) -> Result<Vec<serde_json::Value>, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::metrics(&g, &zone, &kind, days).await
+}

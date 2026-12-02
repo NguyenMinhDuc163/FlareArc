@@ -135,7 +135,12 @@ pub async fn login(
         return login_redirect("internal");
     };
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let request_optional = query.access.as_deref() == Some("r2");
+    let optional_return = match query.access.as_deref() {
+        Some("r2") => Some("/drive"),
+        Some("mail") => Some("/mail"),
+        _ => None,
+    };
+    let request_optional = optional_return.is_some();
     let mut requested_scopes = app.cfg.scopes.clone();
     if request_optional {
         for scope in &app.cfg.optional_scopes {
@@ -156,7 +161,7 @@ pub async fn login(
         verifier: SecretString::from(verifier.secret().clone()),
         created: now,
         requested_scopes,
-        return_to: request_optional.then(|| "/drive".into()),
+        return_to: optional_return.map(str::to_string),
     });
     Redirect::to(url.as_str()).into_response()
 }

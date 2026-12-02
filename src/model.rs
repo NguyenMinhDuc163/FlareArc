@@ -805,3 +805,34 @@ pub struct McpDashboardInfo {
     pub tools: Vec<McpToolInfo>,
     pub activity: Vec<McpAuditInfo>,
 }
+
+/// A single, explicitly submitted transactional email. No content is persisted by FlareArc.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MailAttachmentInput {
+    pub filename: String,
+    pub content_type: String,
+    /// RFC 4648 base64, decoded and size-checked again by the server.
+    pub content: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MailSendInput {
+    pub zone: String,
+    pub from: String,
+    pub to: Vec<String>,
+    pub cc: Vec<String>,
+    pub bcc: Vec<String>,
+    pub reply_to: Option<String>,
+    pub subject: String,
+    pub text: String,
+    pub html: Option<String>,
+    pub attachments: Vec<MailAttachmentInput>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MailTokenSecret {
+    pub id: String,
+    pub name: String,
+    pub value: String,
+    pub expires_on: String,
+}

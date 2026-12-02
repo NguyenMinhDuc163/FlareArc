@@ -57,6 +57,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/tunnels") view=pages::tunnels::TunnelsPage/>
                     <Route path=path!("/applications") view=pages::applications::ApplicationsPage/>
                     <Route path=path!("/policies") view=pages::policies::PoliciesPage/>
+                    <Route path=path!("/mail") view=pages::mail::MailPage/>
                     <Route path=path!("/dns") view=pages::dns::DnsPage/>
                     <Route path=path!("/drive") view=pages::drive::DrivePage/>
                     <Route path=path!("/databases") view=pages::databases::DatabasesPage/>
@@ -169,6 +170,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/policies"><Icon name="policy"/>{t("nav.policies")}</A>
                     <div class="nav__label">{t("nav.zones")}</div>
                     <A href="/dns"><Icon name="globe"/>{t("nav.dns")}</A>
+                    <A href="/mail"><Icon name="mail"/>{t("nav.mail")}</A>
                     <A href="/rules"><Icon name="redirect"/>{t("nav.rules")}</A>
                     <div class="nav__label">{t("nav.account")}</div>
                     <A href="/settings"><Icon name="settings"/>{t("nav.settings")}</A>
