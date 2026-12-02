@@ -40,6 +40,68 @@ pub fn SettingsPage() -> impl IntoView {
                     </div>
                 </div>
             </section>
+
+            // ---- About FlareArc ----
+            <section class="panel" style="grid-column:1/-1" aria-labelledby="st-about">
+                <div class="panel__head">
+                    <h2 id="st-about">{t("settings.about_title")}</h2>
+                    <Badge tone="accent" text=t("settings.about_badge")/>
+                </div>
+                <div class="panel__body">
+
+                    // Brand row
+                    <div class="about-brand">
+                        <Mark/>
+                        <div>
+                            <p class="about-brand__name">"FlareArc"</p>
+                            <p class="about-brand__tag">{t("settings.about_tagline")}</p>
+                        </div>
+                    </div>
+
+                    // Description
+                    <p class="about-desc">{t("settings.about_desc")}</p>
+
+                    // Action buttons
+                    <div class="about-actions">
+                        <a class="btn btn--sponsor"
+                           href="https://github.com/sponsors/NguyenMinhDuc163"
+                           target="_blank" rel="noopener noreferrer">
+                            <Icon name="heart" small=true/>
+                            {t("settings.sponsor")}
+                        </a>
+                        <a class="btn btn--secondary"
+                           href="https://github.com/NguyenMinhDuc163/FlareArc"
+                           target="_blank" rel="noopener noreferrer">
+                            <Icon name="star" small=true/>
+                            {t("settings.star_github")}
+                        </a>
+                        <a class="btn btn--ghost"
+                           href="https://github.com/NguyenMinhDuc163/FlareArc"
+                           target="_blank" rel="noopener noreferrer">
+                            <Icon name="external" small=true/>
+                            {t("settings.view_source")}
+                        </a>
+                        <a class="btn btn--ghost"
+                           href="https://flarearc.ndtech.io.vn"
+                           target="_blank" rel="noopener noreferrer">
+                            <Icon name="globe" small=true/>
+                            {t("settings.live_demo")}
+                        </a>
+                    </div>
+
+                    // Meta row
+                    <p class="about-meta">
+                        <a class="link" href="https://github.com/NguyenMinhDuc163/FlareArc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">"MIT"</a>
+                        <span class="sep">"·"</span>
+                        <span>"v0.1.0"</span>
+                        <span class="sep">"·"</span>
+                        <a class="link" href="https://github.com/NguyenMinhDuc163/FlareArc/issues" target="_blank" rel="noopener noreferrer">{t("settings.report_issue")}</a>
+                        <span class="sep">"·"</span>
+                        <span>{t("settings.not_affiliated")}</span>
+                    </p>
+
+                </div>
+            </section>
         </div>
     }
 }

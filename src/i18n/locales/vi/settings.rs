@@ -29,4 +29,18 @@ pub const ENTRIES: Entries = &[
     ("settings.privacy1", "OAuth token chỉ nằm trong bộ nhớ máy chủ này trong suốt phiên của bạn. Không ghi vào database hay đĩa, và không đặt token vào cookie hay gửi tới trình duyệt. Cookie chỉ chứa một mã phiên không mang thông tin."),
     ("settings.privacy2", "Khởi động lại máy chủ sẽ kết thúc mọi phiên. Việc này không thu hồi token tại Cloudflare; chỉ \"Ngắt kết nối\" mới thu hồi."),
     ("settings.privacy3", "Người vận hành máy chủ này có thể dùng token của bạn trong suốt phiên, trong phạm vi quyền bạn đã chấp thuận. Bạn có thể tự host FlareArc và thu hồi quyền bất cứ lúc nào."),
+    // About panel
+    ("settings.about_title", "Về FlareArc"),
+    ("settings.about_badge", "Mã nguồn mở"),
+    ("settings.about_tagline", "Kết nối. Kiểm soát. Đơn giản hóa."),
+    (
+        "settings.about_desc",
+        "Bảng điều khiển Cloudflare mã nguồn mở cho tunnel, Zero Trust Access, DNS và quản lý hạ tầng hỗ trợ AI. Nếu FlareArc hữu ích với bạn, một ngôi sao hoặc tài trợ sẽ giúp duy trì phát triển dự án.",
+    ),
+    ("settings.sponsor", "Tài trợ"),
+    ("settings.star_github", "Star trên GitHub"),
+    ("settings.view_source", "Xem mã nguồn"),
+    ("settings.live_demo", "Demo trực tiếp"),
+    ("settings.report_issue", "Báo cáo lỗi"),
+    ("settings.not_affiliated", "Không liên kết với Cloudflare"),
 ];

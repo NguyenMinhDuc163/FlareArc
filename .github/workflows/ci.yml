@@ -16,7 +16,6 @@ env:
   CI_BUILD_ENABLED: "true"
   CI_TEST_ENABLED: "false"
   IMAGE: nguyenduc1603/flarearc
-  VERSION: "0.0.10"
   CARGO_TERM_COLOR: always
   CARGO_LEPTOS_VERSION: "0.3.12"
 
@@ -75,6 +74,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read version from Cargo.toml
+        run: |
+          VERSION=$(awk -F'"' '/^version[[:space:]]*=/{print $2; exit}' Cargo.toml)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Image will be tagged: $VERSION"
 
       - uses: dtolnay/rust-toolchain@stable
         with:

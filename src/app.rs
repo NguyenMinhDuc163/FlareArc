@@ -176,18 +176,21 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/settings"><Icon name="settings"/>{t("nav.settings")}</A>
                 </nav>
                 <div class="rail__foot">
-                    <button class="btn btn--ghost" type="button" aria-label=t("app.theme_toggle") on:click=move |_| {
-                        let next = if theme.get_untracked() == "light" { "dark" } else { "light" };
-                        set_theme(next);
-                        theme.set(next.to_string());
-                    }>
-                        {move || if theme.get() == "light" { view! { <Icon name="moon"/> }.into_any() } else { view! { <Icon name="sun"/> }.into_any() }}
-                        {move || if theme.get() == "light" { ts("app.theme_dark") } else { ts("app.theme_light") }}
-                    </button>
-                    <form method="post" action="/auth/logout">
-                        <input type="hidden" name="csrf" value=csrf/>
-                        <button class="btn btn--ghost" type="submit"><Icon name="logout"/>{t("app.disconnect")}</button>
-                    </form>
+                    <span class="rail__version">{concat!("v", env!("CARGO_PKG_VERSION"))}</span>
+                    <div class="rail__foot-row">
+                        <button class="btn btn--ghost" type="button" aria-label=t("app.theme_toggle") on:click=move |_| {
+                            let next = if theme.get_untracked() == "light" { "dark" } else { "light" };
+                            set_theme(next);
+                            theme.set(next.to_string());
+                        }>
+                            {move || if theme.get() == "light" { view! { <Icon name="moon"/> }.into_any() } else { view! { <Icon name="sun"/> }.into_any() }}
+                            {move || if theme.get() == "light" { ts("app.theme_dark") } else { ts("app.theme_light") }}
+                        </button>
+                        <form method="post" action="/auth/logout">
+                            <input type="hidden" name="csrf" value=csrf/>
+                            <button class="btn btn--ghost" type="submit"><Icon name="logout"/>{t("app.disconnect")}</button>
+                        </form>
+                    </div>
                 </div>
             </aside>
             <Show when=move || menu.get()><div class="scrim scrim--rail" on:click=close></div></Show>

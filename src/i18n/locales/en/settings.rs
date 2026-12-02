@@ -29,4 +29,18 @@ pub const ENTRIES: Entries = &[
     ("settings.privacy1", "OAuth tokens are held in this server's memory for your session only. Nothing is written to a database or disk, and no token is placed in a cookie or sent to your browser. The cookie carries an opaque session id."),
     ("settings.privacy2", "Restarting the server ends every session. It does not revoke tokens at Cloudflare; Disconnect does."),
     ("settings.privacy3", "The person who runs this server can use your token for the length of the session, within the permissions you approved. You can host FlareArc yourself and revoke access at any time."),
+    // About panel
+    ("settings.about_title", "About FlareArc"),
+    ("settings.about_badge", "Open source"),
+    ("settings.about_tagline", "Connect. Control. Simplify."),
+    (
+        "settings.about_desc",
+        "An open-source Cloudflare control surface for tunnels, Zero Trust Access, DNS and AI-assisted infrastructure management. If FlareArc is useful to you, a star or sponsorship helps sustain its development.",
+    ),
+    ("settings.sponsor", "Sponsor"),
+    ("settings.star_github", "Star on GitHub"),
+    ("settings.view_source", "View source"),
+    ("settings.live_demo", "Live demo"),
+    ("settings.report_issue", "Report an issue"),
+    ("settings.not_affiliated", "Not affiliated with Cloudflare"),
 ];
