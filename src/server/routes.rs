@@ -221,14 +221,10 @@ pub fn build(app: AppState, leptos: LeptosOptions) -> Router {
         )
         .route("/mcp", axum::routing::any(mcp::transport))
         .route("/ws/ssh", get(ssh::upgrade))
-        // The composer accepts base64-encoded attachments up to the app's 24 MiB safety cap.
-        // Keep the larger body allowance isolated to this server function; all other server
-        // functions retain Axum's conservative default limit.
-        .route(
-            "/api/mail_send",
-            post(server_fn_handler).layer(DefaultBodyLimit::max(26 * 1024 * 1024)),
-        )
-        .route("/api/{*fn_name}", post(server_fn_handler))
+        // The composer accepts base64-encoded attachments. Apply the larger body limit to the
+        // entire API catch-all so the mail_send server function (registered by Leptos) can
+        // receive up to 26 MiB. Other server functions only send small JSON payloads.
+        .route("/api/{*fn_name}", post(server_fn_handler).layer(DefaultBodyLimit::max(26 * 1024 * 1024)))
         .leptos_routes_with_context(&state, routes, ctx.clone(), {
             let o = leptos.clone();
             move || shell(o.clone())
