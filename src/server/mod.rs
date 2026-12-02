@@ -33,6 +33,8 @@ pub struct Inner {
     /// In-process mutation keys for Remote Access. The Cloudflare read-back checks remain the
     /// authority across restarts or multiple FlareArc instances.
     pub remote_mutations: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// In-flight Mail mutations keyed by session/account/action. No message content is stored.
+    pub mail_mutations: std::sync::Mutex<std::collections::HashSet<String>>,
     pub mcp: mcp::McpState,
 }
 
@@ -62,6 +64,7 @@ impl AppState {
             vault,
             ssh: ssh::SshHub::default(),
             remote_mutations: std::sync::Mutex::new(std::collections::HashSet::new()),
+            mail_mutations: std::sync::Mutex::new(std::collections::HashSet::new()),
             mcp: mcp::McpState::new(),
         })))
     }

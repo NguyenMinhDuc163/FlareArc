@@ -5,6 +5,7 @@ pub mod deploy;
 pub mod dns;
 pub mod drive;
 pub mod login;
+pub mod mail;
 pub mod mcp;
 pub mod overview;
 pub mod policies;
