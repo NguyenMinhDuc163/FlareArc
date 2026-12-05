@@ -11,4 +11,9 @@ pub const ENTRIES: Entries = &[
     ("mcp.activity.title","Recent activity"),("mcp.activity.body","Grant activity is kept in RAM and cleared when FlareArc restarts."),("mcp.activity.empty","No activity has been recorded for this browser session."),
     ("mcp.prompt.title","Example prompts"),("mcp.prompt.one","List my tunnels and explain which connectors are offline."),("mcp.prompt.two","Preview a protected deployment for api.example.com. Do not apply it."),("mcp.prompt.three","Diagnose the Remote Access device named home-pc and suggest the next safe step."),
     ("mcp.consent.authorize","Authorize"),("mcp.consent.body","Choose the exact Cloudflare scope this agent may use."),("mcp.consent.account","Cloudflare account"),("mcp.consent.zones","Zone IDs"),("mcp.consent.zones_hint","Comma-separated IDs, or * for all account zones"),("mcp.consent.mode","Execution mode"),("mcp.consent.read_only","Read only"),("mcp.consent.approval","Approval required"),("mcp.consent.lifetime","Grant lifetime"),("mcp.consent.hour","1 hour"),("mcp.consent.hours8","8 hours"),("mcp.consent.hours24","24 hours"),("mcp.consent.groups","Tool groups"),("mcp.consent.view","View infrastructure"),("mcp.consent.diagnose","Diagnose"),("mcp.consent.deploy","Deploy services"),("mcp.consent.remote","Remote devices"),("mcp.consent.tunnels","Manage tunnels and networks"),("mcp.consent.dns","Manage DNS and redirects"),("mcp.consent.access","Manage Access"),("mcp.consent.delete","Delete resources"),("mcp.consent.allow","Authorize agent"),("mcp.consent.deny","Deny request"),
+    ("mcp.consent.workers","Read Workers metadata"),
+    ("mcp.consent.pages","Read Pages metadata"),
+    ("mcp.consent.r2","Read R2 bucket metadata"),
+    ("mcp.consent.d1","Read D1 metadata and schema"),
+    ("mcp.consent.mail","Read Mail configuration"),
 ];

@@ -44,7 +44,7 @@ Names below match the current navigation. The [feature guide](docs/FEATURES.md) 
 | **Applications / Policies** | Manage Access applications and reusable access policies. | Broad access/bypass choices require review; unsupported application types use Dashboard. |
 | **DNS / Rules** | Edit/filter DNS, import/export FlareArc DNS JSON, and manage Single Redirect rules with previews/order controls. | Changes affect the selected account and zone. |
 | **SSH** | Use an integrated terminal for operator-approved targets or open Cloudflare Browser SSH. | FlareArc must reach integrated-terminal targets; SSH credentials are separate from OAuth. |
-| **MCP Server** | Grant MCP clients selected accounts, zones and infrastructure tools; review plans before applying changes. | Operator opt-in, read-only by default; not every web module is an MCP tool. |
+| **MCP Server** | Grant MCP clients selected accounts/zones, infrastructure tools and read-only Workers, Pages, R2, D1 and Mail metadata; review mutation plans before applying. | Operator opt-in; new module reads require explicit grants. Source, object contents, database rows and mail content are excluded. |
 | **Overview / Settings** | Inspect resource summaries, select an account, change language/theme, view the release version and disconnect. | Unknown/unavailable data is not proof of a healthy resource. |
 
 ### Choose the right workflow

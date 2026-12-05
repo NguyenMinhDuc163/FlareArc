@@ -30,13 +30,16 @@ use std::{
 use tower::ServiceExt;
 use tower_sessions::Session;
 
+mod inventory;
+use inventory::{BucketInput, DatabaseInput, ListInput, NameInput};
+
 const ACCESS_TTL: Duration = Duration::from_secs(15 * 60);
 const REFRESH_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 const CODE_TTL: Duration = Duration::from_secs(2 * 60);
 const PLAN_TTL: Duration = Duration::from_secs(10 * 60);
 const MAX_CLIENTS: usize = 500;
 const MAX_GRANTS: usize = 2000;
-const MCP_SCOPES: [&str; 8] = [
+const MCP_SCOPES: [&str; 13] = [
     "infra:read",
     "infra:diagnose",
     "deploy:write",
@@ -45,6 +48,11 @@ const MCP_SCOPES: [&str; 8] = [
     "dns:write",
     "access:write",
     "infra:delete",
+    "workers:read",
+    "pages:read",
+    "r2:read",
+    "d1:read",
+    "mail:read",
 ];
 
 fn now_unix() -> u64 {
@@ -133,7 +141,7 @@ struct Token {
     generation: u64,
     expires: Instant,
 }
-#[derive(Clone)]
+#[derive(Clone, Serialize)]
 enum PlanPayload {
     Quick(DeployInput),
     Remote(RemoteAccessInput),
@@ -172,8 +180,84 @@ struct Plan {
     grant_generation: u64,
     denied: bool,
     consumed: bool,
+    result: Option<Result<CallToolResult, rmcp::ErrorData>>,
     payload: PlanPayload,
 }
+enum PlanClaim {
+    ApprovalRequired,
+    Pending,
+    Replay(Result<CallToolResult, rmcp::ErrorData>),
+    Execute(PlanPayload, Value),
+}
+impl Plan {
+    fn claim(
+        &mut self,
+        grant_id: &str,
+        generation: u64,
+        kind: &str,
+        now: Instant,
+    ) -> Result<PlanClaim, rmcp::ErrorData> {
+        if self.grant_id != grant_id {
+            return Err(err("Plan belongs to another grant."));
+        }
+        let matches_kind = matches!(
+            (&self.payload, kind),
+            (PlanPayload::Quick(_), "quick")
+                | (PlanPayload::Remote(_), "remote")
+                | (PlanPayload::RemoteRemove(_), "remove")
+                | (PlanPayload::Resource(_), "resource")
+        );
+        if !matches_kind {
+            return Err(err("Plan type does not match this apply tool."));
+        }
+        if self.denied {
+            return Err(err("Plan was denied."));
+        }
+        if self.grant_generation != generation
+            || (self.approved && self.approved_digest.as_deref() != Some(self.digest.as_str()))
+        {
+            return Err(err(
+                "Plan approval is stale. Create and approve a new plan.",
+            ));
+        }
+        // A consumed plan can only return its existing result/status, never mutate again.
+        if self.consumed {
+            return Ok(match &self.result {
+                Some(r) => PlanClaim::Replay(r.clone()),
+                None => PlanClaim::Pending,
+            });
+        }
+        if self.expires <= now {
+            return Err(err("Plan expired. Create and approve a new plan."));
+        }
+        if !self.approved {
+            return Ok(PlanClaim::ApprovalRequired);
+        }
+        self.consumed = true;
+        Ok(PlanClaim::Execute(
+            self.payload.clone(),
+            self.details.clone(),
+        ))
+    }
+    fn status(&self) -> &'static str {
+        if self.denied {
+            "denied"
+        } else if self.consumed {
+            match &self.result {
+                Some(Ok(_)) => "completed",
+                Some(Err(_)) => "failed",
+                None => "pending",
+            }
+        } else if self.expires <= Instant::now() {
+            "expired"
+        } else if self.approved {
+            "approved"
+        } else {
+            "approval_required"
+        }
+    }
+}
+
 #[derive(Clone)]
 struct Audit {
     owner_sid: String,
@@ -313,11 +397,14 @@ impl McpState {
         let Some(gid) = s.plans.get(id).map(|p| p.grant_id.clone()) else {
             return false;
         };
-        if s.grants.get(&gid).is_none_or(|g| g.owner_sid != sid) {
+        if s.grants
+            .get(&gid)
+            .is_none_or(|g| g.owner_sid != sid || g.view.revoked || g.view.expires_at <= now_unix())
+        {
             return false;
         }
         let decided = if let Some(p) = s.plans.get_mut(id) {
-            if p.consumed {
+            if p.consumed || p.expires <= Instant::now() {
                 return false;
             }
             if approve {
@@ -386,6 +473,11 @@ pub fn tool_catalog() -> Vec<McpToolInfo> {
         ),
     ]
     .into_iter()
+    .chain(
+        inventory::TOOLS
+            .into_iter()
+            .map(|(name, group)| (name, group, false)),
+    )
     .map(|(name, group, mutating)| McpToolInfo {
         name: name.into(),
         group: group.into(),
@@ -407,13 +499,13 @@ pub struct RegisterRequest {
 pub async fn metadata(State(app): State<AppState>) -> Json<Value> {
     let o = &app.cfg.app_origin;
     Json(
-        json!({"issuer":o,"authorization_endpoint":format!("{o}/mcp/oauth/authorize"),"token_endpoint":format!("{o}/mcp/oauth/token"),"registration_endpoint":format!("{o}/mcp/oauth/register"),"revocation_endpoint":format!("{o}/mcp/oauth/revoke"),"response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":["infra:read","infra:diagnose","deploy:write","remote:write","tunnel:write","dns:write","access:write","infra:delete"]}),
+        json!({"issuer":o,"authorization_endpoint":format!("{o}/mcp/oauth/authorize"),"token_endpoint":format!("{o}/mcp/oauth/token"),"registration_endpoint":format!("{o}/mcp/oauth/register"),"revocation_endpoint":format!("{o}/mcp/oauth/revoke"),"response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":MCP_SCOPES}),
     )
 }
 pub async fn protected_metadata(State(app): State<AppState>) -> Json<Value> {
     let o = &app.cfg.app_origin;
     Json(
-        json!({"resource":format!("{o}/mcp"),"authorization_servers":[o],"bearer_methods_supported":["header"],"scopes_supported":["infra:read","infra:diagnose","deploy:write","remote:write","tunnel:write","dns:write","access:write","infra:delete"]}),
+        json!({"resource":format!("{o}/mcp"),"authorization_servers":[o],"bearer_methods_supported":["header"],"scopes_supported":MCP_SCOPES}),
     )
 }
 pub async fn register(State(app): State<AppState>, Json(r): Json<RegisterRequest>) -> Response {
@@ -598,7 +690,26 @@ pub async fn authorize(
             "disabled"
         }
     };
-    Html(format!(r#"<!doctype html><html lang="{lang_code}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{authorize} {title}</title><link rel="stylesheet" href="/app.css"><body><main class="mcp-consent"><form class="panel mcp-consent__card" method="post" action="/mcp/oauth/consent"><div class="panel__head"><div><h1>{authorize} {title}</h1><p>{body}</p></div></div><div class="panel__body stack"><input type="hidden" name="request_id" value="{id}"><input type="hidden" name="csrf" value="{csrf}"><label class="field"><span>{account}</span><select class="select" name="account">{options}</select></label><label class="field"><span>{zones}</span><input class="input" name="zones" maxlength="400" placeholder="{zones_hint}" value="*"></label><label class="field"><span>{mode}</span><select class="select" name="mode"><option value="read_only">{read_only}</option><option value="approval">{approval}</option></select></label><label class="field"><span>{lifetime}</span><select class="select" name="duration"><option value="1">{hour}</option><option value="8" selected>{hours8}</option><option value="24">{hours24}</option></select></label><fieldset class="mcp-scope"><legend>{groups}</legend><label><input type="checkbox" name="tools" value="infra:read" checked disabled> {view}</label><input type="hidden" name="tools" value="infra:read"><label><input type="checkbox" name="tools" value="infra:diagnose" {diagnose_attr}> {diagnose}</label><label><input type="checkbox" name="tools" value="deploy:write" {deploy_attr}> {deploy}</label><label><input type="checkbox" name="tools" value="remote:write" {remote_attr}> {remote}</label><label><input type="checkbox" name="tools" value="tunnel:write" {tunnels_attr}> {tunnels}</label><label><input type="checkbox" name="tools" value="dns:write" {dns_attr}> {dns}</label><label><input type="checkbox" name="tools" value="access:write" {access_attr}> {access}</label><label><input type="checkbox" name="tools" value="infra:delete" {delete_attr}> {delete}</label></fieldset></div><div class="panel__foot"><button class="btn btn--primary" name="decision" value="allow">{allow}</button><button class="btn btn--secondary" name="decision" value="deny">{deny}</button></div></form></main></body></html>"#,
+    let inventory_scopes = inventory::READ_SCOPES
+        .iter()
+        .map(|scope| {
+            let key = match *scope {
+                "workers:read" => "mcp.consent.workers",
+                "pages:read" => "mcp.consent.pages",
+                "r2:read" => "mcp.consent.r2",
+                "d1:read" => "mcp.consent.d1",
+                "mail:read" => "mcp.consent.mail",
+                _ => unreachable!("Unknown inventory scope"),
+            };
+            format!(
+                "<label><input type=\"checkbox\" name=\"tools\" value=\"{}\" {}> {}</label>",
+                scope,
+                scope_attr(scope, false),
+                esc(l(key))
+            )
+        })
+        .collect::<String>();
+    Html(format!(r#"<!doctype html><html lang="{lang_code}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{authorize} {title}</title><link rel="stylesheet" href="/app.css"><body><main class="mcp-consent"><form class="panel mcp-consent__card" method="post" action="/mcp/oauth/consent"><div class="panel__head"><div><h1>{authorize} {title}</h1><p>{body}</p></div></div><div class="panel__body stack"><input type="hidden" name="request_id" value="{id}"><input type="hidden" name="csrf" value="{csrf}"><label class="field"><span>{account}</span><select class="select" name="account">{options}</select></label><label class="field"><span>{zones}</span><input class="input" name="zones" maxlength="400" placeholder="{zones_hint}" value="*"></label><label class="field"><span>{mode}</span><select class="select" name="mode"><option value="read_only">{read_only}</option><option value="approval">{approval}</option></select></label><label class="field"><span>{lifetime}</span><select class="select" name="duration"><option value="1">{hour}</option><option value="8" selected>{hours8}</option><option value="24">{hours24}</option></select></label><fieldset class="mcp-scope"><legend>{groups}</legend><label><input type="checkbox" name="tools" value="infra:read" checked disabled> {view}</label><input type="hidden" name="tools" value="infra:read"><label><input type="checkbox" name="tools" value="infra:diagnose" {diagnose_attr}> {diagnose}</label><label><input type="checkbox" name="tools" value="deploy:write" {deploy_attr}> {deploy}</label><label><input type="checkbox" name="tools" value="remote:write" {remote_attr}> {remote}</label><label><input type="checkbox" name="tools" value="tunnel:write" {tunnels_attr}> {tunnels}</label><label><input type="checkbox" name="tools" value="dns:write" {dns_attr}> {dns}</label><label><input type="checkbox" name="tools" value="access:write" {access_attr}> {access}</label><label><input type="checkbox" name="tools" value="infra:delete" {delete_attr}> {delete}</label>{inventory_scopes}</fieldset></div><div class="panel__foot"><button class="btn btn--primary" name="decision" value="allow">{allow}</button><button class="btn btn--secondary" name="decision" value="deny">{deny}</button></div></form></main></body></html>"#,
         lang_code=lang.code(), authorize=l("mcp.consent.authorize"), body=l("mcp.consent.body"), account=l("mcp.consent.account"), zones=l("mcp.consent.zones"), zones_hint=l("mcp.consent.zones_hint"), mode=l("mcp.consent.mode"), read_only=l("mcp.consent.read_only"), approval=l("mcp.consent.approval"), lifetime=l("mcp.consent.lifetime"), hour=l("mcp.consent.hour"), hours8=l("mcp.consent.hours8"), hours24=l("mcp.consent.hours24"), groups=l("mcp.consent.groups"), view=l("mcp.consent.view"), diagnose=l("mcp.consent.diagnose"), deploy=l("mcp.consent.deploy"), remote=l("mcp.consent.remote"), tunnels=l("mcp.consent.tunnels"), dns=l("mcp.consent.dns"), access=l("mcp.consent.access"), delete=l("mcp.consent.delete"), allow=l("mcp.consent.allow"), deny=l("mcp.consent.deny"), diagnose_attr=scope_attr("infra:diagnose", true), deploy_attr=scope_attr("deploy:write", false), remote_attr=scope_attr("remote:write", false), tunnels_attr=scope_attr("tunnel:write", false), dns_attr=scope_attr("dns:write", false), access_attr=scope_attr("access:write", false), delete_attr=scope_attr("infra:delete", false)
     )).into_response()
 }
@@ -682,19 +793,7 @@ pub async fn consent(
         .tools
         .unwrap_or_default()
         .into_iter()
-        .filter(|x| {
-            matches!(
-                x.as_str(),
-                "infra:read"
-                    | "infra:diagnose"
-                    | "deploy:write"
-                    | "remote:write"
-                    | "tunnel:write"
-                    | "dns:write"
-                    | "access:write"
-                    | "infra:delete"
-            )
-        })
+        .filter(|x| MCP_SCOPES.contains(&x.as_str()))
         .collect();
     if !p.requested_scopes.is_empty() {
         tools.retain(|scope| p.requested_scopes.contains(scope));
@@ -1046,6 +1145,12 @@ struct IdInput {
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ZoneInput {
+    #[schemars(length(min = 32, max = 32))]
+    zone_id: String,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct HostInput {
     #[schemars(length(min = 1, max = 253))]
     hostname: String,
@@ -1269,7 +1374,22 @@ impl std::fmt::Debug for FlareMcp {
 }
 impl FlareMcp {
     fn new(app: AppState, g: Grant) -> Self {
+        let tool_router = Self::scoped_tool_router(&g);
+        Self {
+            app,
+            grant_id: g.view.id,
+            tool_router,
+        }
+    }
+    fn scoped_tool_router(g: &Grant) -> ToolRouter<Self> {
         let mut router = Self::tool_router();
+        for (name, permission) in inventory::TOOLS {
+            if !g.view.tools.iter().any(|s| s == permission)
+                || (name == "mail_diagnose" && !g.view.tools.iter().any(|s| s == "infra:diagnose"))
+            {
+                router.remove_route(name);
+            }
+        }
         if !g.view.tools.iter().any(|x| x == "infra:diagnose") {
             router.remove_route("diagnose_connection");
         }
@@ -1302,11 +1422,7 @@ impl FlareMcp {
             router.remove_route("resource_change_preview");
             router.remove_route("resource_change_apply");
         }
-        Self {
-            app,
-            grant_id: g.view.id,
-            tool_router: router,
-        }
+        router
     }
     fn grant(&self) -> Result<Grant, rmcp::ErrorData> {
         let s = self
@@ -1447,7 +1563,19 @@ impl FlareMcp {
             ));
         }
         let id = crate::server::vault::random_token(24);
-        let digest = hash(&serde_json::to_string(data).unwrap_or_default());
+        if serde_json::to_vec(data)
+            .map_err(|_| err("Invalid plan data."))?
+            .len()
+            > 128 * 1024
+        {
+            return Err(err(
+                "Plan exceeds 128 KiB. Narrow the resource scope before retrying.",
+            ));
+        }
+        let digest = state_digest(
+            &json!({"data":data,"payload":&payload,"account":g.view.account_id,
+            "grant":g.view.id,"generation":g.generation}),
+        );
         let mut store = self
             .app
             .mcp
@@ -1479,6 +1607,7 @@ impl FlareMcp {
             grant_generation: g.generation,
             denied: false,
             consumed: false,
+            result: None,
             payload,
         };
         store.plans.insert(id.clone(), p);
@@ -1499,9 +1628,51 @@ impl FlareMcp {
     fn value<T: Serialize>(&self, v: T) -> Result<CallToolResult, rmcp::ErrorData> {
         let v =
             serde_json::to_value(v).map_err(|_| err("Could not serialize the bounded result."))?;
-        Ok(CallToolResult::structured(v))
+        inventory::bounded(v)
     }
 }
+fn state_digest(value: &Value) -> String {
+    hash(&value.to_string())
+}
+fn redact_plan_state(mut value: Value) -> Value {
+    match &mut value {
+        Value::Array(rows) => {
+            for row in rows {
+                *row = redact_plan_state(row.take());
+            }
+        }
+        Value::Object(map) => {
+            if map.get("rtype").and_then(Value::as_str) == Some("TXT") {
+                map.insert("content".into(), json!("[redacted]"));
+                map.insert("data".into(), Value::Null);
+            }
+            if let Some(Value::String(service)) = map.get_mut("service") {
+                if let Ok(mut url) = url::Url::parse(service) {
+                    if !url.username().is_empty() || url.password().is_some() {
+                        let _ = url.set_username("redacted");
+                        let _ = url.set_password(None);
+                        *service = url.to_string();
+                    }
+                }
+            }
+            for child in map.values_mut() {
+                *child = redact_plan_state(child.take());
+            }
+        }
+        _ => {}
+    }
+    value
+}
+fn ensure_state(expected: &str, current: &Value) -> Result<(), rmcp::ErrorData> {
+    if expected != state_digest(current) {
+        return Err(rmcp::ErrorData::invalid_params(
+            "Cloudflare state changed after preview. Create and approve a new plan.",
+            Some(json!({"status":"stale_plan"})),
+        ));
+    }
+    Ok(())
+}
+
 fn err(m: &str) -> rmcp::ErrorData {
     rmcp::ErrorData::invalid_params(m.to_string(), None)
 }
@@ -1523,12 +1694,196 @@ fn redact_error(e: &AppError) -> String {
 
 #[tool_router]
 impl FlareMcp {
+    async fn inventory_guard(&self, permission: &str) -> Result<Guard, rmcp::ErrorData> {
+        self.require(permission)?;
+        self.guard().await
+    }
+
+    #[tool(
+        description = "List Worker names and source-management status in the granted account. Requires workers:read. No source code or binding values."
+    )]
+    async fn workers_list(
+        &self,
+        Parameters(i): Parameters<ListInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        i.validate()?;
+        let g = self.inventory_guard("workers:read").await?;
+        inventory::bounded(
+            i.page(
+                super::workers::mcp_inventory(&g)
+                    .await
+                    .map_err(inventory::error)?,
+            )?,
+        )
+    }
+    #[tool(
+        description = "Inspect one Worker's compatibility settings and binding names/types. Requires workers:read. No source, environment values or secrets; write permission remains unverified."
+    )]
+    async fn worker_inspect(
+        &self,
+        Parameters(i): Parameters<NameInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        let g = self.inventory_guard("workers:read").await?;
+        inventory::bounded(
+            super::workers::mcp_inspect(&g, &i.name)
+                .await
+                .map_err(inventory::error)?,
+        )
+    }
+    #[tool(
+        description = "List Pages projects in the granted account. Requires pages:read; does not read Workers or environment values."
+    )]
+    async fn pages_list(
+        &self,
+        Parameters(i): Parameters<ListInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        i.validate()?;
+        let g = self.inventory_guard("pages:read").await?;
+        inventory::bounded(inventory::pages(&g, i).await?)
+    }
+    #[tool(
+        description = "Inspect Pages deployment and domain status. Requires pages:read. No environment values, verification TXT, logs or source."
+    )]
+    async fn pages_inspect(
+        &self,
+        Parameters(i): Parameters<NameInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        let g = self.inventory_guard("pages:read").await?;
+        inventory::bounded(inventory::page_detail(&g, &i.name).await?)
+    }
+    #[tool(
+        description = "List R2 buckets and jurisdictions. Requires r2:read. No S3 credential is provisioned; object content and public exposure are not inferred from this list."
+    )]
+    async fn r2_list_buckets(
+        &self,
+        Parameters(i): Parameters<ListInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        i.validate()?;
+        let g = self.inventory_guard("r2:read").await?;
+        inventory::bounded(
+            i.page(
+                super::drive::list_buckets(&g)
+                    .await
+                    .map_err(inventory::error)?,
+            )?,
+        )
+    }
+    #[tool(
+        description = "Inspect R2 bucket control-plane accessibility, managed public endpoint and CORS readiness. Requires r2:read. Unknown exposure stays unknown; does not mint credentials or probe writes."
+    )]
+    async fn r2_bucket_inspect(
+        &self,
+        Parameters(i): Parameters<BucketInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        let g = self.inventory_guard("r2:read").await?;
+        let bucket = i.bucket()?;
+        let c = super::drive::capabilities(&g, &bucket)
+            .await
+            .map_err(inventory::error)?;
+        inventory::bounded(
+            json!({"status":"ok","bucket":bucket,"control_plane_read":c.can_read,
+            "managed_public_endpoint":c.public,"direct_transfer_configured":c.direct_transfer,
+            "write_access":"unverified","object_access":"unverified",
+            "note":"A disabled managed endpoint does not prove the bucket is private; custom domains are not checked. No credentials were created."}),
+        )
+    }
+    #[tool(
+        description = "List D1 database metadata in the granted account. Requires d1:read. Does not query user rows or test write permissions."
+    )]
+    async fn d1_list_databases(
+        &self,
+        Parameters(i): Parameters<ListInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        i.validate()?;
+        let g = self.inventory_guard("d1:read").await?;
+        let overview = super::d1::overview(&g).await.map_err(inventory::error)?;
+        inventory::bounded(i.page(overview.databases)?)
+    }
+    #[tool(
+        description = "Inspect D1 database size, placement and replication metadata. Requires d1:read. No rows, tokens or connection credentials."
+    )]
+    async fn d1_inspect_database(
+        &self,
+        Parameters(i): Parameters<DatabaseInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        let g = self.inventory_guard("d1:read").await?;
+        let database = super::d1::get_database(&g, &i.database_id)
+            .await
+            .map_err(inventory::error)?;
+        inventory::bounded(json!({"status":"ok","database":database,"write_access":"unverified"}))
+    }
+    #[tool(
+        description = "Read D1 table, column, index and relationship metadata using the existing schema reader. Requires d1:read. No arbitrary SQL, user rows, SQL definitions or defaults."
+    )]
+    async fn d1_database_schema(
+        &self,
+        Parameters(i): Parameters<DatabaseInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        let g = self.inventory_guard("d1:read").await?;
+        inventory::bounded(inventory::database_schema(&g, &i.database_id).await?)
+    }
+    #[tool(
+        description = "Read Email Routing and Sending readiness for an allowed zone. Requires mail:read. DNS verification values, credentials and message content are excluded."
+    )]
+    async fn mail_status(
+        &self,
+        Parameters(i): Parameters<ZoneInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        self.zone_allowed(&i.zone_id)?;
+        let g = self.inventory_guard("mail:read").await?;
+        let raw = super::ops::mail::overview(&g, &i.zone_id)
+            .await
+            .map_err(inventory::error)?;
+        inventory::bounded(inventory::mail_summary(&raw))
+    }
+    #[tool(
+        description = "List Email Routing rule names, enabled states and action types for an allowed zone. Requires mail:read. Does not expose destination addresses, message content or credentials; at most 100 rules."
+    )]
+    async fn mail_list_rules(
+        &self,
+        Parameters(i): Parameters<ZoneInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        self.zone_allowed(&i.zone_id)?;
+        let g = self.inventory_guard("mail:read").await?;
+        let rows = super::ops::mail::rules(&g, &i.zone_id)
+            .await
+            .map_err(inventory::error)?;
+        let total = rows.len();
+        let rules: Vec<_> = rows
+            .iter()
+            .take(100)
+            .map(|r| {
+                let mut out = inventory::fields(r, &["id", "tag", "name", "enabled", "priority"]);
+                out["action_types"] = json!(r["actions"].as_array().map(|a| a
+                    .iter()
+                    .filter_map(|v| v["type"].as_str())
+                    .collect::<Vec<_>>()));
+                out
+            })
+            .collect();
+        inventory::bounded(json!({"status":"ok","items":rules,"total":total,"truncated":total>100}))
+    }
+    #[tool(
+        description = "Diagnose Email Routing/Sending readiness and DNS conflicts for an allowed zone. Requires mail:read and infra:diagnose. Read only; no test email or DNS mutation is sent."
+    )]
+    async fn mail_diagnose(
+        &self,
+        Parameters(i): Parameters<ZoneInput>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        self.require("infra:diagnose")?;
+        self.zone_allowed(&i.zone_id)?;
+        let g = self.inventory_guard("mail:read").await?;
+        let raw = super::ops::mail::diagnose(&g, &i.zone_id)
+            .await
+            .map_err(inventory::error)?;
+        inventory::bounded(inventory::mail_diagnostics(raw))
+    }
     #[tool(
         description = "Return the effective account, zone scope, execution mode, capabilities and expiration for this MCP grant. Never returns credentials."
     )]
     async fn get_context(&self) -> Result<CallToolResult, rmcp::ErrorData> {
         let g = self.grant()?;
-        self.value(json!({"status":"ok","account_id":g.view.account_id,"zones":g.view.zones,"mode":g.view.mode,"tool_groups":g.view.tools,"expires_at":g.view.expires_at}))
+        self.value(json!({"status":"ok","account_id":g.view.account_id,"zones":g.view.zones,"mode":g.view.mode,"tool_groups":g.view.tools,"expires_at":g.view.expires_at,"inventory_scopes":inventory::READ_SCOPES,"inventory_mode":"metadata_only","note":"New module reads require explicit scopes. No source, object contents, database rows, mail content or credentials are exposed."}))
     }
     #[tool(description = "Return only the Cloudflare account selected in this grant.")]
     async fn list_accounts(&self) -> Result<CallToolResult, rmcp::ErrorData> {
@@ -1751,105 +2106,9 @@ impl FlareMcp {
         self.require_resource(&i.change)?;
         let g = self.guard().await?;
         self.validate_access_change(&g, &i.change).await?;
-        let current = match &i.change {
-            ResourceChange::TunnelCreate { .. } => {
-                serde_json::to_value(super::ops::tunnels::list(&g).await.map_err(app_err)?)
-            }
-            ResourceChange::TunnelRename { tunnel_id, .. } => serde_json::to_value(
-                super::ops::tunnels::get(&g, tunnel_id)
-                    .await
-                    .map_err(app_err)?,
-            ),
-            ResourceChange::TunnelDelete { tunnel_id } => serde_json::to_value(
-                super::ops::tunnels::dependencies(&g, tunnel_id)
-                    .await
-                    .map_err(app_err)?,
-            ),
-            ResourceChange::PublishedRouteCreate { tunnel_id, zone_id, .. }
-            | ResourceChange::PublishedRouteUpdate { tunnel_id, zone_id, .. } => {
-                if let Some(zone_id) = zone_id {
-                    self.zone_allowed(zone_id)?;
-                }
-                let mut config = super::ops::tunnels::get_config(&g, tunnel_id)
-                    .await
-                    .map_err(app_err)?;
-                redact_ingress(&mut config);
-                serde_json::to_value(config)
-            }
-            ResourceChange::PublishedRouteDelete { tunnel_id, .. }
-            | ResourceChange::PublishedRouteReorder { tunnel_id, .. } => {
-                let mut config = super::ops::tunnels::get_config(&g, tunnel_id)
-                    .await
-                    .map_err(app_err)?;
-                redact_ingress(&mut config);
-                serde_json::to_value(config)
-            }
-            ResourceChange::PrivateRouteCreate { .. }
-            | ResourceChange::PrivateRouteUpdate { .. }
-            | ResourceChange::PrivateRouteDelete { .. } => {
-                serde_json::to_value(super::ops::tunnels::routes(&g).await.map_err(app_err)?)
-            }
-            ResourceChange::DnsCreate { zone_id, .. }
-            | ResourceChange::DnsUpdate { zone_id, .. }
-            | ResourceChange::DnsDelete { zone_id, .. } => {
-                self.zone_allowed(zone_id)?;
-                let mut page = super::ops::dns::list(
-                    &g,
-                    zone_id,
-                    &DnsQuery {
-                        page: 1,
-                        search: String::new(),
-                        rtype: String::new(),
-                    },
-                )
-                .await
-                .map_err(app_err)?;
-                for record in &mut page.records {
-                    if record.rtype == "TXT" {
-                        record.content = "[redacted]".into();
-                        record.data = None;
-                    }
-                }
-                serde_json::to_value(page)
-            }
-            ResourceChange::AccessAppCreate { .. }
-            | ResourceChange::AccessAppUpdate { .. }
-            | ResourceChange::AccessAppDelete { .. } => serde_json::to_value(
-                super::ops::access::list_apps(&g)
-                    .await
-                    .map_err(app_err)?,
-            ),
-            ResourceChange::AccessPolicyCreate { .. }
-            | ResourceChange::AccessPolicyUpdate { .. } => serde_json::to_value(
-                super::ops::access::list_policies(&g)
-                    .await
-                    .map_err(app_err)?,
-            ),
-            ResourceChange::AccessPolicyDelete { policy_id } => serde_json::to_value(json!({
-                "policies": super::ops::access::list_policies(&g).await.map_err(app_err)?,
-                "applications_using_policy": super::ops::access::apps_using_policy(&g, policy_id).await.map_err(app_err)?,
-            })),
-            ResourceChange::AppPolicyAttach { app_id, .. }
-            | ResourceChange::AppPolicyUpdate { app_id, .. }
-            | ResourceChange::AppPolicyDetach { app_id, .. } => serde_json::to_value(
-                super::ops::access::app_policies(&g, app_id)
-                    .await
-                    .map_err(app_err)?,
-            ),
-            ResourceChange::RedirectCreate { zone_id, .. }
-            | ResourceChange::RedirectUpdate { zone_id, .. }
-            | ResourceChange::RedirectDelete { zone_id, .. }
-            | ResourceChange::RedirectEnable { zone_id, .. }
-            | ResourceChange::RedirectReorder { zone_id, .. } => {
-                self.zone_allowed(zone_id)?;
-                serde_json::to_value(
-                    super::ops::redirects::list(&g, zone_id)
-                        .await
-                        .map_err(app_err)?,
-                )
-            }
-        }
-        .map_err(|_| err("Could not serialize the current resource state."))?;
+        let raw_current = self.resource_state(&g, &i.change).await?;
+        let state_fingerprint = state_digest(&raw_current);
+        let current = redact_plan_state(raw_current);
         let requested =
             serde_json::to_value(&i.change).map_err(|_| err("Invalid resource change."))?;
         let summary = requested
@@ -1860,7 +2119,7 @@ impl FlareMcp {
         let out = self.plan(
             summary,
             PlanPayload::Resource(i.change),
-            &json!({"current":current,"requested":requested}),
+            &json!({"current":current,"requested":requested,"state_fingerprint":state_fingerprint}),
         )?;
         self.value(json!({"approval":out,"before":current,"after":requested}))
     }
@@ -1897,7 +2156,9 @@ impl FlareMcp {
         let pf = super::ops::preflight::deploy(&g, i.input.clone())
             .await
             .map_err(app_err)?;
-        let data = serde_json::to_value(&i.input).map_err(|_| err("Invalid deploy input."))?;
+        let state = self.quick_state(&g, &i.input).await?;
+        let data =
+            json!({"input":&i.input,"preflight":&pf,"state_fingerprint":state_digest(&state)});
         let mut out = self.plan(
             format!("Deploy {} to {}", i.input.service_name, i.input.hostname),
             PlanPayload::Quick(i.input),
@@ -1995,101 +2256,279 @@ impl FlareMcp {
         if p.grant_id != self.grant_id {
             return Err(err("Plan belongs to another grant."));
         }
-        self.value(json!({"plan_id":p.id,"summary":p.summary,"status":if p.denied{"denied"}else if p.consumed{"consumed"}else if p.approved{"approved"}else{"approval_required"},"digest":p.digest,"created_seconds_ago":p.created.elapsed().as_secs()}))
+        self.value(json!({"plan_id":p.id,"summary":p.summary,"status":p.status(),"digest":p.digest,"created_seconds_ago":p.created.elapsed().as_secs()}))
     }
 }
 
 impl FlareMcp {
     async fn apply(&self, id: String, kind: &str) -> Result<CallToolResult, rmcp::ErrorData> {
-        let payload = {
-            let mut s = self
+        // Reauthorize before replay as well as execution: revoked clients cannot read reports.
+        let g = self.guard().await?;
+        let grant = self.grant()?;
+        if grant.view.mode != "approval" {
+            return Err(err("This grant does not permit mutations."));
+        }
+        let claim = {
+            let mut store = self
                 .app
                 .mcp
                 .0
                 .lock()
                 .map_err(|_| err("MCP state unavailable."))?;
-            let current_generation = s
-                .grants
-                .get(&self.grant_id)
-                .map(|g| g.generation)
-                .ok_or_else(|| err("Grant was revoked."))?;
-            let p = s
+            let p = store
                 .plans
                 .get_mut(&id)
                 .ok_or_else(|| err("Plan not found or expired."))?;
-            if p.grant_id != self.grant_id {
-                return Err(err("Plan belongs to another grant."));
-            }
-            if p.denied {
-                return Err(err("Plan was denied."));
-            }
-            if !p.approved {
-                return self.value(json!({"status":"approval_required","plan_id":id,"approval_url":format!("{}/mcp-server?plan={}",self.app.cfg.app_origin,id)}));
-            }
-            if p.grant_generation != current_generation
-                || p.approved_digest.as_deref() != Some(p.digest.as_str())
-            {
-                return Err(err(
-                    "Plan approval is stale. Create and approve a new plan.",
-                ));
-            }
-            if p.consumed {
-                return Err(err("Plan was already consumed."));
-            }
-            let ok = matches!(
-                (&p.payload, kind),
-                (PlanPayload::Quick(_), "quick")
-                    | (PlanPayload::Remote(_), "remote")
-                    | (PlanPayload::RemoteRemove(_), "remove")
-                    | (PlanPayload::Resource(_), "resource")
-            );
-            if !ok {
-                return Err(err("Plan type does not match this apply tool."));
-            }
-            p.consumed = true;
-            p.payload.clone()
+            p.claim(&self.grant_id, grant.generation, kind, Instant::now())?
         };
-        let g = self.guard().await?;
+        let (payload, details) = match claim {
+            PlanClaim::ApprovalRequired => return self.value(json!({"status":"approval_required","plan_id":id,
+                "approval_url":format!("{}/mcp-server?plan={}",self.app.cfg.app_origin,id)})),
+            PlanClaim::Pending => return self.value(json!({"status":"pending","plan_id":id,"retry_after_seconds":2,
+                "note":"This plan was already claimed. No second mutation was started. If interrupted, inspect live state before creating another plan."})),
+            PlanClaim::Replay(result) => return result,
+            PlanClaim::Execute(payload, details) => (payload, details),
+        };
         let action = match &payload {
             PlanPayload::Quick(_) => "quick_deploy_apply",
             PlanPayload::Remote(_) => "remote_access_apply",
             PlanPayload::RemoteRemove(_) => "remote_access_remove_apply",
             PlanPayload::Resource(_) => "resource_change_apply",
         };
-        let result = match payload {
-            PlanPayload::Quick(i) => match super::ops::deploy::run(&g, i).await {
-                Ok(report) => self.value(json!({"status":"ok","report":report})),
-                Err(error) => Err(app_err(error)),
-            },
-            PlanPayload::Remote(i) => match super::ops::remote_access::deploy(&g, i).await {
-                Ok(report) => self.value(json!({"status":"ok","report":report})),
-                Err(error) => Err(app_err(error)),
-            },
-            PlanPayload::RemoteRemove(id) => {
-                match super::ops::remote_access::remove(&g, &id, true).await {
-                    Ok(report) => self.value(json!({"status":"ok","report":report})),
-                    Err(error) => Err(app_err(error)),
-                }
-            }
-            PlanPayload::Resource(c) => self.apply_resource(&g, c).await,
-        };
+        let result = self.execute_plan(&g, payload, &details).await;
         if let Ok(mut store) = self.app.mcp.0.lock() {
+            if let Some(p) = store.plans.get_mut(&id) {
+                p.result = Some(result.clone());
+            }
+            let status = match &result {
+                Ok(value) => value
+                    .structured_content
+                    .as_ref()
+                    .and_then(|v| v["status"].as_str())
+                    .unwrap_or("ok"),
+                Err(_) => "failed",
+            };
             McpState::push_audit(
                 &mut store,
                 Audit {
                     owner_sid: g.authed.sid.clone(),
                     grant_id: self.grant_id.clone(),
                     action: action.into(),
-                    status: if result.is_ok() { "ok" } else { "failed" }.into(),
+                    status: status.into(),
                     at: now_unix(),
                 },
             );
         }
         result
     }
+
+    async fn quick_state(&self, g: &Guard, input: &DeployInput) -> Result<Value, rmcp::ErrorData> {
+        self.zone_allowed(&input.zone_id)?;
+        let zone = g.zone(&input.zone_id).await.map_err(app_err)?;
+        let host = crate::logic::zonematch::normalize_host(&input.hostname, false)
+            .map_err(|_| err("Invalid hostname."))?;
+        let dns = super::ops::dns::by_name(g, &zone.id, &host)
+            .await
+            .map_err(app_err)?;
+        let tunnel = match &input.tunnel_id {
+            Some(id) => json!(super::ops::tunnels::get_config(g, id)
+                .await
+                .map_err(app_err)?),
+            None => json!(super::ops::tunnels::list(g).await.map_err(app_err)?),
+        };
+        let access = if input.protect {
+            json!({"apps":super::ops::access::list_apps(g).await.map_err(app_err)?,
+                "policies":super::ops::access::list_policies(g).await.map_err(app_err)?})
+        } else {
+            Value::Null
+        };
+        Ok(json!({"zone":zone,"dns":dns,"tunnel":tunnel,"access":access}))
+    }
+
+    async fn execute_plan(
+        &self,
+        g: &Guard,
+        payload: PlanPayload,
+        details: &Value,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        match payload {
+            PlanPayload::Quick(i) => {
+                self.require("deploy:write")?;
+                self.require("tunnel:write")?;
+                self.require("dns:write")?;
+                if i.protect {
+                    self.require("access:write")?;
+                }
+                if i.replace_conflicting_dns {
+                    self.require("infra:delete")?;
+                }
+                let live = self.quick_state(g, &i).await?;
+                ensure_state(
+                    details["state_fingerprint"].as_str().unwrap_or_default(),
+                    &live,
+                )?;
+                let pf = super::ops::preflight::deploy(g, i.clone())
+                    .await
+                    .map_err(app_err)?;
+                if !pf.can_continue {
+                    return Err(err(
+                        "Deployment preflight no longer permits this plan. Preview again.",
+                    ));
+                }
+                self.grant()?;
+                let report = super::ops::deploy::run(g, i).await.map_err(app_err)?;
+                self.value(
+                    json!({"status":if report.ok {"ok"} else {"partial_success"},"report":report}),
+                )
+            }
+            PlanPayload::Remote(i) => {
+                for scope in ["remote:write", "tunnel:write", "dns:write", "access:write"] {
+                    self.require(scope)?;
+                }
+                self.zone_allowed(&i.zone_id)?;
+                let live = super::ops::remote_access::preview(g, i.clone())
+                    .await
+                    .map_err(app_err)?;
+                ensure_state(&state_digest(details), &json!(live))?;
+                if !live.can_deploy {
+                    return Err(err("Remote Access is no longer deployable. Preview again."));
+                }
+                self.grant()?;
+                let report = super::ops::remote_access::deploy(g, i)
+                    .await
+                    .map_err(app_err)?;
+                self.value(
+                    json!({"status":if report.ok {"ok"} else {"partial_success"},"report":report}),
+                )
+            }
+            PlanPayload::RemoteRemove(id) => {
+                for scope in [
+                    "remote:write",
+                    "tunnel:write",
+                    "dns:write",
+                    "access:write",
+                    "infra:delete",
+                ] {
+                    self.require(scope)?;
+                }
+                let live = super::ops::remote_access::remove_preview(g, &id)
+                    .await
+                    .map_err(app_err)?;
+                ensure_state(&state_digest(details), &json!(live))?;
+                if !live.safe {
+                    return Err(err(
+                        "Remote Access removal is no longer safe. Preview again.",
+                    ));
+                }
+                self.grant()?;
+                let report = super::ops::remote_access::remove(g, &id, true)
+                    .await
+                    .map_err(app_err)?;
+                self.value(
+                    json!({"status":if report.ok {"ok"} else {"partial_success"},"report":report}),
+                )
+            }
+            PlanPayload::Resource(c) => {
+                self.require_resource(&c)?;
+                let live = self.resource_state(g, &c).await?;
+                ensure_state(
+                    details["state_fingerprint"].as_str().unwrap_or_default(),
+                    &live,
+                )?;
+                self.grant()?;
+                self.apply_resource(g, c).await
+            }
+        }
+    }
 }
 
 impl FlareMcp {
+    async fn resource_state(
+        &self,
+        g: &Guard,
+        change: &ResourceChange,
+    ) -> Result<Value, rmcp::ErrorData> {
+        match change {
+            ResourceChange::TunnelCreate { .. } => {
+                serde_json::to_value(super::ops::tunnels::list(g).await.map_err(app_err)?)
+            }
+            ResourceChange::TunnelRename { tunnel_id, .. } => serde_json::to_value(
+                super::ops::tunnels::get(g, tunnel_id)
+                    .await
+                    .map_err(app_err)?,
+            ),
+            ResourceChange::TunnelDelete { tunnel_id } => serde_json::to_value(
+                super::ops::tunnels::dependencies(g, tunnel_id)
+                    .await
+                    .map_err(app_err)?,
+            ),
+            ResourceChange::PublishedRouteCreate { tunnel_id, zone_id, .. }
+            | ResourceChange::PublishedRouteUpdate { tunnel_id, zone_id, .. } => {
+                if let Some(zone_id) = zone_id {
+                    self.zone_allowed(zone_id)?;
+                }
+                let config = super::ops::tunnels::get_config(g, tunnel_id)
+                    .await
+                    .map_err(app_err)?;
+                serde_json::to_value(config)
+            }
+            ResourceChange::PublishedRouteDelete { tunnel_id, .. }
+            | ResourceChange::PublishedRouteReorder { tunnel_id, .. } => {
+                let config = super::ops::tunnels::get_config(g, tunnel_id)
+                    .await
+                    .map_err(app_err)?;
+                serde_json::to_value(config)
+            }
+            ResourceChange::PrivateRouteCreate { .. }
+            | ResourceChange::PrivateRouteUpdate { .. }
+            | ResourceChange::PrivateRouteDelete { .. } => {
+                serde_json::to_value(super::ops::tunnels::routes(g).await.map_err(app_err)?)
+            }
+            ResourceChange::DnsCreate { zone_id, .. }
+            | ResourceChange::DnsUpdate { zone_id, .. }
+            | ResourceChange::DnsDelete { zone_id, .. } => {
+                self.zone_allowed(zone_id)?;
+                serde_json::to_value(super::ops::dns::export_all(g, zone_id).await.map_err(app_err)?)
+            }
+            ResourceChange::AccessAppCreate { .. }
+            | ResourceChange::AccessAppUpdate { .. }
+            | ResourceChange::AccessAppDelete { .. } => serde_json::to_value(
+                super::ops::access::list_apps(g)
+                    .await
+                    .map_err(app_err)?,
+            ),
+            ResourceChange::AccessPolicyCreate { .. }
+            | ResourceChange::AccessPolicyUpdate { .. } => serde_json::to_value(
+                super::ops::access::list_policies(g)
+                    .await
+                    .map_err(app_err)?,
+            ),
+            ResourceChange::AccessPolicyDelete { policy_id } => serde_json::to_value(json!({
+                "policies": super::ops::access::list_policies(g).await.map_err(app_err)?,
+                "applications_using_policy": super::ops::access::apps_using_policy(g, policy_id).await.map_err(app_err)?,
+            })),
+            ResourceChange::AppPolicyAttach { app_id, .. }
+            | ResourceChange::AppPolicyUpdate { app_id, .. }
+            | ResourceChange::AppPolicyDetach { app_id, .. } => serde_json::to_value(
+                super::ops::access::app_policies(g, app_id)
+                    .await
+                    .map_err(app_err)?,
+            ),
+            ResourceChange::RedirectCreate { zone_id, .. }
+            | ResourceChange::RedirectUpdate { zone_id, .. }
+            | ResourceChange::RedirectDelete { zone_id, .. }
+            | ResourceChange::RedirectEnable { zone_id, .. }
+            | ResourceChange::RedirectReorder { zone_id, .. } => {
+                self.zone_allowed(zone_id)?;
+                serde_json::to_value(
+                    super::ops::redirects::list(g, zone_id)
+                        .await
+                        .map_err(app_err)?,
+                )
+            }
+        }
+        .map_err(|_| err("Could not serialize the current resource state."))
+    }
     async fn apply_resource(
         &self,
         g: &Guard,
@@ -2411,6 +2850,152 @@ impl ServerHandler for FlareMcp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn test_grant(scopes: &[&str]) -> Grant {
+        Grant {
+            owner_sid: "owner".into(),
+            client_id: "client".into(),
+            generation: 1,
+            view: GrantView {
+                id: "g".into(),
+                client_name: "test".into(),
+                account_id: "a".into(),
+                zones: vec!["*".into()],
+                mode: "approval".into(),
+                tools: scopes.iter().map(|s| (*s).into()).collect(),
+                created_at: 0,
+                last_used_at: None,
+                expires_at: u64::MAX,
+                revoked: false,
+            },
+        }
+    }
+    fn approved_plan() -> Plan {
+        Plan {
+            id: "p".into(),
+            grant_id: "g".into(),
+            digest: "digest".into(),
+            summary: "test".into(),
+            details: json!({}),
+            created: Instant::now(),
+            expires: Instant::now() + PLAN_TTL,
+            approved: true,
+            approved_digest: Some("digest".into()),
+            grant_generation: 1,
+            denied: false,
+            consumed: false,
+            result: None,
+            payload: PlanPayload::Resource(ResourceChange::TunnelCreate {
+                name: "test".into(),
+            }),
+        }
+    }
+    #[test]
+    fn old_grants_do_not_gain_new_module_reads() {
+        let router = FlareMcp::scoped_tool_router(&test_grant(&["infra:read"]));
+        for (name, _) in inventory::TOOLS {
+            assert!(!router.has_route(name), "{name}");
+        }
+        assert!(router.has_route("list_tunnels"));
+        let router = FlareMcp::scoped_tool_router(&test_grant(&["infra:read", "pages:read"]));
+        assert!(router.has_route("pages_list"));
+        assert!(!router.has_route("workers_list"));
+        assert!(!router.has_route("resource_change_apply"));
+        let router = FlareMcp::scoped_tool_router(&test_grant(&["infra:read", "mail:read"]));
+        assert!(router.has_route("mail_status"));
+        assert!(!router.has_route("mail_diagnose"));
+        let router = FlareMcp::scoped_tool_router(&test_grant(&[
+            "infra:read",
+            "mail:read",
+            "infra:diagnose",
+        ]));
+        assert!(router.has_route("mail_diagnose"));
+    }
+    #[test]
+    fn catalog_and_generated_tool_schemas_agree() {
+        let router = FlareMcp::tool_router();
+        let catalog = tool_catalog();
+        assert_eq!(catalog.len(), 39);
+        assert_eq!(router.list_all().len(), catalog.len());
+        for entry in catalog {
+            assert!(router.has_route(&entry.name), "{}", entry.name);
+        }
+        for (name, scope) in inventory::TOOLS {
+            assert!(MCP_SCOPES.contains(&scope));
+            assert!(router
+                .get(name)
+                .unwrap()
+                .input_schema
+                .contains_key("properties"));
+        }
+    }
+    #[test]
+    fn expired_or_wrong_grant_plans_cannot_be_claimed() {
+        let mut p = approved_plan();
+        assert!(p.claim("other", 1, "resource", Instant::now()).is_err());
+        assert!(p.claim("g", 2, "resource", Instant::now()).is_err());
+        assert!(p.claim("g", 1, "quick", Instant::now()).is_err());
+        p.expires = Instant::now();
+        assert!(p.claim("g", 1, "resource", Instant::now()).is_err());
+        assert!(!p.consumed);
+    }
+    #[test]
+    fn apply_retries_replay_success_and_failure_without_execution() {
+        for result in [
+            Ok(CallToolResult::structured(
+                json!({"status":"ok","id":"created"}),
+            )),
+            Err(err("uncertain outcome")),
+        ] {
+            let mut p = approved_plan();
+            assert!(matches!(
+                p.claim("g", 1, "resource", Instant::now()).unwrap(),
+                PlanClaim::Execute(..)
+            ));
+            assert!(matches!(
+                p.claim("g", 1, "resource", Instant::now()).unwrap(),
+                PlanClaim::Pending
+            ));
+            p.result = Some(result.clone());
+            match p.claim("g", 1, "resource", Instant::now()).unwrap() {
+                PlanClaim::Replay(cached) => assert_eq!(cached, result),
+                _ => panic!("Retry must return the stored result"),
+            }
+        }
+    }
+    #[test]
+    fn concurrent_apply_claims_execute_only_once() {
+        let plan = Arc::new(Mutex::new(approved_plan()));
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let plan = plan.clone();
+                std::thread::spawn(move || {
+                    matches!(
+                        plan.lock()
+                            .unwrap()
+                            .claim("g", 1, "resource", Instant::now())
+                            .unwrap(),
+                        PlanClaim::Execute(..)
+                    )
+                })
+            })
+            .collect();
+        let executions = threads
+            .into_iter()
+            .map(|t| usize::from(t.join().unwrap()))
+            .sum::<usize>();
+        assert_eq!(executions, 1);
+    }
+    #[test]
+    fn hidden_state_changes_invalidate_a_plan_without_exposing_txt_or_passwords() {
+        let before = json!({"records":[{"rtype":"TXT","content":"SECRET","data":{"value":"SECRET"}}],
+            "ingress":[{"service":"https://user:SECRET@example.com"}]});
+        let shown = redact_plan_state(before.clone());
+        assert!(!shown.to_string().contains("SECRET"));
+        let mut after = before.clone();
+        after["records"][0]["content"] = json!("changed");
+        assert!(ensure_state(&state_digest(&before), &before).is_ok());
+        assert!(ensure_state(&state_digest(&before), &after).is_err());
+    }
     #[test]
     fn redirect_rules_accept_https_and_loopback_only() {
         assert!(valid_redirect("https://client.example/callback"));
@@ -2491,6 +3076,7 @@ mod tests {
                 grant_generation: 1,
                 denied: false,
                 consumed: false,
+                result: None,
                 payload: PlanPayload::Resource(ResourceChange::TunnelCreate { name: "x".into() }),
             },
         );

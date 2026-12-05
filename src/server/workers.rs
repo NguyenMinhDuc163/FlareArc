@@ -349,6 +349,57 @@ fn source_kind(row: &Value) -> &'static str {
         _ => "Unknown",
     }
 }
+
+/// MCP metadata reads bypass Studio dispatch so an agent cannot select a write action,
+/// download source, or expose binding/environment values through a generic request.
+pub async fn mcp_inventory(g: &Guard) -> Result<Vec<Value>, AppError> {
+    let mut workers: Vec<_> = rows(g).await?.iter().map(|row| json!({
+        "name":field(row,"id"),"source":source_kind(row),"modified_on":row.get("modified_on")
+    })).collect();
+    workers.sort_by(|a, b| field(a, "name").cmp(field(b, "name")));
+    Ok(workers)
+}
+
+pub async fn mcp_inspect(g: &Guard, raw_name: &str) -> Result<Value, AppError> {
+    let worker = worker_name(raw_name)?;
+    let row = target(g, &worker).await?;
+    let settings = get(g, &format!("{}/settings", base(g, &worker))).await?;
+    Ok(mcp_metadata(&row, &settings))
+}
+
+fn mcp_metadata(row: &Value, settings: &Value) -> Value {
+    let bindings: Vec<_> = settings
+        .get("bindings")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(100)
+        .map(|v| json!({"name":v.get("name"),"type":v.get("type")}))
+        .collect();
+    json!({"status":"ok","name":field(row,"id"),"source":source_kind(row),
+        "modified_on":row.get("modified_on"),"compatibility_date":settings.get("compatibility_date"),
+        "compatibility_flags":settings.get("compatibility_flags"),"bindings":bindings,
+        "write_access":"unverified","note":"Metadata only. Source, binding values and secrets are excluded; binding names are limited to 100."})
+}
+
+#[cfg(test)]
+mod mcp_tests {
+    use super::*;
+    #[test]
+    fn metadata_omits_code_and_binding_values() {
+        let out = mcp_metadata(
+            &json!({"id":"api","source":{"code":"SECRET"}}),
+            &json!({"compatibility_date":"2026-01-01","bindings":[
+                {"name":"API_KEY","type":"secret_text","text":"SECRET"},
+                {"name":"CONFIG","type":"plain_text","text":"SECRET"}
+            ],"source":"SECRET"}),
+        )
+        .to_string();
+        assert!(out.contains("API_KEY"));
+        assert!(out.contains("2026-01-01"));
+        assert!(!out.contains("SECRET"));
+    }
+}
 fn safe_settings(settings: &Value, row: &Value) -> Result<(), AppError> {
     if source_kind(row) == "Git" {
         return Err(AppError::Conflict(
