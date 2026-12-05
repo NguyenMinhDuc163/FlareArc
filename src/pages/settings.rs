@@ -16,6 +16,7 @@ pub fn SettingsPage() -> impl IntoView {
         <Title text=t("settings.page_title")/>
         <PageHead title=t("settings.title") sub=t("settings.sub")/>
 
+        <crate::onboarding::GuidancePreferences/>
         <div class="grid-2">
             <section class="panel" aria-labelledby="st-lang">
                 <div class="panel__head"><h2 id="st-lang">{t("settings.language")}</h2></div>

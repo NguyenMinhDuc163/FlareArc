@@ -15,9 +15,22 @@ use leptos_router::hooks::use_query_map;
 #[component]
 pub fn TunnelsPage() -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
     let tab = RwSignal::new("tunnels");
     let search = RwSignal::new(String::new());
-    let tunnels = Resource::new(move || app.ctx(), |c| list_tunnels(c));
+    let tunnels = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("tunnels.exists", list_tunnels(c), |value| {
+                    crate::onboarding::confirmed(!value.is_empty())
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, tunnels, "tunnels.exists", |value| {
+        crate::onboarding::confirmed(!value.is_empty())
+    });
     let detail: RwSignal<Option<Tunnel>> = RwSignal::new(None);
     let detail_open = RwSignal::new(false);
     let new_open = RwSignal::new(false);
@@ -36,7 +49,7 @@ pub fn TunnelsPage() -> impl IntoView {
         <Title text=move || format!("{} | FlareArc", ts("tunnels.title"))/>
         <PageHead title=t("tunnels.title") sub=t("tunnels.sub")>
             <button class="btn btn--secondary" on:click=move |_| tunnels.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
-            <button class="btn btn--primary" on:click=move |_| new_open.set(true)><Icon name="plus" small=true/>{t("tunnels.new")}</button>
+            <button data-tour="tunnels.create" class="btn btn--primary" on:click=move |_| new_open.set(true)><Icon name="plus" small=true/>{t("tunnels.new")}</button>
         </PageHead>
 
         <div class="tabs" role="tablist" aria-label=t("tunnels.tabs_aria")>
@@ -93,6 +106,7 @@ fn NewTunnel(
     on_created: Callback<Tunnel>,
 ) -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
     let name = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let err = RwSignal::new(String::new());
@@ -108,7 +122,14 @@ fn NewTunnel(
         run(
             app,
             busy,
-            async move { create_tunnel(c, n).await },
+            async move {
+                guidance
+                    .capture_for(&c.account)
+                    .observe("tunnels.exists", create_tunnel(c, n), |_value| {
+                        crate::onboarding::state::TaskState::Satisfied
+                    })
+                    .await
+            },
             move |t| {
                 app.ok(&ts("tunnels.new.ok"));
                 name.set(String::new());
@@ -122,7 +143,7 @@ fn NewTunnel(
         <Drawer open title=t("tunnels.new") sub=String::new()>
             <form class="drawer__body" on:submit=submit>
                 <p class="muted">{t("tunnels.new.desc")}</p>
-                <Field label=t("tunnels.new.name") hint=t("tunnels.new.name_hint")>
+                <Field tour="tunnels.name" label=t("tunnels.new.name") hint=t("tunnels.new.name_hint")>
                     <input class="input" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) maxlength="100" autocomplete="off" aria-invalid=move || (!err.get().is_empty()).to_string()/>
                 </Field>
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&err.get())}</p>
@@ -260,7 +281,7 @@ pub(crate) fn InstallPanel(id: String) -> impl IntoView {
                 }).collect_view()}
             </div>
             {move || { let a = os.get().arches(); (!a.is_empty()).then(|| view! {
-                <Field label=t("tunnels.install.arch") hint=t("tunnels.install.arch_hint")>
+                <Field tour="tunnels.install" label=t("tunnels.install.arch") hint=t("tunnels.install.arch_hint")>
                     <select class="select" style="max-width:240px" prop:value=move || arch.get().key() on:change=move |e| { let v = event_target_value(&e); if let Some(x) = a.iter().find(|x| x.key() == v) { arch.set(*x); } }>
                         {a.iter().map(|x| { let x = *x; view! { <option value=x.key() selected=move || arch.get() == x>{x.label()}</option> } }).collect_view()}
                     </select>
@@ -300,13 +321,23 @@ pub(crate) fn InstallPanel(id: String) -> impl IntoView {
 #[component]
 fn ConnectorsPanel(id: String) -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
     let id = StoredValue::new(id);
     let res = Resource::new(
         move || app.ctx(),
-        move |c| tunnel_connectors(c, id.get_value()),
+        move |c| {
+            guidance.capture_for(&c.account).observe(
+                "tunnels.connected",
+                tunnel_connectors(c, id.get_value()),
+                |value| crate::onboarding::confirmed(value.iter().any(|c| !c.conns.is_empty())),
+            )
+        },
     );
+    crate::guidance_snapshot!(guidance, res, "tunnels.connected", |value| {
+        crate::onboarding::confirmed(value.iter().any(|v| !v.conns.is_empty()))
+    });
     view! {
-        <div class="stack">
+        <div data-tour="tunnels.connectors" class="stack">
             <div class="row between"><span class="muted">{t("tunnels.conn.intro")}</span><button class="btn btn--ghost btn--sm" on:click=move |_| res.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button></div>
             <div class="panel">
                 {load(res, 3, |list| if list.is_empty() {
@@ -449,6 +480,7 @@ struct RuleForm {
 #[component]
 fn RoutesPanel(id: String) -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
     let id = StoredValue::new(id);
     let bump = RwSignal::new(0u32);
     let cfg = Resource::new(
@@ -603,7 +635,19 @@ fn RoutesPanel(id: String) -> impl IntoView {
         }
         busy.set(true);
         leptos::task::spawn_local(async move {
-            match save_ingress(c, i, v, op, publish).await {
+            match guidance
+                .capture_for(&c.account)
+                .observe(
+                    "tunnels.route",
+                    save_ingress(c, i, v, op, publish),
+                    |value| {
+                        crate::onboarding::confirmed(
+                            value.config.ingress.iter().any(|r| r.hostname.is_some()),
+                        )
+                    },
+                )
+                .await
+            {
                 Ok(r) => {
                     let msg = match r.dns.as_ref().map(|d| d.action.as_str()) {
                         Some("created") => ts("tunnels.routes.saved_created"),
@@ -633,7 +677,20 @@ fn RoutesPanel(id: String) -> impl IntoView {
         run(
             app,
             busy,
-            async move { save_ingress(c, i, v, IngressOp::Move { key, to }, None).await },
+            async move {
+                guidance
+                    .capture_for(&c.account)
+                    .observe(
+                        "tunnels.route",
+                        save_ingress(c, i, v, IngressOp::Move { key, to }, None),
+                        |value| {
+                            crate::onboarding::confirmed(
+                                value.config.ingress.iter().any(|r| r.hostname.is_some()),
+                            )
+                        },
+                    )
+                    .await
+            },
             move |_| bump.update(|b| *b += 1),
         );
     };
@@ -647,7 +704,20 @@ fn RoutesPanel(id: String) -> impl IntoView {
         run(
             app,
             busy,
-            async move { save_ingress(c, i, v, IngressOp::Delete(key), None).await },
+            async move {
+                guidance
+                    .capture_for(&c.account)
+                    .observe(
+                        "tunnels.route",
+                        save_ingress(c, i, v, IngressOp::Delete(key), None),
+                        |value| {
+                            crate::onboarding::confirmed(
+                                value.config.ingress.iter().any(|r| r.hostname.is_some()),
+                            )
+                        },
+                    )
+                    .await
+            },
             move |_| {
                 app.ok(&ts("tunnels.routes.rm_ok"));
                 del_open.set(false);
@@ -657,7 +727,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
     });
 
     view! {
-        <div class="stack">
+        <div data-tour="tunnels.routes" class="stack">
             <div class="row between">
                 <span class="muted">{t("tunnels.routes.intro")}</span>
                 <button class="btn btn--primary btn--sm" on:click=new_rule><Icon name="plus" small=true/>{t("tunnels.routes.add")}</button>
@@ -667,7 +737,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
                 <form class="panel panel__body stack" on:submit=move |e| { e.prevent_default(); save(false); }>
                     <b style="font-weight:500">{move || if form.with(|f| f.editing.is_some()) { ts("tunnels.routes.edit") } else { ts("tunnels.routes.new") }}</b>
                     <div class="form-grid">
-                        <Field label=t("tunnels.routes.f_hostname")><input class="input" placeholder="app.example.com" prop:value=move || form.with(|f| f.hostname.clone()) on:input=move |e| form.update(|f| f.hostname = event_target_value(&e)) autocomplete="off"/></Field>
+                        <Field tour="tunnels.hostname" label=t("tunnels.routes.f_hostname")><input class="input" placeholder="app.example.com" prop:value=move || form.with(|f| f.hostname.clone()) on:input=move |e| form.update(|f| f.hostname = event_target_value(&e)) autocomplete="off"/></Field>
                         <Field label=t("tunnels.routes.f_path") hint=t("tunnels.routes.f_path_hint")><input class="input input--mono" placeholder="/api" prop:value=move || form.with(|f| f.path.clone()) on:input=move |e| form.update(|f| f.path = event_target_value(&e))/></Field>
                         <Field label=t("tunnels.routes.f_protocol")>
                             <select class="select" prop:value=move || form.with(|f| f.protocol.clone()) on:change=move |e| form.update(|f| f.protocol = event_target_value(&e))>
@@ -675,7 +745,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
                             </select>
                         </Field>
                         <Show when=move || form.with(|f| f.protocol != "custom") fallback=move || view! { <Field label=t("tunnels.routes.f_service") hint=t("tunnels.routes.f_service_hint") class="span-2"><input class="input input--mono" prop:value=move || form.with(|f| f.custom.clone()) on:input=move |e| form.update(|f| f.custom = event_target_value(&e))/></Field> }>
-                            <Field label=t("tunnels.routes.f_origin_host")><input class="input" placeholder="localhost" prop:value=move || form.with(|f| f.host.clone()) on:input=move |e| form.update(|f| f.host = event_target_value(&e)) autocomplete="off"/></Field>
+                            <Field tour="tunnels.origin" label=t("tunnels.routes.f_origin_host")><input class="input" placeholder="localhost" prop:value=move || form.with(|f| f.host.clone()) on:input=move |e| form.update(|f| f.host = event_target_value(&e)) autocomplete="off"/></Field>
                             <Field label=t("tunnels.routes.f_port")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.port.clone()) on:input=move |e| form.update(|f| f.port = event_target_value(&e))/></Field>
                         </Show>
                     </div>
@@ -773,7 +843,20 @@ fn RoutesPanel(id: String) -> impl IntoView {
 #[component]
 fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoView {
     let app = use_ap();
-    let routes = Resource::new(move || app.ctx(), |c| list_private_routes(c));
+    let guidance = crate::onboarding::Tracker::new(app);
+    let routes = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance.capture_for(&c.account).observe(
+                "tunnels.private",
+                list_private_routes(c),
+                |value| crate::onboarding::confirmed(!value.is_empty()),
+            )
+        },
+    );
+    crate::guidance_snapshot!(guidance, routes, "tunnels.private", |value| {
+        crate::onboarding::confirmed(!value.is_empty())
+    });
     let vnets = Resource::new(move || app.ctx(), |c| virtual_networks(c));
     let open = RwSignal::new(false);
     let editing: RwSignal<Option<String>> = RwSignal::new(None);
@@ -816,8 +899,24 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
         busy.set(true);
         leptos::task::spawn_local(async move {
             let r = match id {
-                Some(id) => update_private_route(c, id, i).await,
-                None => create_private_route(c, i).await,
+                Some(id) => {
+                    guidance
+                        .capture_for(&c.account)
+                        .observe(
+                            "tunnels.private",
+                            update_private_route(c, id, i),
+                            |_value| crate::onboarding::state::TaskState::Satisfied,
+                        )
+                        .await
+                }
+                None => {
+                    guidance
+                        .capture_for(&c.account)
+                        .observe("tunnels.private", create_private_route(c, i), |_value| {
+                            crate::onboarding::state::TaskState::Satisfied
+                        })
+                        .await
+                }
             };
             match r {
                 Ok(()) => {
@@ -847,7 +946,7 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
     });
 
     view! {
-        <div class="row between">
+        <div data-tour="tunnels.private" class="row between">
             <span class="muted">{t("tunnels.priv.intro")}</span>
             <button class="btn btn--primary" on:click=add><Icon name="plus" small=true/>{t("tunnels.routes.add")}</button>
         </div>
@@ -870,7 +969,7 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
         </section>
         <Drawer open title=Signal::derive(move || if editing.get().is_some() { ts("tunnels.priv.edit") } else { ts("tunnels.priv.new") }) sub=String::new()>
             <form class="drawer__body" on:submit=submit>
-                <Field label=t("tunnels.priv.f_network") hint=t("tunnels.priv.f_network_hint")><input class="input input--mono" prop:value=move || input.with(|i| i.network.clone()) on:input=move |e| input.update(|i| i.network = event_target_value(&e)) autocomplete="off"/></Field>
+                <Field tour="tunnels.cidr" label=t("tunnels.priv.f_network") hint=t("tunnels.priv.f_network_hint")><input class="input input--mono" prop:value=move || input.with(|i| i.network.clone()) on:input=move |e| input.update(|i| i.network = event_target_value(&e)) autocomplete="off"/></Field>
                 <Field label=t("tunnels.priv.th_tunnel")>
                     <Suspense>{move || tunnels.get().map(|r| match r {
                         Ok(list) => view! { <select class="select" prop:value=move || input.with(|i| i.tunnel_id.clone()) on:change=move |e| input.update(|i| i.tunnel_id = event_target_value(&e))>

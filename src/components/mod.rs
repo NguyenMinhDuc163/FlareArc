@@ -147,15 +147,11 @@ pub fn Icon(name: &'static str, #[prop(optional)] small: bool) -> impl IntoView 
     view! { <svg class=if small { "icon icon--sm" } else { "icon" } viewBox="0 0 24 24" aria-hidden="true" inner_html=icon_paths(name)></svg> }
 }
 
-/// The FlareArc mark: an open arc with one lit point.
+/// Shared brand mark. The favicon is the canonical SVG so every surface stays consistent.
 #[component]
 pub fn Mark() -> impl IntoView {
     view! {
-        <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M4.5 24A12 12 0 0 1 24 6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M9 26.5A12 12 0 0 0 26.5 9.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".38"/>
-            <circle cx="24.6" cy="7.4" r="3.1" fill="var(--accent)"/>
-        </svg>
+        <img class="mark" src=crate::assets::versioned("/favicon.svg") width="36" height="36" alt="" aria-hidden="true" draggable="false"/>
     }
 }
 
@@ -171,7 +167,7 @@ pub fn PageHead(
                 <h1>{move || title.get()}</h1>
                 <p>{move || sub.get()}</p>
             </div>
-            {children.map(|c| view! { <div class="actions">{c()}</div> })}
+            <div class="actions">{children.map(|c|c())}<crate::onboarding::GuideButton/></div>
         </header>
     }
 }
@@ -207,7 +203,7 @@ pub fn EmptyState(
             <div class="icon-box"><Icon name=icon/></div>
             <h3>{move || title.get()}</h3>
             <p>{move || body.get()}</p>
-            {children.map(|c| view! { <div class="actions">{c()}</div> })}
+            <div class="actions">{children.map(|c|c())}<crate::onboarding::GuideButton/></div>
         </div>
     }
 }
@@ -357,28 +353,30 @@ pub fn Field(
     #[prop(into)] label: Signal<String>,
     #[prop(optional, into)] hint: Option<Signal<String>>,
     #[prop(optional)] class: &'static str,
+    #[prop(optional)] tour: &'static str,
     children: Children,
 ) -> impl IntoView {
+    let host = NodeRef::<leptos::html::Div>::new();
+    let description_id = format!("fa-help-{}", tour.replace('.', "-"));
+    let described = description_id.clone();
+    Effect::new(move |_| {
+        #[cfg(feature = "hydrate")]
+        if !tour.is_empty() {
+            if let Some(host) = host.get() {
+                crate::onboarding::bridge::describe_guidance_field(host.into(), described.clone());
+            }
+        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = &described;
+    });
     view! {
-        <div class=format!("field {class}")>
+        <div class=format!("field {class}") node_ref=host data-tour=(!tour.is_empty()).then_some(tour)>
             <span class="label">{move || label.get()}</span>
             {children()}
             {hint.map(|h| view! { <span class="hint">{move || h.get()}</span> })}
-        </div>
-    }
-}
-
-#[component]
-pub fn Toasts() -> impl IntoView {
-    let app = use_app();
-    view! {
-        <div class="toasts" role="status" aria-live="polite">
-            <For each=move || app.toasts.get() key=|t| t.id let:t>
-                <div class=if t.ok { "toast toast--ok" } else { "toast toast--bad" }>
-                    <Icon name=if t.ok { "check" } else { "alert" }/>
-                    <span>{t.msg.clone()}</span>
-                </div>
-            </For>
+            {crate::onboarding::registry::field_help(tour).map(|(_title,body)|view!{
+                <details class="fa-onboarding-field" id=description_id><summary>{t("onboarding.read_more")}</summary><p>{t(body)}</p></details>
+            })}
         </div>
     }
 }
@@ -423,12 +421,26 @@ pub fn ZonePicker(
     zone: RwSignal<String>,
     zones: Resource<Result<Vec<ZoneInfo>, AppError>>,
 ) -> impl IntoView {
+    let tour = if use_context::<crate::onboarding::OnboardingCtx>().is_some() {
+        match leptos_router::hooks::use_location()
+            .pathname
+            .get_untracked()
+            .as_str()
+        {
+            "/dns" => "dns.zone",
+            "/rules" => "rules.zone",
+            "/mail" => "mail.zone",
+            _ => "zone.picker",
+        }
+    } else {
+        "zone.picker"
+    };
     view! {
         <Suspense fallback=|| view! { <span class="skeleton" style="width:200px;height:40px"></span> }>
             {move || zones.get().map(|r| match r {
                 Ok(list) if list.is_empty() => view! { <span class="muted">{t("zone.none")}</span> }.into_any(),
                 Ok(list) => view! {
-                    <select class="select" aria-label=t("zone.label") prop:value=move || zone.get() on:change=move |e| zone.set(event_target_value(&e))>
+                    <select data-tour=tour class="select" aria-label=t("zone.label") prop:value=move || zone.get() on:change=move |e| zone.set(event_target_value(&e))>
                         {list.into_iter().map(|z| { let id = z.id.clone(); let sel = id.clone(); view! { <option value=id selected=move || zone.get() == sel>{z.name}</option> } }).collect_view()}
                     </select>
                 }.into_any(),

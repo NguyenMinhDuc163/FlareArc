@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./workers.css";
+@import "./onboarding.css";
 @import "./i18n/overview.css";
 @import "./i18n/tunnels.css";
 @import "./i18n/access.css";
@@ -244,7 +245,9 @@ button { cursor: pointer; }
 .app { min-height: 100svh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
 .rail { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--bg); padding: var(--s-5) var(--s-4) var(--s-4); gap: var(--s-5); z-index: 20; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 600; font-size: 20px; letter-spacing: -0.03em; padding: 0 var(--s-2); }
-.brand .mark { width: 26px; height: 26px; }
+.mark { display: block; flex: none; aspect-ratio: 1; object-fit: contain; border-radius: var(--r-md); }
+.brand .mark { width: 36px; height: 36px; }
+.topbar .brand .mark { width: 32px; height: 32px; }
 .brand b { font-weight: 600; color: var(--accent-text); }
 .acct { position: relative; }
 .acct select { height: 44px; background-color: var(--surface); font-weight: 500; }
@@ -567,7 +570,7 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
   .btn--sponsor:hover { background: color-mix(in srgb, #ea4aaa 86%, #000); }
 }
 .about-brand { display: flex; align-items: center; gap: var(--s-4); padding-bottom: var(--s-5); border-bottom: 1px solid var(--line); margin-bottom: var(--s-5); }
-.about-brand .mark { width: 40px; height: 40px; flex: none; }
+.about-brand .mark { width: 44px; height: 44px; }
 .about-brand__name { font-size: 20px; font-weight: 600; letter-spacing: -0.03em; font-family: var(--font-display); line-height: 1.15; }
 .about-brand__tag { font-size: 14px; color: var(--muted); margin-top: 2px; }
 .about-desc { font-size: 15px; color: var(--muted); line-height: 1.6; max-width: 64ch; margin-bottom: var(--s-5); }

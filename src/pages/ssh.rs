@@ -98,8 +98,45 @@ mod js {
 #[component]
 pub fn SshPage() -> impl IntoView {
     let app = use_ap();
-    let targets = Resource::new(move || app.ctx(), |c| ssh_targets(c));
-    let apps = Resource::new(move || app.ctx(), |c| list_apps(c));
+    let guidance = crate::onboarding::Tracker::new(app);
+    let guidance = crate::onboarding::Tracker::new(app);
+    let targets = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("ssh.allowed", ssh_targets(c), |value| {
+                    if value.is_empty() {
+                        crate::onboarding::state::TaskState::Operator
+                    } else {
+                        crate::onboarding::state::TaskState::Satisfied
+                    }
+                })
+        },
+    );
+    crate::guidance_snapshot!(
+        guidance,
+        targets,
+        "ssh.allowed",
+        |value| if value.is_empty() {
+            crate::onboarding::state::TaskState::Operator
+        } else {
+            crate::onboarding::state::TaskState::Satisfied
+        }
+    );
+    let apps = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("access.protected", list_apps(c), |value| {
+                    crate::onboarding::confirmed(value.iter().any(|v| !v.policies.is_empty()))
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, apps, "access.protected", |value| {
+        crate::onboarding::confirmed(value.iter().any(|v| !v.policies.is_empty()))
+    });
 
     view! {
         <Title text=move || format!("{} | FlareArc", ts("ssh.title"))/>
@@ -137,6 +174,8 @@ fn NoTargets(apps: Resource<Result<Vec<AccessApp>, AppError>>) -> impl IntoView 
 #[component]
 fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
+    let connection_evidence = RwSignal::new(None::<crate::onboarding::Receipt>);
     let target = RwSignal::new(list.first().map(|t| t.id.clone()).unwrap_or_default());
     let username = RwSignal::new(String::new());
     let method = RwSignal::new("password");
@@ -187,6 +226,12 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
                 message.set("Confirm the host key to continue.".into()); // srv.ssh.confirm_key
             }
             "ready" => {
+                if let Some(receipt) = connection_evidence.get_untracked() {
+                    receipt.set(
+                        "ssh.connected",
+                        crate::onboarding::state::TaskState::Satisfied,
+                    );
+                }
                 state.set("ready".into());
                 message.set(String::new());
                 password.set(String::new());
@@ -209,6 +254,7 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
     };
 
     let connect = move |_| {
+        connection_evidence.set(Some(guidance.capture()));
         let json = match build() {
             Ok(j) => j,
             Err(m) => {
@@ -278,7 +324,7 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
     view! {
         <div class="term-shell">
             <form class="panel panel__body stack" on:submit=move |e| { e.prevent_default(); connect(()); }>
-                <Field label=t("ssh.target")><select class="select" prop:value=move || target.get() on:change=move |e| { target.set(event_target_value(&e)); accepted.set(None); }>
+                <Field tour="ssh.target" label=t("ssh.target")><select class="select" prop:value=move || target.get() on:change=move |e| { target.set(event_target_value(&e)); accepted.set(None); }>
                     {list.into_iter().map(|t| { let id = t.id.clone(); view! { <option value=id.clone() selected=move || target.get() == id>{t.label}</option> } }).collect_view()}</select></Field>
                 <Field label=t("ssh.username")><input class="input" autocomplete="off" spellcheck="false" prop:value=move || username.get() on:input=move |e| username.set(event_target_value(&e))/></Field>
                 <div class="tabs" role="tablist" aria-label=t("ssh.auth")>

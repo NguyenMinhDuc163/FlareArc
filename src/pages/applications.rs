@@ -34,7 +34,20 @@ fn type_label(t: &str) -> &'static str {
 #[component]
 pub fn ApplicationsPage() -> impl IntoView {
     let app = use_ap();
-    let apps = Resource::new(move || app.ctx(), |c| list_apps(c));
+    let guidance = crate::onboarding::Tracker::new(app);
+    let apps = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("access.protected", list_apps(c), |value| {
+                    crate::onboarding::confirmed(value.iter().any(|v| !v.policies.is_empty()))
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, apps, "access.protected", |value| {
+        crate::onboarding::confirmed(value.iter().any(|v| !v.policies.is_empty()))
+    });
     let lookups = Resource::new(move || app.ctx(), |c| access_options(c));
     let search = RwSignal::new(String::new());
     let open = RwSignal::new(false);
@@ -69,7 +82,7 @@ pub fn ApplicationsPage() -> impl IntoView {
         <Title text=move || format!("{} | FlareArc", ts("access.apps.title"))/>
         <PageHead title=t("access.apps.title") sub=t("access.apps.sub")>
             <button class="btn btn--secondary" on:click=move |_| apps.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
-            <button class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }><Icon name="plus" small=true/>{t("access.apps.new")}</button>
+            <button data-tour="access.create" class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }><Icon name="plus" small=true/>{t("access.apps.new")}</button>
         </PageHead>
         <div class="toolbar"><div class="search"><Icon name="search"/><input class="input" type="search" placeholder=t("access.apps.search_ph") aria-label=t("access.apps.search") prop:value=move || search.get() on:input=move |e| search.set(event_target_value(&e))/></div></div>
         <section class="panel" aria-label=t("access.apps.title")>
@@ -117,6 +130,7 @@ fn AppForm(
     apps: Resource<Result<Vec<AccessApp>, AppError>>,
 ) -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
     let init = editing.get_untracked();
     let name = RwSignal::new(init.as_ref().map(|a| a.name.clone()).unwrap_or_default());
     let kind = RwSignal::new(
@@ -188,8 +202,20 @@ fn AppForm(
         busy.set(true);
         leptos::task::spawn_local(async move {
             let r = match id {
-                Some(id) => update_app(c, id, input).await.map(|_| ()),
-                None => create_app(c, input).await.map(|_| ()),
+                Some(id) => guidance
+                    .capture_for(&c.account)
+                    .observe("access.protected", update_app(c, id, input), |value| {
+                        crate::onboarding::confirmed(!value.policies.is_empty())
+                    })
+                    .await
+                    .map(|_| ()),
+                None => guidance
+                    .capture_for(&c.account)
+                    .observe("access.protected", create_app(c, input), |value| {
+                        crate::onboarding::confirmed(!value.policies.is_empty())
+                    })
+                    .await
+                    .map(|_| ()),
             };
             match r {
                 Ok(()) => {
@@ -240,11 +266,11 @@ fn AppForm(
                         <option value="vnc" selected=move || kind.get() == "vnc">{t("access.apps.opt_vnc")}</option>
                     </select>
                 </Field>
-                <Field label=t("access.apps.f_hosts") hint=t("access.apps.f_hosts_hint") class="span-2">
+                <Field tour="access.hostname" label=t("access.apps.f_hosts") hint=t("access.apps.f_hosts_hint") class="span-2">
                     <textarea class="textarea input--mono" rows="3" prop:value=move || hosts.get() on:input=move |e| hosts.set(event_target_value(&e))></textarea>
                     <ZoneHint hostname=Signal::derive(move || hosts.get().lines().next().unwrap_or("").trim().split('/').next().unwrap_or("").to_string()) selected=RwSignal::new(String::new()) quiet=true/>
                 </Field>
-                <Field label=t("access.apps.f_duration")>
+                <Field tour="access.policy" label=t("access.apps.f_duration")>
                     <select class="select" prop:value=move || duration.get() on:change=move |e| duration.set(event_target_value(&e))>
                         {DURATIONS.iter().map(|(v, l)| view! { <option value=*v selected=move || duration.get() == *v>{t(*l)}</option> }).collect_view()}
                         {move || { let d = duration.get(); (!DURATIONS.iter().any(|(v, _)| *v == d)).then(|| view! { <option value=d.clone() selected=true>{d.clone()}</option> }) }}

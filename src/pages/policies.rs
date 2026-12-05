@@ -93,7 +93,7 @@ fn SelectorList(
         });
     };
     view! {
-        <div class="sel-group">
+        <div data-tour="policies.selectors" class="sel-group">
             <div class="row between"><div><span class="label">{move || title.get()}</span><div class="hint muted" style="font-size:13px">{move || hint.get()}</div></div><button type="button" class="btn btn--ghost btn--sm" on:click=add><Icon name="plus" small=true/>{t("access.sel.add")}</button></div>
             <For each=move || rows.get() key=|r| r.0 let:r>
                 {let (id, kind, value) = r; let kind = RwSignal::from(kind); let value = RwSignal::from(value); view! {
@@ -211,7 +211,7 @@ pub fn PolicyEditor(
             <form class="stack" on:submit=submit>
                 <div class="form-grid">
                     <Field label=t("access.policy.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
-                    <Field label=t("access.policy.f_action")>
+                    <Field tour="policies.action" label=t("access.policy.f_action")>
                         <select class="select" prop:value=move || decision.get() on:change=move |e| decision.set(event_target_value(&e))>
                             {["allow", "deny", "bypass", "non_identity"].into_iter().map(|d| view! { <option value=d selected=move || decision.get() == d>{move || td("access.decision", d)}</option> }).collect_view()}
                         </select>
@@ -244,7 +244,20 @@ pub fn PolicyEditor(
 #[component]
 pub fn PoliciesPage() -> impl IntoView {
     let app = use_ap();
-    let policies = Resource::new(move || app.ctx(), |c| list_policies(c));
+    let guidance = crate::onboarding::Tracker::new(app);
+    let policies = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("policies.exists", list_policies(c), |value| {
+                    crate::onboarding::confirmed(!value.is_empty())
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, policies, "policies.exists", |value| {
+        crate::onboarding::confirmed(!value.is_empty())
+    });
     let lookups = Resource::new(move || app.ctx(), |c| access_options(c));
     let open = RwSignal::new(false);
     let editing: RwSignal<Option<AccessPolicy>> = RwSignal::new(None);
@@ -285,8 +298,22 @@ pub fn PoliciesPage() -> impl IntoView {
         err.set(String::new());
         leptos::task::spawn_local(async move {
             let r = match id {
-                Some(id) => update_policy(c, id, input).await,
-                None => create_policy(c, input).await,
+                Some(id) => {
+                    guidance
+                        .capture_for(&c.account)
+                        .observe("policies.exists", update_policy(c, id, input), |_value| {
+                            crate::onboarding::state::TaskState::Satisfied
+                        })
+                        .await
+                }
+                None => {
+                    guidance
+                        .capture_for(&c.account)
+                        .observe("policies.exists", create_policy(c, input), |_value| {
+                            crate::onboarding::state::TaskState::Satisfied
+                        })
+                        .await
+                }
             };
             if busy.is_disposed() {
                 return;
@@ -322,11 +349,11 @@ pub fn PoliciesPage() -> impl IntoView {
         <Title text=move || format!("{} | FlareArc", ts("access.policies.title"))/>
         <PageHead title=t("access.policies.title") sub=t("access.policies.sub")>
             <button class="btn btn--secondary" on:click=move |_| policies.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
-            <button class="btn btn--primary" on:click=move |_| { editing.set(None); err.set(String::new()); open.set(true); }><Icon name="plus" small=true/>{t("access.policy.new")}</button>
+            <button data-tour="policies.create" class="btn btn--primary" on:click=move |_| { editing.set(None); err.set(String::new()); open.set(true); }><Icon name="plus" small=true/>{t("access.policy.new")}</button>
         </PageHead>
         <section class="panel" aria-label=t("access.policies.reusable")>
             {load(policies, 5, move |list| if list.is_empty() {
-                view! { <EmptyState icon="policy" title=t("access.policies.empty_title") body=t("access.policies.empty_body")><button class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }>{t("access.policies.create")}</button></EmptyState> }.into_any()
+                view! { <EmptyState icon="policy" title=t("access.policies.empty_title") body=t("access.policies.empty_body")><button data-tour="policies.create" class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }>{t("access.policies.create")}</button></EmptyState> }.into_any()
             } else {
                 view! { <div class="table-wrap"><table class="table">
                     <thead><tr><th>{t("common.name")}</th><th>{t("access.policy.f_action")}</th><th>{t("access.policies.col_rules")}</th><th>{t("access.policies.col_used")}</th><th></th></tr></thead>

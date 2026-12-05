@@ -68,7 +68,7 @@ pub const ENTRIES: Entries = &[
     ("cloud_deploy.detected_config", "Cấu hình được phát hiện"),
     ("cloud_deploy.compatible", "Tương thích"),
     ("cloud_deploy.needs_work", "Cần chỉnh sửa repository"),
-    ("cloud_deploy.pkg_manager", "Package manager"),
+    ("cloud_deploy.pkg_manager", "Trình quản lý gói"),
     (
         "cloud_deploy.pkg_manager_hint",
         "Phát hiện từ repository. Các phụ thuộc được cài đặt tự động.",
@@ -160,7 +160,7 @@ pub const ENTRIES: Entries = &[
     // Build stage labels
     ("cloud_deploy.stage_queued", "Đang chờ"),
     ("cloud_deploy.stage_initialize", "Khởi tạo"),
-    ("cloud_deploy.stage_clone", "Clone repository"),
+    ("cloud_deploy.stage_clone", "Tải kho mã"),
     ("cloud_deploy.stage_build", "Build"),
     ("cloud_deploy.stage_deploy", "Triển khai"),
     // Build action buttons
@@ -281,7 +281,7 @@ pub const ENTRIES: Entries = &[
     ),
     ("cloud_deploy.binding_managed", "Do nhà cung cấp quản lý"),
     // ── Hooks settings ─────────────────────────────────────────────────────────
-    ("cloud_deploy.hooks_title", "Deploy hooks"),
+    ("cloud_deploy.hooks_title", "Hook triển khai"),
     (
         "cloud_deploy.hooks_sub",
         "URL hook là thông tin xác thực kích hoạt. FlareArc không nhúng hay ghi log chúng.",

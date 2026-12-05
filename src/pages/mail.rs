@@ -141,13 +141,35 @@ fn load_mail_files(
 #[component]
 pub fn MailPage() -> impl IntoView {
     let app = use_ap();
-    let zones = Resource::new(move || app.ctx(), |c| list_zones(c));
+    let guidance = crate::onboarding::Tracker::new(app);
+    let zones = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("zones.available", list_zones(c), |value| {
+                    if value.iter().any(|z| z.status == "active") {
+                        crate::onboarding::state::TaskState::Satisfied
+                    } else {
+                        crate::onboarding::state::TaskState::Domain
+                    }
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
+        .iter()
+        .any(|v| v.status == "active")
+    {
+        crate::onboarding::state::TaskState::Satisfied
+    } else {
+        crate::onboarding::state::TaskState::Domain
+    });
     let zone = RwSignal::new(String::new());
     default_zone(zone, zones);
     let tab = RwSignal::new(String::from("overview"));
     let state = Resource::new(
         move || (app.ctx(), zone.get()),
-        |(c, z)| async move {
+        move |(c, z)| async move {
             if z.is_empty() {
                 Ok(Value::Null)
             } else {
@@ -155,10 +177,32 @@ pub fn MailPage() -> impl IntoView {
             }
         },
     );
-    let dests = Resource::new(move || app.ctx(), |c| mail_destinations(c));
+    let dests = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance.capture_for(&c.account).observe(
+                "mail.verified",
+                mail_destinations(c),
+                |value| {
+                    crate::onboarding::confirmed(
+                        value
+                            .iter()
+                            .any(|r| r["verified"].as_str().is_some_and(|s| !s.is_empty())),
+                    )
+                },
+            )
+        },
+    );
+    crate::guidance_snapshot!(guidance, dests, "mail.verified", |value| {
+        crate::onboarding::confirmed(
+            value
+                .iter()
+                .any(|r| r["verified"].as_str().is_some_and(|v| !v.is_empty())),
+        )
+    });
     let workers = Resource::new(
         move || (app.ctx(), tab.get()),
-        |(c, section)| async move {
+        move |(c, section)| async move {
             if section == "routing" {
                 mail_workers(c).await
             } else {
@@ -168,14 +212,32 @@ pub fn MailPage() -> impl IntoView {
     );
     let rules = Resource::new(
         move || (app.ctx(), zone.get()),
-        |(c, z)| async move {
+        move |(c, z)| async move {
             if z.is_empty() {
                 Ok(vec![])
             } else {
-                mail_rules(c, z).await
+                guidance
+                    .capture_for(&c.account)
+                    .observe("mail.routed", mail_rules(c, z), |value| {
+                        crate::onboarding::confirmed(value.iter().any(|r| {
+                            r["enabled"] == true
+                                && r["actions"]
+                                    .as_array()
+                                    .is_some_and(|a| a.iter().any(|v| v["type"] == "forward"))
+                        }))
+                    })
+                    .await
             }
         },
     );
+    crate::guidance_snapshot!(guidance, rules, "mail.routed", |value| {
+        crate::onboarding::confirmed(value.iter().any(|r| {
+            r["enabled"] == true
+                && r["actions"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|v| v["type"] == "forward"))
+        }))
+    });
     let local = RwSignal::new(String::new());
     let destination = RwSignal::new(String::new());
     let rule_action = RwSignal::new(String::from("forward"));
@@ -255,13 +317,13 @@ pub fn MailPage() -> impl IntoView {
         <PageHead title=t("mail.head") sub=t("mail.sub")>
             <button class="btn btn--secondary" on:click=move |_|{state.refetch();dests.refetch();rules.refetch();}>{t("mail.refresh")}</button>
         </PageHead>
-        <div class="mail-toolbar">
+        <div data-tour="mail.zone" class="mail-toolbar">
             <label for="mail-zone">{t("mail.domain_label")}</label>
             <select id="mail-zone" class="select" prop:value=move ||zone.get() on:change=move |e|zone.set(event_target_value(&e))>
                 {move ||zones.get().and_then(|r|r.ok()).unwrap_or_default().into_iter().map(|z|view!{<option value=z.id>{z.name}</option>}).collect_view()}
             </select>
         </div>
-        <nav class="mail-tabs" aria-label="Mail sections" role="tablist">
+        <nav class="mail-tabs" aria-label=t("mail.sections") role="tablist">
             { ["overview","routing","sending","activity","integrations","settings"].into_iter().map(|tab_key|{
                 let label = match tab_key {
                     "overview"     => ts("mail.tab.overview"),
@@ -309,10 +371,10 @@ pub fn MailPage() -> impl IntoView {
                         <div class="mail-grid">
                             <section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.routing.kicker_domain")}</span><h2>{t("mail.routing.h2_receive")}</h2><p>{tx!("mail.routing.routing_status", status = status_routing)}</p><p>{t("mail.routing.p_activate")}</p><button class="btn btn--secondary" disabled=move ||busy.get() || status_ready on:click=move |_|action("routing")>{t("mail.routing.btn_activate")}</button><Show when=move ||status_ready><MailRoutingDeactivate app=app zone=zone state=state/></Show></div></section>
                             <section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.routing.kicker_dests")}</span><h2>{t("mail.routing.h2_dests")}</h2><Suspense fallback=||view!{<SkeletonRows n=2/>}>{move ||dests.get().map(|r|match r{Ok(rows)=>view!{<ul class="mail-list">{rows.into_iter().map(|d|{let id=field(&d,"id");let id_check=id.clone();let address=field(&d,"email");let verified=d["verified"].as_str().is_some();view!{<li><span>{address.clone()}</span><small>{if verified{ts("mail.dest.verified")}else{ts("mail.dest.check_inbox")}}</small><Show when=move ||!verified><button type="button" class="btn btn--ghost btn--sm" on:click=move |_|dests.refetch()>{ts("mail.dest.btn_refresh")}</button></Show><Show when=move ||id_check!="—"><MailDestinationRemove app=app dests=dests id=id.clone() address=address.clone()/></Show></li>}}).collect_view()}</ul>}.into_any(),Err(e)=>view!{<p role="alert">{e.text()}</p>}.into_any()})}</Suspense>
-                                <form on:submit=move |e|{e.prevent_default();action("destination")}><label for="mail-dest">{t("mail.routing.btn_add_dest")}</label><div class="mail-inline"><input id="mail-dest" class="input" type="email" required placeholder=ts("mail.routing.dest_placeholder") prop:value=move ||new_dest.get() on:input=move |e|new_dest.set(event_target_value(&e))/><button class="btn btn--secondary" disabled=move ||busy.get()>{t("mail.routing.btn_add_dest")}</button></div></form>
+                                <form on:submit=move |e|{e.prevent_default();action("destination")}><label data-tour="mail.destination" for="mail-dest">{t("mail.routing.btn_add_dest")}</label><div class="mail-inline"><input id="mail-dest" class="input" type="email" required placeholder=ts("mail.routing.dest_placeholder") prop:value=move ||new_dest.get() on:input=move |e|new_dest.set(event_target_value(&e))/><button class="btn btn--secondary" disabled=move ||busy.get()>{t("mail.routing.btn_add_dest")}</button></div></form>
                             </div></section>
                         </div>
-                        <section class="panel"><div class="panel__body"><h2>{t("mail.routing.h2_addresses")}</h2><form on:submit=move |e|{e.prevent_default();action("rule")}><div class="mail-inline"><label for="mail-local">{t("mail.routing.label_name")}</label><input id="mail-local" class="input" required placeholder=ts("mail.routing.name_ph") prop:value=move ||local.get() on:input=move |e|local.set(event_target_value(&e))/><span>{format!("@{zone_alias}")}</span><label for="mail-rule-action">{t("mail.routing.label_action")}</label><select id="mail-rule-action" class="select" prop:value=move ||rule_action.get() on:change=move |e|{rule_action.set(event_target_value(&e));destination.set(String::new());}><option value="forward">{ts("mail.routing.action_forward")}</option><option value="worker">{ts("mail.routing.action_worker")}</option><option value="drop">{ts("mail.routing.action_drop")}</option></select><Show when=move ||rule_action.get()=="forward"><label for="mail-forward">{t("mail.routing.label_forward_to")}</label><select id="mail-forward" class="select" required prop:value=move ||destination.get() on:change=move |e|destination.set(event_target_value(&e))><option value="">{ts("mail.routing.dest_ph")}</option>{move ||dests.get().and_then(|r|r.ok()).unwrap_or_default().into_iter().filter(|d|d["verified"].as_str().is_some()).map(|d|{let e=field(&d,"email");let ev=e.clone();view!{<option value=ev>{e}</option>}}).collect_view()}</select></Show><Show when=move ||rule_action.get()=="worker"><label for="mail-worker">{t("mail.routing.label_worker")}</label><select id="mail-worker" class="select" required prop:value=move ||destination.get() on:change=move |e|destination.set(event_target_value(&e))><option value="">{ts("mail.routing.worker_ph")}</option>{move ||workers.get().and_then(|r|r.ok()).unwrap_or_default().into_iter().filter_map(|w|w["id"].as_str().map(str::to_string)).map(|name|{let n=name.clone();view!{<option value=n>{name}</option>}}).collect_view()}</select><small>{t("mail.routing.worker_hint")}</small></Show><Show when=move ||rule_action.get()=="drop"><small>{t("mail.routing.drop_hint")}</small></Show><button class="btn btn--primary" disabled=move ||busy.get()>{t("mail.routing.btn_create")}</button></div></form><div class="mail-inline"><label for="mail-rule-search">{t("mail.routing.label_find")}</label><input id="mail-rule-search" class="input" type="search" placeholder=ts("mail.routing.find_ph") prop:value=move ||rule_search.get() on:input=move |event|rule_search.set(event_target_value(&event))/><label for="mail-rule-state">{t("mail.routing.label_status")}</label><select id="mail-rule-state" class="select" prop:value=move ||rule_state.get() on:change=move |event|rule_state.set(event_target_value(&event))><option value="">{ts("mail.routing.filter_all")}</option><option value="active">{ts("mail.routing.filter_active")}</option><option value="disabled">{ts("mail.routing.filter_disabled")}</option><option value="managed">{ts("mail.routing.filter_managed")}</option></select></div>
+                        <section class="panel"><div class="panel__body"><h2>{t("mail.routing.h2_addresses")}</h2><form on:submit=move |e|{e.prevent_default();action("rule")}><div class="mail-inline"><label for="mail-local">{t("mail.routing.label_name")}</label><input id="mail-local" class="input" required placeholder=ts("mail.routing.name_ph") prop:value=move ||local.get() on:input=move |e|local.set(event_target_value(&e))/><span>{format!("@{zone_alias}")}</span><label data-tour="mail.rule" for="mail-rule-action">{t("mail.routing.label_action")}</label><select id="mail-rule-action" class="select" prop:value=move ||rule_action.get() on:change=move |e|{rule_action.set(event_target_value(&e));destination.set(String::new());}><option value="forward">{ts("mail.routing.action_forward")}</option><option value="worker">{ts("mail.routing.action_worker")}</option><option value="drop">{ts("mail.routing.action_drop")}</option></select><Show when=move ||rule_action.get()=="forward"><label for="mail-forward">{t("mail.routing.label_forward_to")}</label><select id="mail-forward" class="select" required prop:value=move ||destination.get() on:change=move |e|destination.set(event_target_value(&e))><option value="">{ts("mail.routing.dest_ph")}</option>{move ||dests.get().and_then(|r|r.ok()).unwrap_or_default().into_iter().filter(|d|d["verified"].as_str().is_some()).map(|d|{let e=field(&d,"email");let ev=e.clone();view!{<option value=ev>{e}</option>}}).collect_view()}</select></Show><Show when=move ||rule_action.get()=="worker"><label for="mail-worker">{t("mail.routing.label_worker")}</label><select id="mail-worker" class="select" required prop:value=move ||destination.get() on:change=move |e|destination.set(event_target_value(&e))><option value="">{ts("mail.routing.worker_ph")}</option>{move ||workers.get().and_then(|r|r.ok()).unwrap_or_default().into_iter().filter_map(|w|w["id"].as_str().map(str::to_string)).map(|name|{let n=name.clone();view!{<option value=n>{name}</option>}}).collect_view()}</select><small>{t("mail.routing.worker_hint")}</small></Show><Show when=move ||rule_action.get()=="drop"><small>{t("mail.routing.drop_hint")}</small></Show><button class="btn btn--primary" disabled=move ||busy.get()>{t("mail.routing.btn_create")}</button></div></form><div class="mail-inline"><label for="mail-rule-search">{t("mail.routing.label_find")}</label><input id="mail-rule-search" class="input" type="search" placeholder=ts("mail.routing.find_ph") prop:value=move ||rule_search.get() on:input=move |event|rule_search.set(event_target_value(&event))/><label for="mail-rule-state">{t("mail.routing.label_status")}</label><select id="mail-rule-state" class="select" prop:value=move ||rule_state.get() on:change=move |event|rule_state.set(event_target_value(&event))><option value="">{ts("mail.routing.filter_all")}</option><option value="active">{ts("mail.routing.filter_active")}</option><option value="disabled">{ts("mail.routing.filter_disabled")}</option><option value="managed">{ts("mail.routing.filter_managed")}</option></select></div>
                             <Show when=move ||!status_ready><div class="mail-notice"><b>{t("mail.routing.notice_inactive_title")}</b><p>{t("mail.routing.notice_inactive_body")}</p><label class="check"><input type="checkbox" prop:checked=move ||activate_with_rule.get() on:change=move |event|activate_with_rule.set(event_target_checked(&event))/>{t("mail.routing.notice_activate_check")}</label></div></Show>
                             <Suspense fallback=||view!{<SkeletonRows n=3/>}>{move ||rules.get().map(|result|match result {
                                 Err(error)=>view!{<p role="alert">{error.text()}</p>}.into_any(),
@@ -344,7 +406,7 @@ pub fn MailPage() -> impl IntoView {
                         <MailRoutingSettings app=app zone=zone dests=dests/>
                     </Show>
                     <Show when=move ||tab.get()=="sending">
-                        <section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.sending.kicker")}</span><h2>{t("mail.sending.h2")}</h2><p>{t("mail.sending.p")}</p><form on:submit=move |e|{e.prevent_default();action("sending")}><label for="mail-send-domain">{t("mail.sending.label_domain")}</label><div class="mail-inline"><input id="mail-send-domain" class="input" required placeholder=zone_placeholder.clone() prop:value=move ||send_domain.get() on:input=move |e|send_domain.set(event_target_value(&e))/><button class="btn btn--primary" disabled=move ||busy.get()>{t("mail.sending.btn_setup")}</button></div></form><ul class="mail-list">{sending_send.clone().into_iter().map(|d|{let tag=field(&d,"tag");let tag_check=tag.clone();let return_path=field(&d,"return_path");let selector=field(&d,"dkim_selector");let suppressed=if d["drop_suppressed_recipients"]==true{ts("mail.sending.suppressed_drop")}else{ts("mail.sending.suppressed_reject")};view!{<li><span><b>{field(&d,"name")}</b><small>{tx!("mail.sending.dkim_summary", selector = selector, return_path = return_path)}</small><small>{tx!("mail.sending.suppressed", suppressed = suppressed)}</small></span><small>{if d["enabled"]==true{ts("mail.sending.state_enabled")}else{ts("mail.sending.state_pending")}}</small><Show when=move ||tag_check!="—"><MailSendingRemove app=app zone=zone state=state tag=tag.clone()/></Show></li>}}).collect_view()}</ul></div></section>
+                        <section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.sending.kicker")}</span><h2>{t("mail.sending.h2")}</h2><p>{t("mail.sending.p")}</p><form on:submit=move |e|{e.prevent_default();action("sending")}><label data-tour="mail.sending-domain" for="mail-send-domain">{t("mail.sending.label_domain")}</label><div class="mail-inline"><input id="mail-send-domain" class="input" required placeholder=zone_placeholder.clone() prop:value=move ||send_domain.get() on:input=move |e|send_domain.set(event_target_value(&e))/><button class="btn btn--primary" disabled=move ||busy.get()>{t("mail.sending.btn_setup")}</button></div></form><ul class="mail-list">{sending_send.clone().into_iter().map(|d|{let tag=field(&d,"tag");let tag_check=tag.clone();let return_path=field(&d,"return_path");let selector=field(&d,"dkim_selector");let suppressed=if d["drop_suppressed_recipients"]==true{ts("mail.sending.suppressed_drop")}else{ts("mail.sending.suppressed_reject")};view!{<li><span><b>{field(&d,"name")}</b><small>{tx!("mail.sending.dkim_summary", selector = selector, return_path = return_path)}</small><small>{tx!("mail.sending.suppressed", suppressed = suppressed)}</small></span><small>{if d["enabled"]==true{ts("mail.sending.state_enabled")}else{ts("mail.sending.state_pending")}}</small><Show when=move ||tag_check!="—"><MailSendingRemove app=app zone=zone state=state tag=tag.clone()/></Show></li>}}).collect_view()}</ul></div></section>
                         <MailSendingPreferences app=app zone=zone state=state domains=sending_send.clone()/>
                         <MailSendingDns app=app zone=zone domains=sending_send.clone()/>
                         <MailComposer app=app zone=zone domains=sending_send.clone()/>
@@ -360,6 +422,7 @@ pub fn MailPage() -> impl IntoView {
 
 #[component]
 fn MailComposer(app: Ap, zone: RwSignal<String>, domains: Vec<Value>) -> impl IntoView {
+    let guidance = crate::onboarding::Tracker::new(app);
     let from_local = RwSignal::new(String::new());
     let from_domain = RwSignal::new(String::new());
     let to = RwSignal::new(String::new());
@@ -403,7 +466,17 @@ fn MailComposer(app: Ap, zone: RwSignal<String>, domains: Vec<Value>) -> impl In
         };
         let c = app.ctx();
         leptos::task::spawn_local(async move {
-            match mail_send(c, input).await {
+            match guidance
+                .capture_for(&c.account)
+                .observe("mail.accepted", mail_send(c, input), |value| {
+                    crate::onboarding::confirmed(
+                        value["message_id"].as_str().is_some()
+                            || value["queued"].as_array().is_some_and(|v| !v.is_empty())
+                            || value["delivered"].as_array().is_some_and(|v| !v.is_empty()),
+                    )
+                })
+                .await
+            {
                 Ok(v) => {
                     outcome.set(tx!(
                         "mail.compose.result",
@@ -430,7 +503,7 @@ fn MailComposer(app: Ap, zone: RwSignal<String>, domains: Vec<Value>) -> impl In
         .map(|domain| field(domain, "name"))
         .collect::<Vec<_>>();
     let domain_options = enabled_domains.clone();
-    view! {<section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.compose.kicker")}</span><h2>{t("mail.compose.h2")}</h2><p>{t("mail.compose.p")}</p>
+    view! {<section data-tour="mail.composer" class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.compose.kicker")}</span><h2>{t("mail.compose.h2")}</h2><p>{t("mail.compose.p")}</p>
         <form on:submit=submit class="mail-compose">
             <label for="mail-from-local">{t("mail.compose.label_from")}</label><div class="mail-sender"><input id="mail-from-local" class="input" required maxlength="64" prop:value=move ||from_local.get() on:input=move |event|from_local.set(event_target_value(&event)) placeholder="notifications"/><span>"@"</span><select id="mail-from-domain" class="select" required prop:value=move ||from_domain.get() on:change=move |event|from_domain.set(event_target_value(&event))><option value="">{ts("mail.compose.domain_ph")}</option>{domain_options.into_iter().map(|domain|{let d=domain.clone();view!{<option value=domain>{d}</option>}}).collect_view()}</select></div>
             <small>{tx!("mail.compose.enabled_domains", domains = enabled_domains.join(", "))}</small>
@@ -458,7 +531,7 @@ fn MailRoutingSettings(
     let workers = Resource::new(move || app.ctx(), |c| mail_workers(c));
     let rule = Resource::new(
         move || (app.ctx(), zone.get()),
-        |(c, z)| async move {
+        move |(c, z)| async move {
             if z.is_empty() {
                 Ok(Value::Null)
             } else {
@@ -589,7 +662,7 @@ fn MailDiagnostics(app: Ap, zone: RwSignal<String>) -> impl IntoView {
     let requested = RwSignal::new(false);
     let report = Resource::new(
         move || (app.ctx(), zone.get(), requested.get()),
-        |(c, z, enabled)| async move {
+        move |(c, z, enabled)| async move {
             if !enabled || z.is_empty() {
                 Ok(Value::Null)
             } else {
@@ -646,7 +719,7 @@ fn MailCredentials(app: Ap) -> impl IntoView {
     let token_scope = app.with_value(|ctx| ctx.optional_scopes_granted || ctx.dev_fixture);
     let tokens = Resource::new(
         move || (app.ctx(), token_scope),
-        |(c, enabled)| async move {
+        move |(c, enabled)| async move {
             if enabled {
                 mail_token_inventory(c).await
             } else {
@@ -727,7 +800,7 @@ fn MailCredentials(app: Ap) -> impl IntoView {
             busy.set(false);
         });
     };
-    view! {<section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.creds.kicker")}</span><h2>{t("mail.creds.h2")}</h2><p>{t("mail.creds.p")}</p>
+    view! {<section data-tour="mail.integrations" class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.creds.kicker")}</span><h2>{t("mail.creds.h2")}</h2><p>{t("mail.creds.p")}</p>
         <Show when=move ||!token_scope><div class="mail-notice"><b>{t("mail.creds.notice_title")}</b><p>{t("mail.creds.notice_body")}</p><a class="btn btn--secondary" href="/auth/login?access=mail" rel="external">{t("mail.creds.btn_reconnect")}</a></div></Show>
         <Show when=move ||token_scope>
         <Suspense fallback=||view!{<SkeletonRows n=2/>}>
@@ -801,7 +874,7 @@ fn MailSendingDns(app: Ap, zone: RwSignal<String>, domains: Vec<Value>) -> impl 
     let selected = RwSignal::new(String::new());
     let records = Resource::new(
         move || (app.ctx(), zone.get(), selected.get()),
-        |(c, z, tag)| async move {
+        move |(c, z, tag)| async move {
             if z.is_empty() || tag.is_empty() {
                 Ok(Value::Null)
             } else {
@@ -809,7 +882,7 @@ fn MailSendingDns(app: Ap, zone: RwSignal<String>, domains: Vec<Value>) -> impl 
             }
         },
     );
-    view! {<section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.dns.kicker")}</span><h2>{t("mail.dns.h2")}</h2><p>{t("mail.dns.p")}</p>
+    view! {<section data-tour="mail.sending-dns" class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.dns.kicker")}</span><h2>{t("mail.dns.h2")}</h2><p>{t("mail.dns.p")}</p>
         <label for="mail-dns-domain">{t("mail.dns.label_domain")}</label><select id="mail-dns-domain" class="select" prop:value=move ||selected.get() on:change=move |e|selected.set(event_target_value(&e))><option value="">{ts("mail.dns.domain_ph")}</option>{domains.into_iter().filter_map(|d|{let tag=d["tag"].as_str()?.to_string();let name=field(&d,"name");Some(view!{<option value=tag>{name}</option>})}).collect_view()}</select>
         <button type="button" class="btn btn--ghost" on:click=move |_|records.refetch()>{t("mail.dns.btn_refresh")}</button>
         <Suspense fallback=||view!{<SkeletonRows n=3/>}>{move ||records.get().map(|result|match result{
@@ -973,7 +1046,7 @@ fn MailRoutingDeactivate(
             busy.set(false);
         });
     };
-    view! {<div class="mail-danger"><Show when=move ||!confirm.get()><button type="button" class="btn btn--ghost" on:click=move |_|confirm.set(true)>{t("mail.routing.btn_disable")}</button></Show><Show when=move ||confirm.get()><p>{t("mail.routing.disable_body")}</p><button type="button" class="btn btn--danger" disabled=move ||busy.get() on:click=remove>{t("mail.routing.btn_confirm_disable")}</button><button type="button" class="btn btn--ghost" on:click=move |_|confirm.set(false)>{t("mail.routing.btn_cancel")}</button></Show><Show when=move ||!message.get().is_empty()><small role="alert">{move ||message.get()}</small></Show></div>}
+    view! {<div data-tour="mail.routing-dns" class="mail-danger"><Show when=move ||!confirm.get()><button type="button" class="btn btn--ghost" on:click=move |_|confirm.set(true)>{t("mail.routing.btn_disable")}</button></Show><Show when=move ||confirm.get()><p>{t("mail.routing.disable_body")}</p><button type="button" class="btn btn--danger" disabled=move ||busy.get() on:click=remove>{t("mail.routing.btn_confirm_disable")}</button><button type="button" class="btn btn--ghost" on:click=move |_|confirm.set(false)>{t("mail.routing.btn_cancel")}</button></Show><Show when=move ||!message.get().is_empty()><small role="alert">{move ||message.get()}</small></Show></div>}
 }
 
 #[component]
@@ -1016,7 +1089,7 @@ fn MailActivity(app: Ap, zone: RwSignal<String>) -> impl IntoView {
     let verified_only = RwSignal::new(false);
     let rows = Resource::new(
         move || (app.ctx(), zone.get(), kind.get(), days.get()),
-        |(c, z, k, d)| async move {
+        move |(c, z, k, d)| async move {
             if z.is_empty() {
                 Ok(vec![])
             } else {
@@ -1026,7 +1099,7 @@ fn MailActivity(app: Ap, zone: RwSignal<String>) -> impl IntoView {
     );
     let metrics = Resource::new(
         move || (app.ctx(), zone.get(), kind.get(), days.get()),
-        |(c, z, k, d)| async move {
+        move |(c, z, k, d)| async move {
             if z.is_empty() {
                 Ok(vec![])
             } else {

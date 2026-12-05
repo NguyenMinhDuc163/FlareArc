@@ -11,6 +11,7 @@ mod drive;
 mod login;
 mod mail;
 mod mcp;
+mod onboarding;
 mod overview;
 mod remote_access;
 mod rules;
@@ -24,6 +25,7 @@ mod srv_remote;
 mod srv_tunnels;
 mod ssh;
 mod tunnels;
+mod workspace;
 
 use super::Entries;
 
@@ -33,8 +35,10 @@ pub const ALL: &[Entries] = &[
     databases::ENTRIES,
     login::ENTRIES,
     overview::ENTRIES,
+    onboarding::ENTRIES,
     mcp::ENTRIES,
     tunnels::ENTRIES,
+    workspace::ENTRIES,
     access::ENTRIES,
     dns::ENTRIES,
     drive::ENTRIES,

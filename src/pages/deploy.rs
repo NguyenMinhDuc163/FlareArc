@@ -30,8 +30,42 @@ fn step_detail(d: &str) -> String {
 #[component]
 pub fn QuickDeployPage() -> impl IntoView {
     let app = use_ap();
-    let zones = Resource::new(move || app.ctx(), |c| list_zones(c));
-    let tunnels = Resource::new(move || app.ctx(), |c| list_tunnels(c));
+    let guidance = crate::onboarding::Tracker::new(app);
+    let zones = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("zones.available", list_zones(c), |value| {
+                    if value.iter().any(|z| z.status == "active") {
+                        crate::onboarding::state::TaskState::Satisfied
+                    } else {
+                        crate::onboarding::state::TaskState::Domain
+                    }
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
+        .iter()
+        .any(|v| v.status == "active")
+    {
+        crate::onboarding::state::TaskState::Satisfied
+    } else {
+        crate::onboarding::state::TaskState::Domain
+    });
+    let tunnels = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("tunnels.exists", list_tunnels(c), |value| {
+                    crate::onboarding::confirmed(!value.is_empty())
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, tunnels, "tunnels.exists", |value| {
+        crate::onboarding::confirmed(!value.is_empty())
+    });
     let lookups = Resource::new(move || app.ctx(), |c| access_options(c));
     let zone = RwSignal::new(String::new());
 
@@ -178,7 +212,16 @@ pub fn QuickDeployPage() -> impl IntoView {
                             run(
                                 app,
                                 busy,
-                                async move { quick_deploy(c, i).await },
+                                async move {
+                                    guidance
+                                        .capture_for(&c.account)
+                                        .observe(
+                                            "publish.configured",
+                                            quick_deploy(c, i),
+                                            |value| crate::onboarding::confirmed(value.ok),
+                                        )
+                                        .await
+                                },
                                 move |r| {
                                     if r.ok {
                                         app.ok(&ts("deploy.deployed"));
@@ -215,7 +258,7 @@ pub fn QuickDeployPage() -> impl IntoView {
             <form class="panel panel__body stack" style="gap:var(--s-5)" on:submit=deploy>
                 <div class="form-grid">
                     <Field label=t("deploy.service")><input class="input" placeholder="Grafana" maxlength="64" prop:value=move || service.get() on:input=move |e| service.set(event_target_value(&e)) autocomplete="off"/></Field>
-                    <Field label=t("deploy.tunnel")>
+                    <Field tour="publish.tunnel" label=t("deploy.tunnel")>
                         <Suspense>{move || tunnels.get().map(|r| match r {
                             Ok(list) => view! { <select class="select" prop:value=move || tunnel.get() on:change=move |e| tunnel.set(event_target_value(&e))>
                                 <option value="new" selected=move || tunnel.get() == "new">{t("deploy.tunnel_new")}</option>
@@ -225,13 +268,13 @@ pub fn QuickDeployPage() -> impl IntoView {
                         })}</Suspense>
                     </Field>
                     <Show when=move || tunnel.get() == "new"><Field label=t("deploy.new_tunnel") class="span-2"><input class="input" maxlength="100" placeholder="home-lab" prop:value=move || new_name.get() on:input=move |e| new_name.set(event_target_value(&e)) autocomplete="off"/></Field></Show>
-                    <Field label=t("deploy.hostname") hint=t("deploy.hostname_hint") class="span-2">
+                    <Field tour="publish.hostname" label=t("deploy.hostname") hint=t("deploy.hostname_hint") class="span-2">
                         <input class="input" placeholder="grafana.example.com" prop:value=move || host.get() on:input=move |e| host.set(event_target_value(&e)) autocomplete="off" spellcheck="false"/>
                         <ZoneHint hostname=Signal::derive(hostname) selected=zone auto=true/>
                     </Field>
                     <Field label=t("deploy.protocol")><select class="select" prop:value=move || protocol.get() on:change=move |e| { let p = event_target_value(&e); origin_port.set(match p.as_str() { "https" => "443", "ssh" => "22", "rdp" => "3389", "vnc" => "5900", "http" => "80", _ => "" }.into()); if !matches!(p.as_str(), "ssh" | "vnc") { browser.set(false); } protocol.set(p); }>
                         {ingress::PROTOCOLS.iter().map(|p| view! { <option value=*p selected=move || protocol.get() == *p>{p.to_uppercase()}</option> }).collect_view()}</select></Field>
-                    <Field label=t("deploy.origin_host")><input class="input" prop:value=move || origin_host.get() on:input=move |e| origin_host.set(event_target_value(&e)) autocomplete="off"/></Field>
+                    <Field tour="publish.origin" label=t("deploy.origin_host")><input class="input" prop:value=move || origin_host.get() on:input=move |e| origin_host.set(event_target_value(&e)) autocomplete="off"/></Field>
                     <Field label=t("deploy.origin_port")><input class="input" inputmode="numeric" prop:value=move || origin_port.get() on:input=move |e| origin_port.set(event_target_value(&e))/></Field>
                     <Show when=move || protocol.get() == "https"><label class="check" style="align-self:end;height:40px"><input type="checkbox" prop:checked=move || no_tls.get() on:change=move |e| no_tls.set(event_target_checked(&e))/>{t("deploy.self_signed")}</label></Show>
                 </div>
@@ -240,7 +283,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                     <label class="check"><input type="checkbox" prop:checked=move || protect.get() on:change=move |e| protect.set(event_target_checked(&e))/><b style="font-weight:500">{t("deploy.protect")}</b></label>
                     <Show when=move || protect.get() fallback=|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{t("deploy.public_warn")}</div></div> }>
                         <div class="form-grid">
-                            <Field label=t("deploy.emails") hint=t("deploy.emails_hint")><textarea class="textarea" rows="3" prop:value=move || emails.get() on:input=move |e| emails.set(event_target_value(&e))></textarea></Field>
+                            <Field tour="publish.access" label=t("deploy.emails") hint=t("deploy.emails_hint")><textarea class="textarea" rows="3" prop:value=move || emails.get() on:input=move |e| emails.set(event_target_value(&e))></textarea></Field>
                             <Field label=t("deploy.domains") hint=t("deploy.domains_hint")><textarea class="textarea" rows="3" prop:value=move || domains.get() on:input=move |e| domains.set(event_target_value(&e))></textarea></Field>
                             <Field label=t("deploy.policies") class="span-2">
                                 <Suspense>{move || lookups.get().map(|r| match r.unwrap_or_default().policies {
@@ -258,7 +301,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&status.get())}</p>
                 <div class="actions">
                     <button class="btn btn--primary btn--xl" type="submit" class:is-busy=move || busy.get() || checking.get() disabled=move || busy.get() || checking.get()><Icon name="rocket"/>{t("deploy.deploy")}</button>
-                    <button class="btn btn--secondary btn--xl" type="button" disabled=move || busy.get() || checking.get() on:click=move |_| run_checks(false)><Icon name="shield" small=true/>{t("deploy.run_checks")}</button>
+                    <button data-tour="publish.preflight" class="btn btn--secondary btn--xl" type="button" disabled=move || busy.get() || checking.get() on:click=move |_| run_checks(false)><Icon name="shield" small=true/>{t("deploy.run_checks")}</button>
                 </div>
             </form>
 
@@ -266,7 +309,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                 <section class="panel" aria-labelledby="dp-plan"><div class="panel__head"><h2 id="dp-plan">{t("deploy.plan")}</h2></div>
                     <div class="panel__body"><ul class="preview-list">{move || preview().into_iter().map(|(t, s)| view! { <li><span class="tag">{t}</span><span style="overflow-wrap:anywhere">{s}</span></li> }).collect_view()}</ul>
                     {move || problem().map(|p| view! { <p class="muted" style="margin-top:var(--s-4);font-size:14px">{srv(&p)}</p> })}</div></section>
-                {move || pre.get().map(|p| view! { <section class="panel panel__body" aria-label=t("deploy.preflight_aria")><PreflightView result=p/></section> })}
+                {move || pre.get().map(|p| view! { <section data-tour="publish.preflight" class="panel panel__body" aria-label=t("deploy.preflight_aria")><PreflightView result=p/></section> })}
                 {move || report.get().map(|r| view! { <ReportView r/> })}
             </aside>
         </div>
@@ -280,7 +323,7 @@ fn ReportView(r: DeployReport) -> impl IntoView {
     let tunnel_id = r.tunnel_id.clone();
     let created = r.tunnel_created;
     view! {
-        <section class="panel" aria-labelledby="dp-result"><div class="panel__head"><h2 id="dp-result">{t("deploy.result")}</h2><Badge tone=if r.ok { "ok" } else { "bad" } text=if r.ok { t("deploy.badge_ok") } else { t("deploy.badge_stopped") }/></div>
+        <section data-tour="publish.report" class="panel" aria-labelledby="dp-result"><div class="panel__head"><h2 id="dp-result">{t("deploy.result")}</h2><Badge tone=if r.ok { "ok" } else { "bad" } text=if r.ok { t("deploy.badge_ok") } else { t("deploy.badge_stopped") }/></div>
             <div class="panel__body stack">
                 <div class="steps">{r.steps.iter().map(|s| { let cls = match s.status { StepStatus::Done => "step step--done", StepStatus::Failed => "step step--failed", _ => "step" }; let mark = match s.status { StepStatus::Done => "✓", StepStatus::Failed => "!", StepStatus::Skipped => "–", StepStatus::Pending => "·" }; view! {
                     <div class=cls><span class="step__mark">{mark}</span><div><b>{srv(&s.label)}</b><span>{step_detail(&s.detail)}</span>{s.resource_id.clone().map(|id| view! { <div class="cell-sub">{id}</div> })}</div></div> }}).collect_view()}</div>

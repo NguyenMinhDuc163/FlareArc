@@ -118,7 +118,29 @@ fn dest(r: &RedirectRule) -> String {
 #[component]
 pub fn RulesPage() -> impl IntoView {
     let app = use_ap();
-    let zones = Resource::new(move || app.ctx(), |c| list_zones(c));
+    let guidance = crate::onboarding::Tracker::new(app);
+    let zones = Resource::new(
+        move || app.ctx(),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("zones.available", list_zones(c), |value| {
+                    if value.iter().any(|z| z.status == "active") {
+                        crate::onboarding::state::TaskState::Satisfied
+                    } else {
+                        crate::onboarding::state::TaskState::Domain
+                    }
+                })
+        },
+    );
+    crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
+        .iter()
+        .any(|v| v.status == "active")
+    {
+        crate::onboarding::state::TaskState::Satisfied
+    } else {
+        crate::onboarding::state::TaskState::Domain
+    });
     let zone = RwSignal::new(String::new());
     default_zone(zone, zones);
     let rules = Resource::new(
@@ -127,9 +149,17 @@ pub fn RulesPage() -> impl IntoView {
             if z.is_empty() {
                 return Ok(RedirectList::default());
             }
-            redirects_list(c, z).await
+            guidance
+                .capture_for(&c.account)
+                .observe("rules.enabled", redirects_list(c, z), |value| {
+                    crate::onboarding::confirmed(value.rules.iter().any(|r| r.enabled))
+                })
+                .await
         },
     );
+    crate::guidance_snapshot!(guidance, rules, "rules.enabled", |value| {
+        crate::onboarding::confirmed(value.rules.iter().any(|v| v.enabled))
+    });
     let open = RwSignal::new(false);
     let draft = RwSignal::new(blank());
     let busy = RwSignal::new(false);
@@ -196,8 +226,22 @@ pub fn RulesPage() -> impl IntoView {
         busy.set(true);
         leptos::task::spawn_local(async move {
             let r = match id {
-                Some(id) => redirect_update(c, z, id, input).await,
-                None => redirect_create(c, z, input).await,
+                Some(id) => {
+                    guidance
+                        .capture_for(&c.account)
+                        .observe("rules.enabled", redirect_update(c, z, id, input), |value| {
+                            crate::onboarding::confirmed(value.rules.iter().any(|r| r.enabled))
+                        })
+                        .await
+                }
+                None => {
+                    guidance
+                        .capture_for(&c.account)
+                        .observe("rules.enabled", redirect_create(c, z, input), |value| {
+                            crate::onboarding::confirmed(value.rules.iter().any(|r| r.enabled))
+                        })
+                        .await
+                }
             };
             match r {
                 Ok(_) => {
@@ -282,7 +326,7 @@ pub fn RulesPage() -> impl IntoView {
         <Title text=move || format!("{} | FlareArc", ts("rules.title"))/>
         <PageHead title=t("rules.title") sub=t("rules.sub")>
             <ZonePicker zone zones/>
-            <button class="btn btn--primary" disabled=move || zone.get().is_empty() on:click=move |_| { status.set(String::new()); sample.set(String::new()); dns_note.set(String::new()); draft.set(blank()); open.set(true); }><Icon name="plus" small=true/>{t("rules.new")}</button>
+            <button data-tour="rules.create" class="btn btn--primary" disabled=move || zone.get().is_empty() on:click=move |_| { status.set(String::new()); sample.set(String::new()); dns_note.set(String::new()); draft.set(blank()); open.set(true); }><Icon name="plus" small=true/>{t("rules.new")}</button>
         </PageHead>
         <section class="panel" aria-label=t("rules.aria")>
             {load(rules, 5, move |list| if list.rules.is_empty() {
@@ -316,13 +360,13 @@ pub fn RulesPage() -> impl IntoView {
                     <div class="stack" style="gap:var(--s-4)">
                         <div class="inline-note"><Icon name="info"/><div>{t("rules.adv_note")}</div></div>
                         <Field label=t("rules.f_name")><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.adv_name.clone()) on:input=move |e| draft.update(|d| d.adv_name = event_target_value(&e))/></Field>
-                        <Field label=t("rules.f_when") hint=t("rules.f_when_hint")><textarea class="textarea input--mono" rows="4" prop:value=move || draft.with(|d| d.expression.clone()) on:input=move |e| draft.update(|d| d.expression = event_target_value(&e))></textarea></Field>
+                        <Field tour="rules.source" label=t("rules.f_when") hint=t("rules.f_when_hint")><textarea class="textarea input--mono" rows="4" prop:value=move || draft.with(|d| d.expression.clone()) on:input=move |e| draft.update(|d| d.expression = event_target_value(&e))></textarea></Field>
                         <div class="form-grid">
                             <Field label=t("rules.f_dest_type")><select class="select" prop:value=move || if draft.with(|d| d.dynamic) { "dynamic" } else { "static" } on:change=move |e| draft.update(|d| d.dynamic = event_target_value(&e) == "dynamic")>
                                 <option value="static" selected=move || !draft.with(|d| d.dynamic)>{t("rules.dest_static")}</option><option value="dynamic" selected=move || draft.with(|d| d.dynamic)>{t("rules.dest_dyn")}</option></select></Field>
                             <Field label=t("rules.f_status")><select class="select" prop:value=move || draft.with(|d| d.adv_status.to_string()) on:change=move |e| draft.update(|d| d.adv_status = event_target_value(&e).parse().unwrap_or(301))>
                                 {redirect::STATUS_CODES.iter().map(|c| view! { <option value=c.to_string() selected=move || draft.with(|d| d.adv_status == *c)>{*c}</option> }).collect_view()}</select></Field>
-                            <Field label=t("rules.f_dest_adv") class="span-2"><input class="input input--mono" prop:value=move || draft.with(|d| d.target.clone()) on:input=move |e| draft.update(|d| d.target = event_target_value(&e))/></Field>
+                            <Field tour="rules.destination" label=t("rules.f_dest_adv") class="span-2"><input class="input input--mono" prop:value=move || draft.with(|d| d.target.clone()) on:input=move |e| draft.update(|d| d.target = event_target_value(&e))/></Field>
                             <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.adv_preserve_query) on:change=move |e| draft.update(|d| d.adv_preserve_query = event_target_checked(&e))/>{t("rules.keep_query")}</label>
                             <label class="check"><input type="checkbox" prop:checked=move || draft.with(|d| d.adv_enabled) on:change=move |e| draft.update(|d| d.adv_enabled = event_target_checked(&e))/>{t("common.enabled")}</label>
                         </div>
@@ -330,7 +374,7 @@ pub fn RulesPage() -> impl IntoView {
                 }>
                     <div class="form-grid">
                         <Field label=t("rules.f_name") class="span-2"><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.simple.description.clone()) on:input=move |e| draft.update(|d| d.simple.description = event_target_value(&e))/></Field>
-                        <Field label=t("rules.f_host") hint=t("rules.f_host_hint")><input class="input" placeholder="old.example.com" prop:value=move || draft.with(|d| d.simple.host.clone()) on:input=move |e| draft.update(|d| d.simple.host = event_target_value(&e)) on:blur=move |_| check_dns() autocomplete="off"/>
+                        <Field tour="rules.source" label=t("rules.f_host") hint=t("rules.f_host_hint")><input class="input" placeholder="old.example.com" prop:value=move || draft.with(|d| d.simple.host.clone()) on:input=move |e| draft.update(|d| d.simple.host = event_target_value(&e)) on:blur=move |_| check_dns() autocomplete="off"/>
                             <ZoneHint hostname=Signal::derive(move || draft.with(|d| if d.advanced { String::new() } else { d.simple.host.clone() })) selected=zone/></Field>
                         <Field label=t("rules.f_path")>
                             <div class="row" style="flex-wrap:nowrap">
@@ -339,7 +383,7 @@ pub fn RulesPage() -> impl IntoView {
                                 <input class="input input--mono" placeholder="/blog" disabled=move || draft.with(|d| d.simple.path_match == PathMatch::Any) prop:value=move || draft.with(|d| d.simple.path.clone()) on:input=move |e| draft.update(|d| d.simple.path = event_target_value(&e))/>
                             </div>
                         </Field>
-                        <Field label=t("rules.f_dest_url") class="span-2"><input class="input input--mono" placeholder="https://new.example.com" prop:value=move || draft.with(|d| d.simple.target_url.clone()) on:input=move |e| draft.update(|d| d.simple.target_url = event_target_value(&e)) autocomplete="off"/></Field>
+                        <Field tour="rules.destination" label=t("rules.f_dest_url") class="span-2"><input class="input input--mono" placeholder="https://new.example.com" prop:value=move || draft.with(|d| d.simple.target_url.clone()) on:input=move |e| draft.update(|d| d.simple.target_url = event_target_value(&e)) autocomplete="off"/></Field>
                         <Field label=t("rules.f_status")><select class="select" prop:value=move || draft.with(|d| d.simple.status_code.to_string()) on:change=move |e| draft.update(|d| d.simple.status_code = event_target_value(&e).parse().unwrap_or(301))>
                             {redirect::STATUS_CODES.iter().map(|c| view! { <option value=c.to_string() selected=move || draft.with(|d| d.simple.status_code == *c)>{move || ts(match c { 301 => "rules.st_301", 302 => "rules.st_302", 307 => "rules.st_307", _ => "rules.st_308" })}</option> }).collect_view()}</select></Field>
                         <div class="stack" style="gap:var(--s-2);justify-content:flex-end">

@@ -4,6 +4,10 @@
 
 Hướng dẫn này mô tả các màn hình và luồng hiện có trong source. Quyền OAuth, trạng thái kích hoạt sản phẩm và gói Cloudflare quyết định thao tác nào dùng được trên account của bạn. Tên nút có thể thay đổi theo ngôn ngữ đang chọn.
 
+## Hướng dẫn theo công việc
+
+Overview có Getting Started và checklist tùy chọn. Mở **Help / Trợ giúp** từ thanh điều hướng, hoặc **Guide / Hướng dẫn** trên màn hình để tìm và chủ động mở hướng dẫn. Không có tour tự bật sau login. Có thể bỏ qua, tạm dừng, xem lại hoặc tắt lời mời trong Settings. Hướng dẫn không tự lưu form, tạo tài nguyên, gửi mail, chạy SQL/lệnh hoặc xin thêm quyền OAuth. Xem [Guided Experience và checklist E2E](ONBOARDING.md).
+
 ## Chọn màn hình theo công việc
 
 | Công việc | Màn hình | Đường dẫn |
@@ -11,7 +15,7 @@ Hướng dẫn này mô tả các màn hình và luồng hiện có trong source
 | Xem tổng quan tài nguyên/kết nối | Overview | `/` |
 | Deploy website từ Git, xem Pages/Workers builds | [Pages](#pages) | `/pages` |
 | Viết và deploy API/function JavaScript | [Workers](#workers-studio) | `/workers` |
-| Xuất bản dịch vụ đang chạy trên máy của bạn | [Publish / Xuất bản](#tunnels-và-publish) | `/publish` |
+| Xuất bản dịch vụ đang chạy trên máy của bạn | [Quick Connect / Kết nối nhanh](#tunnels-và-kết-nối-nhanh) | `/publish` |
 | Quản lý tunnel, connector, ingress, mạng riêng | [Tunnels](#tunnels-và-publish) | `/tunnels` |
 | Cấu hình RDP, SSH, VNC | [Remote Access](#remote-access-và-ssh) | `/remote-access` |
 | Mở terminal cho đích được operator cho phép | [SSH](#remote-access-và-ssh) | `/ssh` |
@@ -108,11 +112,11 @@ Nhận mail: chọn zone → thêm destination → xác minh destination qua ema
 
 Routing không tự cho quyền Email Sending. Một yêu cầu gửi được chấp nhận chưa có nghĩa thư đã được giao; kiểm tra kết quả trong Activity nếu provider cung cấp. Token cấp cho ứng dụng ngoài là credential riêng; copy khi được tạo và quản lý hạn dùng/thu hồi. Nếu account/OAuth không đủ điều kiện cấp token hoặc gửi, UI hướng sang Cloudflare Dashboard.
 
-## Tunnels và Publish
+## Tunnels và Kết nối nhanh
 
 **Tunnels** phù hợp khi cần quản lý connector và ingress lâu dài: tạo/đổi tên/xóa tunnel, xem connector, lấy lệnh cài cloudflared, quản lý published hostname và private CIDR/VNET. DNS CNAME liên quan được nhận diện; tunnel dùng local config không được sửa ingress từ xa.
 
-**Publish** là Quick Deploy cho một origin đã chạy:
+**Kết nối nhanh (Quick Connect)** là quy trình thiết lập cho một origin đã chạy:
 
 1. Chọn hoặc tạo tunnel, nhập hostname và origin.
 2. Chọn Access nếu cần bảo vệ truy cập.
@@ -141,7 +145,7 @@ Nhận diện zone chỉ là thao tác đọc khi nhập hostname; server kiểm
 
 Operator bật `MCP_ENABLED=true` và restart. Sau đó vào **MCP Server**, tạo grant với account/zone/tool groups/thời hạn cần thiết, rồi dùng tab Integrations để lấy cấu hình client hiện có.
 
-Read-only là mặc định. Với mutation được hỗ trợ: client tạo plan → người dùng duyệt trên web → client apply một lần. Grant/plan có TTL và có thể thu hồi. Networking, DNS, Access, redirects, Publish qua tunnel và Remote Access có các tool đọc và mutation theo quyền được cấp.
+Read-only là mặc định. Với mutation được hỗ trợ: client tạo plan → người dùng duyệt trên web → client apply một lần. Grant/plan có TTL và có thể thu hồi. Networking, DNS, Access, redirects, Kết nối nhanh qua tunnel và Remote Access có các tool đọc và mutation theo quyền được cấp.
 
 MCP có tổng cộng 39 tool; client chỉ thấy những tool phù hợp với grant. Năm nhóm đọc bổ sung phải được người dùng chọn riêng khi cấp quyền; grant cũ không tự nhận quyền mới:
 

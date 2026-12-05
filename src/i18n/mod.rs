@@ -4,6 +4,8 @@
 //! * Every visible string lives in `locales/<lang>/<area>.rs` as a `(key, text)` pair. The English
 //!   catalogue is the source of truth: a missing key in another language falls back to English,
 //!   and a key missing everywhere renders as the key itself (so gaps are visible, never blank).
+//! * The lazily loaded Workers Studio uses an explicit authored-UI catalogue in
+//!   `js/workers-locales.js`, following the same `<html lang>` without remounting the editor.
 //! * The active language is a signal in an [`I18n`] context. Call [`t`], [`tf`], [`tn`] (or the
 //!   `tx!` / `tp!` macros) inside a view closure or as a view child and the text updates the
 //!   moment the language changes. No reload.
