@@ -4,6 +4,7 @@ use super::{access, dns, id_arg, s, tunnels};
 use crate::logic::remote_access as logic;
 use crate::model::*;
 use crate::server::guard::Guard;
+use futures_util::stream::{self, StreamExt};
 use ipnet::IpNet;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -917,6 +918,18 @@ pub async fn deploy(g: &Guard, input: RemoteAccessInput) -> Result<RemoteAccessR
 pub async fn list(g: &Guard) -> Result<Vec<RemoteDevice>, AppError> {
     let (tuns, apps, targets, routes, _vnets) = raw_inventory(g).await?;
     let mut groups: BTreeMap<String, RemoteDevice> = BTreeMap::new();
+    let services = if apps.iter().any(|app| {
+        !raw_domain(app).is_empty()
+            && (logic::parse_marker(&s(app, "name").unwrap_or_default()).is_some()
+                || matches!(
+                    s(app, "type").as_deref(),
+                    Some("self_hosted" | "ssh" | "vnc")
+                ))
+    }) {
+        tunnel_services(g, &tuns).await
+    } else {
+        HashMap::new()
+    };
     let tunmap: HashMap<String, Tunnel> = tuns.into_iter().map(|t| (t.id.clone(), t)).collect();
     for app in apps {
         let name = s(&app, "name").unwrap_or_default();
@@ -941,7 +954,7 @@ pub async fn list(g: &Guard) -> Result<Vec<RemoteDevice>, AppError> {
         if host.is_empty() {
             continue;
         }
-        let discovered = find_tunnel_service_for_host(g, &tunmap, &host).await;
+        let discovered = services.get(&host).cloned();
         if code == "unknown" && s(&app, "type").as_deref() == Some("self_hosted") {
             code = match discovered.as_ref().map(|(_, service)| service.as_str()) {
                 Some(service) if service.starts_with("rdp://") => "rdp-native",
@@ -1153,23 +1166,28 @@ pub async fn edit_input(g: &Guard, group: &str) -> Result<RemoteAccessInput, App
     })
 }
 
-async fn find_tunnel_service_for_host(
-    g: &Guard,
-    tuns: &HashMap<String, Tunnel>,
-    host: &str,
-) -> Option<(String, String)> {
-    for id in tuns.keys() {
-        if let Ok(c) = tunnels::get_config(g, id).await {
-            if let Some(rule) = c
-                .ingress
-                .iter()
-                .find(|r| r.hostname.as_deref() == Some(host))
-            {
-                return Some((id.clone(), rule.service.clone()));
+async fn tunnel_services(g: &Guard, tuns: &[Tunnel]) -> HashMap<String, (String, String)> {
+    let configs = stream::iter(tuns)
+        .map(|tunnel| async move {
+            tunnels::get_config(g, &tunnel.id)
+                .await
+                .ok()
+                .map(|config| (tunnel.id.clone(), config.ingress))
+        })
+        .buffered(6)
+        .collect::<Vec<_>>()
+        .await;
+    let mut services = HashMap::new();
+    for (id, ingress) in configs.into_iter().flatten() {
+        for rule in ingress {
+            if let Some(hostname) = rule.hostname {
+                services
+                    .entry(hostname)
+                    .or_insert_with(|| (id.clone(), rule.service));
             }
         }
     }
-    None
+    services
 }
 
 pub async fn remove_preview(g: &Guard, group: &str) -> Result<RemoteRemovePlan, AppError> {

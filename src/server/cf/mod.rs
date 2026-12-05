@@ -6,7 +6,7 @@ use reqwest::Method;
 use secrecy::{ExposeSecret, SecretString};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub mod envelope;
 pub use envelope::{parse_envelope, Envelope};
@@ -126,11 +126,12 @@ impl Cf {
             bytes.extend_from_slice(&chunk);
         }
         if status >= 400 {
-            return Err(parse_envelope(status, None, &bytes)
+            let error = parse_envelope(status, None, &bytes)
                 .err()
                 .unwrap_or_else(|| {
                     AppError::Upstream(format!("Cloudflare HTTP {status}; Ray {ray}"))
-                }));
+                });
+            return Err(self.resource_error(az, path, error).await);
         }
         Ok((mime, bytes, entrypoint))
     }
@@ -213,7 +214,10 @@ impl Cf {
         }
         let bytes = bounded;
         let latency_ms = started.elapsed().as_millis();
-        let result = parse_envelope(status, retry_after, &bytes);
+        let result = match parse_envelope(status, retry_after, &bytes) {
+            Err(error) => Err(self.resource_error(az, path, error).await),
+            result => result,
+        };
         if let Err(error) = &result {
             let cloudflare_error = if path.contains("/email/") || path.contains("/workers/") {
                 "Provider request failed (body withheld)".to_owned()
@@ -256,6 +260,58 @@ impl Cf {
             );
         }
         result
+    }
+
+    async fn resource_error(&self, az: &Authz, path: &str, error: AppError) -> AppError {
+        if error != AppError::Unauthenticated || path == "/accounts" {
+            return error;
+        }
+        let verification = self
+            .http
+            .get(format!("{}/accounts", self.base))
+            .query(&[("per_page", "1")])
+            .bearer_auth(az.token.expose_secret())
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await;
+        let Ok(mut response) = verification else {
+            return AppError::Upstream(
+                "Cloudflare rejected this operation and authorization could not be verified. Refresh before retrying; the operation was not replayed.".into(),
+            );
+        };
+        let status = response.status().as_u16();
+        tracing::info!(
+            provider = "cloudflare",
+            path,
+            verification_status = status,
+            "account authorization checked after resource rejection"
+        );
+        if status == 401 {
+            return AppError::Unauthenticated;
+        }
+        let mut bytes = Vec::new();
+        loop {
+            match response.chunk().await {
+                Ok(Some(chunk)) if bytes.len().saturating_add(chunk.len()) <= 64 * 1024 => {
+                    bytes.extend_from_slice(&chunk);
+                }
+                Ok(None) => break,
+                _ => {
+                    return AppError::Upstream(
+                        "Cloudflare authorization verification was interrupted. The operation was not replayed.".into(),
+                    );
+                }
+            }
+        }
+        match parse_envelope(status, None, &bytes) {
+            Ok(envelope) if envelope.result.is_array() => AppError::Forbidden(
+                "Your Cloudflare session is still valid, but this resource rejected the operation. Check its OAuth permissions, account access and product setup, then grant permissions or reconnect if needed.".into(),
+            ),
+            Err(AppError::Unauthenticated) => AppError::Unauthenticated,
+            _ => AppError::Upstream(
+                "Cloudflare rejected this operation and authorization could not be confirmed. The operation was not replayed.".into(),
+            ),
+        }
     }
 
     pub async fn get<T: DeserializeOwned>(

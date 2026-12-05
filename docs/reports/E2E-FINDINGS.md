@@ -91,3 +91,17 @@ Không sửa code sản phẩm để làm các ca trên xanh. Không có kết q
 4. Chỉ sau đó mới chạy CRUD trên account/zone/bucket thử đã được chỉ định và được cho phép.
 
 Các luồng deployment, gửi/nhận mail thật, kết nối SSH/RDP/VNC, MCP client và các thao tác dữ liệu nâng cao chưa được xác minh. Ma trận E2E ghi rõ từng phần; không gọi việc mở màn hình là kiểm tra trọn module.
+
+## Bản sửa sau kiểm tra
+
+Trạng thái: **đã sửa source và chuẩn bị `.env` local; chưa build/deploy, chưa xác nhận E2E trên bản sửa**. Các kết quả khảo sát ở trên vẫn là kết quả của image cũ.
+
+| Vấn đề | Thay đổi | Giới hạn xác minh |
+| --- | --- | --- |
+| Resource 401 kết thúc toàn bộ phiên | REST và raw Cloudflare client kiểm tra lại `/accounts?per_page=1` bằng chính token đó. Account còn truy cập được thì trả lỗi quyền tài nguyên; account cũng từ chối xác thực thì vẫn kết thúc phiên. Verification timeout/lỗi trả upstream error, không tự replay mutation. | Chưa biên dịch hoặc chạy trên binary mới; cần kiểm tra cả token thật sự bị thu hồi và thiếu quyền riêng của KV |
+| Remote Access đọc ingress lặp theo từng application | Đọc cấu hình mỗi tunnel một lần trong mỗi inventory request, tối đa 6 request đồng thời; tra hostname trong map local, không cache xuyên account/session | Chưa đo lại thời gian trên image mới; không tăng timeout để đổi kết quả cũ |
+| Runtime thiếu Mail scopes | Thêm 8 ID Mail/Zone Settings đã đối chiếu gói Wrangler chính thức vào `.env`, giữ mọi scope cũ và optional token scope; có backup local được gitignore | Chưa thay env container hay grant. Cần client đã đăng ký các ID này và cấp consent mới sau khi áp dụng deployment |
+
+Không thêm KV scope vào base grant khi chưa xác minh đăng ký trên client, tránh làm hỏng đăng nhập của các module đang dùng. R2 vẫn dùng optional consent hiện có; không tạo credential hoặc thay CORS trong bản sửa này.
+
+Rà source và rustfmt cho ba file Rust thay đổi đã hoàn tất. `cargo fmt --all -- --check` còn báo format có sẵn ở một số file DNS/D1/Mail không thuộc bản sửa; không sửa lan sang các file đó. Không chạy cargo build/check/clippy/test, frontend/WASM/Docker build hoặc CI/CD.
