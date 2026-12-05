@@ -1,12 +1,39 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { test, expect } from './support';
+import { createServer } from 'node:http';
+import { test as base, expect } from './support';
+
+const test = base.extend<{ oauthCallback: string }>({
+  oauthCallback: async ({}, use) => {
+    const path = '/flarearc-e2e-callback';
+    const server = createServer((request, response) => {
+      if (request.method !== 'GET' || request.url?.split('?')[0] !== path) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      response.end('<p>FlareArc E2E callback</p>');
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', resolve);
+      });
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('OAuth callback listener is unavailable.');
+      await use(`http://127.0.0.1:${address.port}${path}`);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>(resolve => server.close(() => resolve()));
+    }
+  },
+});
 
 test.beforeEach(async ({ authenticated }) => { void authenticated; });
 
-test('MCP | OAuth consent, PKCE, inventory tools, refresh và revoke', async ({ page, context }) => {
+test('MCP | OAuth consent, PKCE, inventory tools, refresh và revoke', async ({ page, context, oauthCallback }) => {
   test.setTimeout(240_000);
   const origin = new URL(process.env.E2E_BASE_URL!).origin;
-  const callback = 'http://127.0.0.1:34379/flarearc-e2e-callback';
+  const callback = oauthCallback;
   const verifier = randomBytes(48).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const state = randomBytes(16).toString('hex');
@@ -17,7 +44,6 @@ test('MCP | OAuth consent, PKCE, inventory tools, refresh và revoke', async ({ 
   });
   expect(registration.status(), 'MCP client registration').toBe(201);
   const client = await registration.json();
-  await context.route(`${callback}**`, route => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>FlareArc E2E callback</p>' }));
   const authorization = new URL('/mcp/oauth/authorize', origin);
   for (const [key, value] of Object.entries({ response_type: 'code', client_id: client.client_id, redirect_uri: callback, state, code_challenge: challenge, code_challenge_method: 'S256', resource: `${origin}/mcp`, scope: scopes.join(' ') })) authorization.searchParams.set(key, value);
   let access = '';
@@ -120,7 +146,6 @@ test('MCP | OAuth consent, PKCE, inventory tools, refresh và revoke', async ({ 
   } finally {
     if (access) await context.request.post(`${origin}/mcp/oauth/revoke`, { form: { token: access } });
     if (refresh) await context.request.post(`${origin}/mcp/oauth/revoke`, { form: { token: refresh } });
-    await context.unroute(`${callback}**`);
     const settingsResponse = await page.goto('/settings');
     expect(settingsResponse?.headers()['content-security-policy']).not.toContain(new URL(callback).origin);
     await expect(page.locator('#acct-select'), 'Browser owner vẫn đăng nhập sau khi revoke client thử').toBeVisible();
