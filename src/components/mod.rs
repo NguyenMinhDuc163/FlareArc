@@ -219,22 +219,25 @@ pub fn ErrorState(
     err: AppError,
     #[prop(optional)] on_retry: Option<Callback<()>>,
 ) -> impl IntoView {
+    let access_not_enabled = matches!(&err, AppError::Forbidden(message) if message.contains("access.api.error.not_enabled"));
     let (icon, title_key) = match &err {
+        AppError::Forbidden(_) if access_not_enabled => ("shield", "err.title.access_setup"),
         AppError::Forbidden(_) => ("lock", "err.title.forbidden"),
         AppError::RateLimited(_) => ("alert", "err.title.rate_limited"),
         AppError::NotFound(_) => ("search", "err.title.not_found"),
         _ => ("alert", "err.title.generic"),
     };
-    let forbidden = matches!(err, AppError::Forbidden(_));
+    let forbidden = matches!(err, AppError::Forbidden(_)) && !access_not_enabled;
     view! {
         <div class="state state--bad" role="alert">
             <div class="icon-box"><Icon name=icon/></div>
             <h3>{t(title_key)}</h3>
-            <p>{move || err.text()}</p>
+            <p>{move || if access_not_enabled { crate::i18n::ts("err.access_setup_hint") } else { err.text() }}</p>
             {forbidden.then(|| view! { <p>{t("err.forbidden_hint")}</p> })}
             <div class="actions">
                 {on_retry.map(|r| view! { <button type="button" class="btn btn--secondary" on:click=move |_| r.run(())><Icon name="refresh" small=true/>{t("common.try_again")}</button> })}
                 {forbidden.then(|| view! { <a class="btn btn--ghost" href="/settings">{t("common.open_settings")}</a> })}
+                {access_not_enabled.then(|| view! { <a class="btn btn--ghost" href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">{t("err.open_access_dashboard")}</a> })}
             </div>
         </div>
     }
