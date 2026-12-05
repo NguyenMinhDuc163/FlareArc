@@ -8,7 +8,7 @@ function safe(value: string) {
 }
 
 export default class MarkdownReport implements Reporter {
-  rows: { title: string; status: string; note: string }[] = [];
+  rows: { title: string; status: string; note: string; resources: string[]; coverage: string[] }[] = [];
   started = new Date();
   builds = new Set<string>();
   onTestEnd(test: TestCase, result: TestResult) {
@@ -16,6 +16,8 @@ export default class MarkdownReport implements Reporter {
     const status = result.status === 'passed' ? 'PASS' : result.status === 'skipped' ? 'BLOCKED' : 'FAIL';
     const reason = test.annotations.filter(a => a.type === 'skip').map(a => a.description).filter(Boolean).join('; ');
     this.rows.push({ title: safe(test.titlePath().slice(2).join(' › ')), status,
+      resources: test.annotations.filter(a => a.type === 'resource').map(a => safe(a.description || '')),
+      coverage: test.annotations.filter(a => a.type === 'coverage').map(a => safe(a.description || '')),
       note: safe((status === 'PASS' ? 'Assertions của ca test đã đạt.' : reason || result.error?.message || result.status) + test.annotations.filter(a => a.type === 'resource' || a.type === 'coverage').map(a => ' ' + a.description).join('')) });
   }
   onEnd(result: FullResult) {

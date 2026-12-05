@@ -74,6 +74,7 @@ export async function settled(page: Page) {
   const errors = page.locator('#main .state--bad:visible, .ws-note.bad:visible');
   if (await errors.count()) {
     const text = await errors.first().innerText();
+    test.info().annotations.push({ type: 'coverage', description: `Module state: ${text}` });
     test.skip(/permission|forbidden|unauthori[sz]ed|scope|not enabled|not available|activate|billing|403|401|quota|rate.limit/i.test(text),
       'BLOCKED: provider/permission/product setup; xem lỗi module trên UI.');
     throw new Error('Module hiển thị lỗi. Xem trace/screenshot local để đọc chi tiết.');

@@ -6,6 +6,7 @@ use crate::server::guard::Guard;
 use aws_config::BehaviorVersion;
 use aws_credential_types::Credentials;
 use aws_sdk_s3::config::Region;
+use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::presigning::PresigningConfig;
 use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart as AwsPart, MetadataDirective};
@@ -21,6 +22,7 @@ use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 const SIGN_TTL: Duration = Duration::from_secs(15 * 60);
 const TOKEN_TTL: Duration = Duration::from_secs(60 * 60);
 const TOKEN_ACTIVATION_DELAY: Duration = Duration::from_secs(2);
+const TOKEN_ACTIVATION_TIMEOUT: Duration = Duration::from_secs(20);
 const TRANSFER_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
 struct InternalCredential {
@@ -29,6 +31,7 @@ struct InternalCredential {
     secret: SecretString,
     expires: Instant,
     ready_at: Instant,
+    activated: bool,
     bucket: BucketRef,
     write: bool,
 }
@@ -280,7 +283,7 @@ async fn internal_credential(
     g: &Guard,
     bucket: &BucketRef,
     write: bool,
-) -> Result<(String, String), AppError> {
+) -> Result<(String, String, Option<Instant>), AppError> {
     let key = credential_key(&g.account, bucket, write);
     let cached = g
         .authed
@@ -301,15 +304,20 @@ async fn internal_credential(
                         c.access_key.clone(),
                         c.secret.expose_secret().to_string(),
                         c.ready_at,
+                        c.activated,
                     )
                 })
         });
-    if let Some((access_key, secret, ready_at)) = cached {
+    if let Some((access_key, secret, ready_at, activated)) = cached {
         let wait = ready_at.saturating_duration_since(Instant::now());
         if !wait.is_zero() {
             tokio::time::sleep(wait).await;
         }
-        return Ok((access_key, secret));
+        return Ok((
+            access_key,
+            secret,
+            (!activated).then_some(ready_at + TOKEN_ACTIVATION_TIMEOUT),
+        ));
     }
     let (token_id, secret, _, _) = mint(
         g,
@@ -327,10 +335,15 @@ async fn internal_credential(
         secret,
         expires: Instant::now() + TOKEN_TTL,
         ready_at,
+        activated: false,
         bucket: bucket.clone(),
         write,
     };
-    let out = (c.access_key.clone(), c.secret.expose_secret().to_string());
+    let out = (
+        c.access_key.clone(),
+        c.secret.expose_secret().to_string(),
+        Some(ready_at + TOKEN_ACTIVATION_TIMEOUT),
+    );
     g.authed
         .entry
         .drive
@@ -343,13 +356,13 @@ async fn internal_credential(
 }
 
 async fn s3(g: &Guard, bucket: &BucketRef, write: bool) -> Result<aws_sdk_s3::Client, AppError> {
-    let (id, secret) = internal_credential(g, bucket, write).await?;
+    let (id, secret, activation_deadline) = internal_credential(g, bucket, write).await?;
     let ep = endpoint(&g.account, &bucket.jurisdiction).map_err(AppError::Invalid)?;
     let cfg = aws_config::defaults(BehaviorVersion::latest())
         .endpoint_url(ep)
         .region(Region::new("auto"))
         .credentials_provider(Credentials::new(
-            id,
+            id.clone(),
             secret,
             None,
             None,
@@ -357,7 +370,68 @@ async fn s3(g: &Guard, bucket: &BucketRef, write: bool) -> Result<aws_sdk_s3::Cl
         ))
         .load()
         .await;
-    Ok(aws_sdk_s3::Client::new(&cfg))
+    let client = aws_sdk_s3::Client::new(&cfg);
+    if let Some(deadline) = activation_deadline {
+        loop {
+            if g.authed.entry.is_dead() {
+                return Err(AppError::Unauthenticated);
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            let timeout = if remaining.is_zero() {
+                Duration::from_secs(5)
+            } else {
+                remaining
+            };
+            let result = tokio::time::timeout(
+                timeout,
+                client
+                    .list_objects_v2()
+                    .bucket(&bucket.name)
+                    .prefix(RESERVED_PREFIX)
+                    .max_keys(1)
+                    .send(),
+            )
+            .await;
+            match result {
+                Ok(Ok(_)) => break,
+                Ok(Err(error)) => {
+                    let pending = error
+                        .as_service_error()
+                        .and_then(|error| error.code())
+                        .is_some_and(|code| {
+                            matches!(code, "InvalidAccessKeyId" | "Unauthorized" | "10002")
+                        });
+                    if !pending {
+                        return Err(provider_error(error));
+                    }
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero() {
+                        return Err(AppError::Upstream("R2 has not accepted the new temporary credential yet. Wait briefly and refresh Drive.".into()));
+                    }
+                    tokio::time::sleep(remaining.min(TOKEN_ACTIVATION_DELAY)).await;
+                }
+                Err(_) => {
+                    return Err(AppError::Upstream(
+                        "R2 credential activation timed out. Refresh Drive to check it again."
+                            .into(),
+                    ))
+                }
+            }
+        }
+        let key = credential_key(&g.account, bucket, write);
+        if let Ok(mut credentials) = g.authed.entry.drive.credentials.lock() {
+            if let Some(credential) = credentials
+                .get_mut(&key)
+                .filter(|credential| credential.access_key == id)
+            {
+                credential.activated = true;
+            }
+        }
+    }
+    if g.authed.entry.is_dead() {
+        return Err(AppError::Unauthenticated);
+    }
+    Ok(client)
 }
 
 pub async fn list_buckets(g: &Guard) -> Result<Vec<BucketInfo>, AppError> {
