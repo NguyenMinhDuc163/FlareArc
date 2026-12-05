@@ -1154,6 +1154,22 @@ pub async fn transport(State(app): State<AppState>, req: Request) -> Response {
     if app.vault.get(&grant.owner_sid, Instant::now()).is_none() {
         return unauthorized(&app);
     }
+    let Some(host) = app
+        .cfg
+        .app_origin
+        .parse::<axum::http::Uri>()
+        .ok()
+        .and_then(|uri| {
+            uri.authority()
+                .map(|authority| authority.as_str().to_string())
+        })
+    else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Invalid MCP origin configuration.",
+        )
+            .into_response();
+    };
     let handler = FlareMcp::new(app.clone(), grant);
     let service: StreamableHttpService<FlareMcp, LocalSessionManager> = StreamableHttpService::new(
         move || Ok(handler.clone()),
@@ -1162,6 +1178,7 @@ pub async fn transport(State(app): State<AppState>, req: Request) -> Response {
             .with_legacy_session_mode(false)
             .with_json_response(true)
             .with_max_request_body_bytes(256 * 1024)
+            .with_allowed_hosts([host])
             .with_allowed_origins([app.cfg.app_origin.clone()]),
     );
     match service.oneshot(req).await {

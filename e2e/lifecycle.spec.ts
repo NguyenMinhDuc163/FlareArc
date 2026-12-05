@@ -59,6 +59,7 @@ test('CRUD | Workers: deploy Hello World, gọi endpoint, xem Code và xóa Work
   const name = resourceName();
   test.info().annotations.push({ type: 'resource', description: `Worker ${name}; nếu upload timeout cần kiểm tra provider trước khi retry.` });
   await openModule(page, '/workers');
+  await expect(page.getByLabel('Search Workers', { exact: true })).toBeVisible();
   test.skip(await page.getByRole('button', { name: 'Set up workers.dev', exact: true }).count() > 0,
     'BLOCKED: account chưa có workers.dev; test không tự đặt subdomain account.');
   let attempted = false;
@@ -164,6 +165,9 @@ test('CRUD | R2: upload, download đúng nội dung và xóa file thử', async 
   const name = resourceName() + '.txt';
   const payload = `FlareArc browser E2E ${name}\n`;
   test.info().annotations.push({ type: 'resource', description: `R2 object ${name}; managed bucket có thể giữ bản trong Trash.` });
+  await page.evaluate(({ account, bucket }) => {
+    localStorage.setItem(`flarearc.drive.bucket.${account}`, bucket);
+  }, { account: process.env.E2E_ACCOUNT_ID!, bucket: process.env.E2E_R2_BUCKET! });
   await openModule(page, '/drive', false);
   await page.getByRole('combobox', { name: 'Bucket', exact: true }).selectOption(process.env.E2E_R2_BUCKET!);
   await settled(page);
