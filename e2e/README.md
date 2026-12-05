@@ -18,7 +18,7 @@ npm run e2e:login
 npm run e2e
 ```
 
-Login mở browser riêng để người dùng hoàn tất Cloudflare/Google và consent. Giữ cửa sổ mở khi đã vào FlareArc; công cụ chụp state của domain FlareArc rồi đóng browser. Không nhập password/token vào test script. Google có thể chặn browser tự động; không dùng stealth hoặc bypass. State được tái sử dụng và cập nhật sau ca còn đăng nhập, không chủ động logout. Phiên test mất hiệu lực khi session trên server hết hạn/restart/revoke hoặc backend kết thúc phiên sau provider 401; file auth tồn tại không chứng minh session còn dùng được.
+Login mở browser riêng để người dùng hoàn tất Cloudflare/Google và consent. Giữ cửa sổ mở khi đã vào FlareArc; công cụ chụp state của domain FlareArc rồi đóng browser. Không nhập password/token vào test script. Google có thể chặn browser tự động; không dùng stealth hoặc bypass. State được tái sử dụng và cập nhật sau ca còn đăng nhập, không chủ động logout. Phiên test mất hiệu lực khi session trên server hết hạn/restart/revoke; file auth tồn tại không chứng minh session còn dùng được.
 
 Mặc định `E2E_ALLOW_MUTATIONS=false`: chỉ kiểm tra đọc, form chưa submit, tab, language/theme local. Việc mở một module có thể khiến ứng dụng tự lấy credential tạm theo cơ chế của module; bộ test không chủ động cấp/revoke credential tích hợp, gửi mail hoặc đổi hạ tầng.
 
@@ -29,7 +29,7 @@ npm run e2e -- --list
 npm run e2e:report
 ```
 
-Report tổng hợp được ghi vào [E2E-REPORT.md](../docs/reports/E2E-REPORT.md) sau mỗi lần chạy. Một lần chạy lọc chỉ báo cáo nhóm đã chọn; chạy không có `--grep` để có báo cáo toàn bộ bộ test. Ghi nhận điều tra và phạm vi thực tế của lần kiểm tra này nằm trong [E2E-FINDINGS.md](../docs/reports/E2E-FINDINGS.md).
+Report tổng hợp được lưu local tại `docs/reports/E2E-REPORT.md` sau mỗi lần chạy và không được theo dõi trong Git. Một lần chạy lọc chỉ báo cáo nhóm đã chọn; chạy không có `--grep` để có báo cáo toàn bộ bộ test.
 
 ## Cấu hình
 

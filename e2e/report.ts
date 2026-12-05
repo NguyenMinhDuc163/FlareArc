@@ -34,7 +34,6 @@ export default class MarkdownReport implements Reporter {
       '## Kết quả từng ca', '', '| Ca kiểm tra | Kết quả | Ghi nhận |', '| --- | --- | --- |',
       ...this.rows.map(r => `| ${r.title} | ${r.status} | ${r.note} |`), '',
       '## Giới hạn đánh giá', '',
-      '- Xem [ghi nhận và phân loại vấn đề](E2E-FINDINGS.md) để phân biệt lỗi ứng dụng với điều kiện môi trường hoặc kịch bản.',
       '- PASS màn hình/form/tab chỉ xác nhận đúng phạm vi đó; không chứng nhận CRUD/deployment/delivery/remote connection của cả module.',
       '- BLOCKED chưa được kiểm tra, không tính là PASS. Quyền Cloudflare/setup cần xác minh riêng với grant hiện tại.',
       '- Bộ test không tự build hoặc khởi động ứng dụng. Image đang deploy có thể khác source checkout.',
