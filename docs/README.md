@@ -10,6 +10,7 @@
 | Build from source or publish an image/release | [Build and CI](BUILD.md) |
 | Create or maintain Cloudflare Workers | [Workers Studio](WORKERS-STUDIO.md) |
 | Find configuration keys | [Environment example](../.env.example) |
+| Run basic browser E2E and review findings | [E2E guide](../e2e/README.md) · [Findings](reports/E2E-FINDINGS.md) |
 
 The feature guide follows the current navigation: Pages, Workers, Publish, Tunnels, Remote Access, SSH, R2 Cloud, Databases, Mail, Access applications/policies, DNS, Rules, MCP Server and Settings. The guides distinguish direct operations from provider-dependent features and Dashboard fallbacks.
 
