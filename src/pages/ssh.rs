@@ -141,6 +141,7 @@ pub fn SshPage() -> impl IntoView {
     view! {
         <Title text=move || format!("{} | FlareArc", ts("ssh.title"))/>
         <PageHead title=t("ssh.title") sub=t("ssh.sub")/>
+        <crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::OperatorSsh/>
         {load(targets, 3, move |list| if list.is_empty() {
             view! { <NoTargets apps/> }.into_any()
         } else {
@@ -326,16 +327,16 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
             <form class="panel panel__body stack" on:submit=move |e| { e.prevent_default(); connect(()); }>
                 <Field tour="ssh.target" label=t("ssh.target")><select class="select" prop:value=move || target.get() on:change=move |e| { target.set(event_target_value(&e)); accepted.set(None); }>
                     {list.into_iter().map(|t| { let id = t.id.clone(); view! { <option value=id.clone() selected=move || target.get() == id>{t.label}</option> } }).collect_view()}</select></Field>
-                <Field label=t("ssh.username")><input class="input" autocomplete="off" spellcheck="false" prop:value=move || username.get() on:input=move |e| username.set(event_target_value(&e))/></Field>
+                <Field help="ssh.credentials" label=t("ssh.username")><input class="input" autocomplete="off" spellcheck="false" prop:value=move || username.get() on:input=move |e| username.set(event_target_value(&e))/></Field>
                 <div class="tabs" role="tablist" aria-label=t("ssh.auth")>
                     <button type="button" role="tab" aria-selected=move || (method.get() == "password").to_string() on:click=move |_| method.set("password")>{t("ssh.password")}</button>
                     <button type="button" role="tab" aria-selected=move || (method.get() == "key").to_string() on:click=move |_| method.set("key")>{t("ssh.private_key")}</button>
                 </div>
                 <Show when=move || method.get() == "password" fallback=move || view! {
-                    <Field label=t("ssh.private_key") hint=t("ssh.key_hint")><textarea class="textarea input--mono" rows="5" spellcheck="false" autocomplete="off" prop:value=move || key.get() on:input=move |e| key.set(event_target_value(&e))></textarea></Field>
+                    <Field help="ssh.credentials" label=t("ssh.private_key") hint=t("ssh.key_hint")><textarea class="textarea input--mono" rows="5" spellcheck="false" autocomplete="off" prop:value=move || key.get() on:input=move |e| key.set(event_target_value(&e))></textarea></Field>
                     <Field label=t("ssh.passphrase")><input class="input" type="password" autocomplete="off" prop:value=move || passphrase.get() on:input=move |e| passphrase.set(event_target_value(&e))/></Field>
                 }>
-                    <Field label=t("ssh.password")><input class="input" type="password" autocomplete="off" prop:value=move || password.get() on:input=move |e| password.set(event_target_value(&e))/></Field>
+                    <Field help="ssh.credentials" label=t("ssh.password")><input class="input" type="password" autocomplete="off" prop:value=move || password.get() on:input=move |e| password.set(event_target_value(&e))/></Field>
                 </Show>
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&message.get())}</p>
                 <div class="actions">

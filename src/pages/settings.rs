@@ -16,10 +16,11 @@ pub fn SettingsPage() -> impl IntoView {
         <Title text=t("settings.page_title")/>
         <PageHead title=t("settings.title") sub=t("settings.sub")/>
 
+        <crate::onboarding::readiness::WorkspaceSetup/>
         <crate::onboarding::GuidancePreferences/>
         <div class="grid-2">
             <section class="panel" aria-labelledby="st-lang">
-                <div class="panel__head"><h2 id="st-lang">{t("settings.language")}</h2></div>
+                <div class="panel__head"><h2 id="st-lang">{t("settings.language")}</h2><crate::onboarding::HelpTrigger topic="settings.guidance"/></div>
                 <div class="panel__body stack">
                     <LangSwitcher block=true/>
                     <p class="hint muted">{t("settings.language_note")}</p>
@@ -27,7 +28,7 @@ pub fn SettingsPage() -> impl IntoView {
             </section>
 
             <section class="panel" aria-labelledby="st-conn">
-                <div class="panel__head"><h2 id="st-conn">{t("settings.connection")}</h2><Badge tone="ok" text=t("status.connected") live=true/></div>
+                <div class="panel__head"><h2 id="st-conn">{t("settings.connection")}</h2><crate::onboarding::HelpTrigger topic="account.permissions"/><Badge tone="ok" text=t("status.connected") live=true/></div>
                 <div class="panel__body">
                     <dl class="kv">
                         <dt>{t("settings.account")}</dt><dd>{name}</dd>

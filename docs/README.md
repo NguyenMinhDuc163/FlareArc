@@ -1,5 +1,7 @@
 # FlareArc documentation
 
+[Manual setup (English)](MANUAL-SETUP.md) · [Thiết lập thủ công](MANUAL-SETUP.vi.md)
+
 ## Start here
 
 | You need to… | Read |

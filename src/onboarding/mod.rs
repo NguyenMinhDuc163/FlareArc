@@ -1,5 +1,8 @@
 //! Opt-in guides. Tour navigation and verified business outcomes are independent.
 pub(crate) mod bridge;
+mod help;
+pub mod manual;
+pub mod readiness;
 pub mod registry;
 pub mod state;
 mod views;
@@ -7,6 +10,7 @@ use crate::{
     model::AppError,
     util::{local_get, local_set, Ap, ApExt},
 };
+pub use help::{HelpTrigger, ManualAction};
 use leptos::prelude::*;
 use state::{GuideRun, Preferences, TaskState};
 use std::collections::BTreeMap;
@@ -24,6 +28,7 @@ pub struct OnboardingCtx {
     pub run: RwSignal<Option<GuideRun>>,
     pub ready: RwSignal<bool>,
     pub help: RwSignal<bool>,
+    pub manual: RwSignal<Option<&'static str>>,
     pub goals_open: RwSignal<bool>,
     pub fallback: RwSignal<bool>,
     pub serial: RwSignal<u32>,
@@ -38,6 +43,7 @@ pub fn provide(account: RwSignal<String>, account_count: usize) {
         run: RwSignal::new(None),
         ready: RwSignal::new(false),
         help: RwSignal::new(false),
+        manual: RwSignal::new(None),
         goals_open: RwSignal::new(false),
         fallback: RwSignal::new(false),
         serial: RwSignal::new(0),
@@ -50,6 +56,8 @@ pub fn provide(account: RwSignal<String>, account_count: usize) {
         ctx.run.set(None);
         ctx.evidence.set(BTreeMap::new());
         ctx.help.set(false);
+        ctx.manual.set(None);
+        bridge::close_help();
         if previous.get_value() != account {
             ctx.generation.update(|n| *n = n.wrapping_add(1));
             previous.set_value(account.clone());
@@ -63,6 +71,7 @@ pub fn provide(account: RwSignal<String>, account_count: usize) {
     on_cleanup(move || {
         bridge::stop();
         bridge::help_focus(false);
+        bridge::dispose_help();
     });
 }
 impl OnboardingCtx {
@@ -75,15 +84,29 @@ impl OnboardingCtx {
         }
     }
     pub fn open_help(self, goals: bool) {
+        bridge::close_help();
+        self.manual.set(None);
         if !self.help.get_untracked() && bridge::dialog_busy() {
             return;
         }
         self.pause();
         self.goals_open.set(goals);
-        bridge::help_focus(true);
+        if !self.help.get_untracked() {
+            bridge::help_focus(true);
+        }
         self.help.set(true);
     }
+    pub fn open_manual(self, id: &str) {
+        let Some(guide) = manual::manual(id) else {
+            return;
+        };
+        self.open_help(false);
+        if self.help.get_untracked() {
+            self.manual.set(Some(guide.id));
+        }
+    }
     pub fn start(self, id: &str, replay: bool) {
+        bridge::close_help();
         let Some(g) = registry::guide(id) else {
             return;
         };

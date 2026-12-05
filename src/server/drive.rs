@@ -544,33 +544,48 @@ pub async fn capabilities(g: &Guard, bucket: &BucketRef) -> Result<DriveCapabili
     let path = bucket_path(&g.account, bucket);
     g.app
         .cf
-        .get_value(g.az(), &path, &[])
+        .r2_bucket_request(
+            g.az(),
+            reqwest::Method::GET,
+            &path,
+            None,
+            &bucket.jurisdiction,
+        )
         .await
         .map_err(|e| g.map(e))?;
-    let scopes = &g.authed.scopes;
-    let can_provision = !g.authed.scopes_known
-        || scopes
-            .iter()
-            .any(|s| s.contains("account_api_tokens") || s.contains("token"));
+    let token_grant = super::readiness::token_grant(g);
+    // Unknown grants can attempt the existing guarded flow; never claim they are confirmed.
+    let can_provision =
+        !g.authed.scopes_known || token_grant.reason == crate::readiness::Reason::GrantPresent;
     let cors = g
         .app
         .cf
-        .get_value(g.az(), &format!("{path}/cors"), &[])
-        .await
-        .ok();
-    let cors_ready = cors
-        .as_ref()
-        .and_then(|v| v.get("rules"))
-        .and_then(Value::as_array)
-        .is_some_and(|rules| {
+        .r2_bucket_request(
+            g.az(),
+            reqwest::Method::GET,
+            &format!("{path}/cors"),
+            None,
+            &bucket.jurisdiction,
+        )
+        .await;
+    let cors_verified = cors.ok().and_then(|v| {
+        v.get("rules").and_then(Value::as_array).map(|rules| {
             rules
                 .iter()
                 .any(|rule| direct_cors_ready(rule, &g.app.cfg.app_origin))
-        });
+        })
+    });
+    let cors_ready = cors_verified == Some(true);
     let public = g
         .app
         .cf
-        .get_value(g.az(), &format!("{path}/domains/managed"), &[])
+        .r2_bucket_request(
+            g.az(),
+            reqwest::Method::GET,
+            &format!("{path}/domains/managed"),
+            None,
+            &bucket.jurisdiction,
+        )
         .await
         .ok()
         .and_then(|v| v.get("enabled").and_then(Value::as_bool));
@@ -592,10 +607,13 @@ pub async fn capabilities(g: &Guard, bucket: &BucketRef) -> Result<DriveCapabili
                 ))
             });
     Ok(DriveCapabilities {
+        cors_verified,
+        app_origin: g.app.cfg.app_origin.clone(),
+        token_grant,
         can_read: true,
         can_write: can_provision,
         can_provision_credentials: can_provision,
-        direct_transfer: can_provision && cors_ready,
+        direct_transfer: token_grant.reason == crate::readiness::Reason::GrantPresent && cors_ready,
         managed,
         public,
         reason: (!can_provision)
@@ -606,7 +624,18 @@ pub async fn capabilities(g: &Guard, bucket: &BucketRef) -> Result<DriveCapabili
 pub async fn enable_cors(g: &Guard, bucket: &BucketRef) -> Result<(), AppError> {
     validate_bucket_name(&bucket.name).map_err(AppError::Invalid)?;
     let path = format!("{}/cors", bucket_path(&g.account, bucket));
-    let existing = match g.app.cf.get_value(g.az(), &path, &[]).await {
+    let existing = match g
+        .app
+        .cf
+        .r2_bucket_request(
+            g.az(),
+            reqwest::Method::GET,
+            &path,
+            None,
+            &bucket.jurisdiction,
+        )
+        .await
+    {
         Ok(value) => value,
         Err(AppError::NotFound(_)) => json!({"rules": []}),
         Err(error) => return Err(g.map(error)),
@@ -623,9 +652,39 @@ pub async fn enable_cors(g: &Guard, bucket: &BucketRef) -> Result<(), AppError> 
         rules.insert(0, json!({"allowed":{"origins":[g.app.cfg.app_origin],"methods":["GET","HEAD","PUT","DELETE"],"headers":["*"]},"exposeHeaders":["ETag","Content-Length","Content-Range","Accept-Ranges"],"maxAgeSeconds":3600}));
         g.app
             .cf
-            .put(g.az(), &path, &json!({"rules":rules}))
+            .r2_bucket_request(
+                g.az(),
+                reqwest::Method::PUT,
+                &path,
+                Some(&json!({"rules":rules})),
+                &bucket.jurisdiction,
+            )
             .await
             .map_err(|e| g.map(e))?;
+    }
+    // A successful PUT is not enough: verify the exact bucket policy and application origin.
+    let verified = g
+        .app
+        .cf
+        .r2_bucket_request(
+            g.az(),
+            reqwest::Method::GET,
+            &path,
+            None,
+            &bucket.jurisdiction,
+        )
+        .await
+        .map_err(|e| g.map(e))?;
+    if !verified
+        .get("rules")
+        .and_then(Value::as_array)
+        .is_some_and(|rules| {
+            rules
+                .iter()
+                .any(|rule| direct_cors_ready(rule, &g.app.cfg.app_origin))
+        })
+    {
+        return Err(AppError::Upstream("The CORS change was submitted but could not be confirmed. Refresh this bucket before retrying.".into()));
     }
     Ok(())
 }

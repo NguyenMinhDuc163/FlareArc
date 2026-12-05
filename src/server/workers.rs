@@ -561,6 +561,21 @@ async fn optional(g: &Guard, path: &str) -> Value {
     }
 }
 
+// Account address absence is confirmed only by a successful, recognizable response.
+async fn account_address(g: &Guard) -> Value {
+    match get(g, &format!("/accounts/{}/workers/subdomain", g.account)).await {
+        Ok(v)
+            if v.get("subdomain")
+                .is_some_and(|s| s.is_string() || s.is_null()) =>
+        {
+            json!({"state":"available","data":v})
+        }
+        Ok(_) => json!({"state":"unavailable"}),
+        Err(AppError::NotFound(_)) => json!({"state":"unavailable"}),
+        Err(e) => error_value(e),
+    }
+}
+
 pub async fn handle(
     State(state): State<RouterState>,
     session: Session,
@@ -619,7 +634,7 @@ async fn dispatch(g: &Guard, request: &StudioRequest) -> Result<Value, AppError>
         "list" => {
             let workers = rows(g).await?.into_iter().map(|row| json!({"name":field(&row,"id"),"source":source_kind(&row),"modified_on":row.get("modified_on"),"handlers":row.get("handlers")})).collect::<Vec<_>>();
             return Ok(
-                json!({"workers":workers,"compatibility_date":time::OffsetDateTime::now_utc().date().to_string(),"subdomain":optional(g,&format!("/accounts/{}/workers/subdomain",g.account)).await,"scopes":g.authed.scopes,"scopes_known":g.authed.scopes_known,"write":"unverified","dashboard":format!("https://dash.cloudflare.com/{}/workers-and-pages",g.account)}),
+                json!({"workers":workers,"compatibility_date":time::OffsetDateTime::now_utc().date().to_string(),"subdomain":account_address(g).await,"scopes":g.authed.scopes,"scopes_known":g.authed.scopes_known,"write":"unverified","dashboard":format!("https://dash.cloudflare.com/{}/workers-and-pages",g.account)}),
             );
         }
         "permissions" => {
@@ -702,7 +717,7 @@ async fn dispatch(g: &Guard, request: &StudioRequest) -> Result<Value, AppError>
             }
         };
         return Ok(
-            json!({"snapshot":snapshot,"base":digest(&snapshot),"edit_blocker":reason,"issues":issues,"domains":optional(g,&format!("/accounts/{}/workers/domains",g.account)).await,"source":source_kind(&row),"dashboard":format!("https://dash.cloudflare.com/{}/workers/services/view/{worker}/production",g.account),"subdomain":optional(g,&format!("{path}/subdomain")).await,"account_subdomain":optional(g,&format!("/accounts/{}/workers/subdomain",g.account)).await}),
+            json!({"snapshot":snapshot,"base":digest(&snapshot),"edit_blocker":reason,"issues":issues,"domains":optional(g,&format!("/accounts/{}/workers/domains",g.account)).await,"source":source_kind(&row),"dashboard":format!("https://dash.cloudflare.com/{}/workers/services/view/{worker}/production",g.account),"subdomain":optional(g,&format!("{path}/subdomain")).await,"account_subdomain":account_address(g).await}),
         );
     }
     if action == "source" {

@@ -1,5 +1,12 @@
 // Authored Studio UI only. Never use this catalogue to translate source or provider data.
 export const vi = {
+  "Set up a workers.dev address for this public endpoint. Your draft stays here.": "Thiết lập địa chỉ workers.dev cho endpoint công khai này. Bản nháp được giữ nguyên.",
+  "The account address could not be verified. This does not mean it is missing.": "Chưa xác minh được địa chỉ tài khoản. Điều này không có nghĩa địa chỉ chưa được tạo.",
+  "Check account address": "Kiểm tra địa chỉ tài khoản",
+  "Proposed: https://my-api.{p0}.workers.dev — not live": "Dự kiến: https://my-api.{p0}.workers.dev — chưa hoạt động",
+  "Account address read back. Deploy and verify endpoint exposure separately.": "Đã đọc xác nhận địa chỉ tài khoản. Triển khai và xác minh khả năng truy cập endpoint riêng.",
+  "Address submitted; verification is still pending. Check again.": "Đã gửi địa chỉ; vẫn đang chờ xác minh. Hãy kiểm tra lại.",
+
   "Type {p0}": "Nhập {p0}",
   "Confirmation": "Xác nhận",
   "Cancel": "Hủy",

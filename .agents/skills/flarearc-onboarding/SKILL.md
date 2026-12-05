@@ -3,7 +3,7 @@ name: flarearc-onboarding
 description: Add or update non-intrusive guided UX when changing FlareArc service pages, configuration forms, setup or permission flows, and guidance content.
 ---
 
-Read `docs/specs/SPEC-ONBOARDING.md`, `docs/ONBOARDING.md`, the affected service implementation and the installed `design-taste-frontend` skill. Respect the user's current validation restrictions; browser and build steps in design references do not override them.
+Read `docs/specs/SPEC-ONBOARDING.md`, `docs/specs/SPEC-CONTEXTUAL-HELP.md`, `docs/ONBOARDING.md`, the affected service implementation and the installed `design-taste-frontend` skill. Respect the user's current validation restrictions; browser and build steps in design references do not override them.
 
 Keep normal workflows unchanged. Never auto-start a tour, force a walkthrough or change Cloudflare permissions for guidance. Reuse `src/onboarding` and the existing Driver.js bridge, components, tokens and EN/VI catalogs. Do not add a second engine, storage service, analytics or React.
 
@@ -20,3 +20,13 @@ Tour navigation, skipped steps and viewed guides are independent from business a
 Support zero-zone and existing-resource accounts, account/browser preference isolation, dismissal, pause/replay, storage failure, keyboard/mobile/reduced motion and fail-open asset loading. Without verified user identity, do not claim per-user persistence. Keep provider data and drafts out of preference storage; reset only the current onboarding namespace.
 
 Review both server and browser feature gates, module/catalog registration and owner asset packaging. Follow the task owner's current build/test/push restrictions and report unverified behavior honestly. Update the owner E2E checklist when a new workflow is added.
+
+For contextual help, extend the existing `HelpDef`/`HELP`, `field_help` aliases and `manual::MANUALS`. Use `Field help` for a meaningful field topic and `HelpTrigger` beside authored section labels; retain `tour` anchors. No icon for trivial fields or unknown topics. Keep help buttons outside labels and secret/editor content. Hover is a non-interactive tooltip; click pins one nonmodal surface. Manual steps open only explicitly in the existing Help Drawer, or within the current business modal. Preserve Escape priority, focus return, merged descriptions, unique client IDs, viewport placement and fallback disclosures. Do not import Driver for reference help, add broad DOM observers or perform provider requests from help.
+
+Author both EN/VI in the paired help catalogue. Verify exact menus against current official Cloudflare sources, record review date, and keep `docs/MANUAL-SETUP.md` and `docs/MANUAL-SETUP.vi.md` synchronized with the registry's stable anchors. Explain prerequisites, field values, save/readback, partial recovery and genuine native limitations. Expose FlareArc-only workflows truthfully; never imply that Dashboard bypasses permission, eligibility or an outage. Until new manuals are published, in-app links use verified official sources or already-published version-specific operator docs. Workers help uses the shared serialized public catalogue and explicit topic IDs through the existing loader; never copy provider context or drafts into help.
+
+## Service setup and current readiness
+
+Read `docs/specs/SPEC-SERVICE-SETUP.md` and `docs/SERVICE-SETUP.md` for service prerequisite changes. Reuse `ReadinessCtx` and `workspace_requirement`; do not turn tour completion into current authorization. Keep observations in account/generation-scoped memory, discard old responses, and honor Retry-After with stale evidence labeled. A successful read is not write access. Empty resources do not imply disabled subscriptions, 403 does not imply missing setup, and unrecognized 404 remains unverified. No Overview discovery fan-out or background mutations.
+
+Only offer workers.dev creation for a requested public endpoint with confirmed absence. Keep drafts through explicit setup and readback. Separate R2 account activation, exact `account-api-tokens.write` grant, member role, and bucket/jurisdiction/application-origin CORS. Never provision credentials to inspect readiness. Reuse the existing explicit optional OAuth route; never expand baseline scopes. Zero Trust organization checks apply to Access-dependent tasks, not every tunnel, private network, Worker, Pages or D1 flow. Preserve existing manual help, tour preferences, security guards and mutation confirmations. The owner runs builds and UI/E2E when the task forbids them.

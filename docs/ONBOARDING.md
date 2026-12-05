@@ -1,5 +1,7 @@
 # Guided Experience
 
+[Manual setup (EN)](MANUAL-SETUP.md) · [Thiết lập thủ công (VI)](MANUAL-SETUP.vi.md) · [Contextual help implementation and owner checklist](CONTEXTUAL-HELP.md)
+
 Implementation follows [SPEC-ONBOARDING](specs/SPEC-ONBOARDING.md). The project skill is [flarearc-onboarding](../.agents/skills/flarearc-onboarding/SKILL.md).
 
 ## User experience
@@ -59,3 +61,5 @@ Guidance does not establish new provider capabilities. Missing domain, operator 
 - Test missing target/bundle/CSS, a modal or native picker opening during a spotlight, locale/theme changes, 320px/mobile, keyboard, 200% zoom and reduced motion. Ensure no stuck overlay, hidden validation error, double focus trap or lost draft.
 
 No compilation, project build, browser, screenshot, E2E or runtime acceptance check was performed by the agent. Visual layout, Driver behavior, provider-backed outcomes and packaging require the owner's verification.
+
+[Service Setup & Readiness](SERVICE-SETUP.md) describes the optional account checks and the owner acceptance checklist.

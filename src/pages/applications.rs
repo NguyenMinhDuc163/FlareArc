@@ -84,6 +84,7 @@ pub fn ApplicationsPage() -> impl IntoView {
             <button class="btn btn--secondary" on:click=move |_| apps.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
             <button data-tour="access.create" class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }><Icon name="plus" small=true/>{t("access.apps.new")}</button>
         </PageHead>
+        <crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::ZeroTrust/>
         <div class="toolbar"><div class="search"><Icon name="search"/><input class="input" type="search" placeholder=t("access.apps.search_ph") aria-label=t("access.apps.search") prop:value=move || search.get() on:input=move |e| search.set(event_target_value(&e))/></div></div>
         <section class="panel" aria-label=t("access.apps.title")>
             {load(apps, 5, move |list| {
@@ -270,7 +271,7 @@ fn AppForm(
                     <textarea class="textarea input--mono" rows="3" prop:value=move || hosts.get() on:input=move |e| hosts.set(event_target_value(&e))></textarea>
                     <ZoneHint hostname=Signal::derive(move || hosts.get().lines().next().unwrap_or("").trim().split('/').next().unwrap_or("").to_string()) selected=RwSignal::new(String::new()) quiet=true/>
                 </Field>
-                <Field tour="access.policy" label=t("access.apps.f_duration")>
+                <Field help="access.session" tour="access.policy" label=t("access.apps.f_duration")>
                     <select class="select" prop:value=move || duration.get() on:change=move |e| duration.set(event_target_value(&e))>
                         {DURATIONS.iter().map(|(v, l)| view! { <option value=*v selected=move || duration.get() == *v>{t(*l)}</option> }).collect_view()}
                         {move || { let d = duration.get(); (!DURATIONS.iter().any(|(v, _)| *v == d)).then(|| view! { <option value=d.clone() selected=true>{d.clone()}</option> }) }}

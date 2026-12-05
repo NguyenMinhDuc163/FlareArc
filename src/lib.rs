@@ -18,6 +18,7 @@ pub mod logic;
 pub mod model;
 pub mod onboarding;
 pub mod pages;
+pub mod readiness;
 pub mod util;
 pub mod version;
 

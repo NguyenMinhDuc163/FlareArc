@@ -10,6 +10,10 @@ use leptos::prelude::*;
 
 pub fn icon_paths(name: &str) -> &'static str {
     match name {
+        "book" => {
+            r#"<path d="M4 3h6a3 3 0 0 1 3 3v15a4 4 0 0 0-4-3H4z"/><path d="M20 3h-4a3 3 0 0 0-3 3v15a4 4 0 0 1 4-3h3z"/>"#
+        }
+        "arrow-left" => r#"<path d="m12 19-7-7 7-7"/><path d="M5 12h14"/>"#,
         "overview" => {
             r#"<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>"#
         }
@@ -167,7 +171,7 @@ pub fn PageHead(
                 <h1>{move || title.get()}</h1>
                 <p>{move || sub.get()}</p>
             </div>
-            <div class="actions">{children.map(|c|c())}<crate::onboarding::GuideButton/></div>
+            <div class="actions">{children.map(|c|c())}<crate::onboarding::ManualAction/><crate::onboarding::GuideButton/></div>
         </header>
     }
 }
@@ -214,6 +218,7 @@ pub fn EmptyState(
 pub fn ErrorState(
     err: AppError,
     #[prop(optional)] on_retry: Option<Callback<()>>,
+    #[prop(optional)] manual: &'static str,
 ) -> impl IntoView {
     let (icon, title_key) = match &err {
         AppError::Forbidden(_) => ("lock", "err.title.forbidden"),
@@ -231,6 +236,7 @@ pub fn ErrorState(
             <div class="actions">
                 {on_retry.map(|r| view! { <button type="button" class="btn btn--secondary" on:click=move |_| r.run(())><Icon name="refresh" small=true/>{t("common.try_again")}</button> })}
                 {forbidden.then(|| view! { <a class="btn btn--ghost" href="/settings">{t("common.open_settings")}</a> })}
+                <crate::onboarding::ManualAction guide=manual recovery=true/>
             </div>
         </div>
     }
@@ -280,6 +286,7 @@ pub fn Drawer(
     let panel = NodeRef::<leptos::html::Div>::new();
     Effect::new(move |_| {
         if open.get() {
+            crate::onboarding::bridge::close_help();
             #[cfg(feature = "hydrate")]
             if let Some(el) = panel.get() {
                 use wasm_bindgen::JsCast;
@@ -324,6 +331,11 @@ pub fn Confirm(
     on_confirm: Callback<()>,
     children: ChildrenFn,
 ) -> impl IntoView {
+    Effect::new(move |_| {
+        if open.get() {
+            crate::onboarding::bridge::close_help();
+        }
+    });
     let esc = window_event_listener(leptos::ev::keydown, move |e| {
         if open.get_untracked() && e.key() == "Escape" {
             open.set(false);
@@ -354,29 +366,15 @@ pub fn Field(
     #[prop(optional, into)] hint: Option<Signal<String>>,
     #[prop(optional)] class: &'static str,
     #[prop(optional)] tour: &'static str,
+    #[prop(optional)] help: &'static str,
     children: Children,
 ) -> impl IntoView {
-    let host = NodeRef::<leptos::html::Div>::new();
-    let description_id = format!("fa-help-{}", tour.replace('.', "-"));
-    let described = description_id.clone();
-    Effect::new(move |_| {
-        #[cfg(feature = "hydrate")]
-        if !tour.is_empty() {
-            if let Some(host) = host.get() {
-                crate::onboarding::bridge::describe_guidance_field(host.into(), described.clone());
-            }
-        }
-        #[cfg(not(feature = "hydrate"))]
-        let _ = &described;
-    });
+    let topic = if help.is_empty() { tour } else { help };
     view! {
-        <div class=format!("field {class}") node_ref=host data-tour=(!tour.is_empty()).then_some(tour)>
-            <span class="label">{move || label.get()}</span>
+        <div class=format!("field {class}") data-tour=(!tour.is_empty()).then_some(tour)>
+            <div class="fa-field-label"><span class="label">{move || label.get()}</span><crate::onboarding::HelpTrigger topic=topic/></div>
             {children()}
             {hint.map(|h| view! { <span class="hint">{move || h.get()}</span> })}
-            {crate::onboarding::registry::field_help(tour).map(|(_title,body)|view!{
-                <details class="fa-onboarding-field" id=description_id><summary>{t("onboarding.read_more")}</summary><p>{t(body)}</p></details>
-            })}
         </div>
     }
 }
@@ -631,7 +629,7 @@ pub fn PreflightView(result: Preflight) -> impl IntoView {
                     <li><Badge tone=tone text=t(key)/><div><b>{srv(&c.label)}</b><span>{srv(&c.detail)}</span></div></li>
                 }}).collect_view())}
             </ul>
-            <p class="muted" style="font-size:13px">{t("preflight.snapshot")}</p>
+            <p class="muted" style="font-size:13px">{t("preflight.snapshot")}</p><crate::onboarding::ManualAction recovery=true/>
         </div>
     }
 }

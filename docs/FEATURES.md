@@ -1,5 +1,7 @@
 # Hướng dẫn tính năng
 
+[Hướng dẫn thiết lập trực tiếp trên Cloudflare](MANUAL-SETUP.vi.md) · [English](MANUAL-SETUP.md)
+
 [Trang chủ](../README.md) · [Cài đặt](README.vi.md) · [Vận hành](RUNBOOK.md) · [Build/CI](BUILD.md)
 
 Hướng dẫn này mô tả các màn hình và luồng hiện có trong source. Quyền OAuth, trạng thái kích hoạt sản phẩm và gói Cloudflare quyết định thao tác nào dùng được trên account của bạn. Tên nút có thể thay đổi theo ngôn ngữ đang chọn.

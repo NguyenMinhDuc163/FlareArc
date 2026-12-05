@@ -738,24 +738,24 @@ fn RoutesPanel(id: String) -> impl IntoView {
                     <b style="font-weight:500">{move || if form.with(|f| f.editing.is_some()) { ts("tunnels.routes.edit") } else { ts("tunnels.routes.new") }}</b>
                     <div class="form-grid">
                         <Field tour="tunnels.hostname" label=t("tunnels.routes.f_hostname")><input class="input" placeholder="app.example.com" prop:value=move || form.with(|f| f.hostname.clone()) on:input=move |e| form.update(|f| f.hostname = event_target_value(&e)) autocomplete="off"/></Field>
-                        <Field label=t("tunnels.routes.f_path") hint=t("tunnels.routes.f_path_hint")><input class="input input--mono" placeholder="/api" prop:value=move || form.with(|f| f.path.clone()) on:input=move |e| form.update(|f| f.path = event_target_value(&e))/></Field>
-                        <Field label=t("tunnels.routes.f_protocol")>
+                        <Field help="tunnels.order" label=t("tunnels.routes.f_path") hint=t("tunnels.routes.f_path_hint")><input class="input input--mono" placeholder="/api" prop:value=move || form.with(|f| f.path.clone()) on:input=move |e| form.update(|f| f.path = event_target_value(&e))/></Field>
+                        <Field help="tunnels.origin" label=t("tunnels.routes.f_protocol")>
                             <select class="select" prop:value=move || form.with(|f| f.protocol.clone()) on:change=move |e| form.update(|f| f.protocol = event_target_value(&e))>
                                 {["http", "https", "ssh", "rdp", "tcp", "vnc", "custom"].into_iter().map(|p| view! { <option value=p selected=move || form.with(|f| f.protocol == p)>{move || if p == "custom" { ts("tunnels.routes.proto_custom") } else { p.to_uppercase() }}</option> }).collect_view()}
                             </select>
                         </Field>
-                        <Show when=move || form.with(|f| f.protocol != "custom") fallback=move || view! { <Field label=t("tunnels.routes.f_service") hint=t("tunnels.routes.f_service_hint") class="span-2"><input class="input input--mono" prop:value=move || form.with(|f| f.custom.clone()) on:input=move |e| form.update(|f| f.custom = event_target_value(&e))/></Field> }>
+                        <Show when=move || form.with(|f| f.protocol != "custom") fallback=move || view! { <Field help="tunnels.origin" label=t("tunnels.routes.f_service") hint=t("tunnels.routes.f_service_hint") class="span-2"><input class="input input--mono" prop:value=move || form.with(|f| f.custom.clone()) on:input=move |e| form.update(|f| f.custom = event_target_value(&e))/></Field> }>
                             <Field tour="tunnels.origin" label=t("tunnels.routes.f_origin_host")><input class="input" placeholder="localhost" prop:value=move || form.with(|f| f.host.clone()) on:input=move |e| form.update(|f| f.host = event_target_value(&e)) autocomplete="off"/></Field>
-                            <Field label=t("tunnels.routes.f_port")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.port.clone()) on:input=move |e| form.update(|f| f.port = event_target_value(&e))/></Field>
+                            <Field help="tunnels.origin" label=t("tunnels.routes.f_port")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.port.clone()) on:input=move |e| form.update(|f| f.port = event_target_value(&e))/></Field>
                         </Show>
                     </div>
                     <details>
                         <summary class="link" style="cursor:pointer">{t("tunnels.routes.origin_opts")}</summary>
                         <div class="form-grid" style="margin-top:var(--s-4)">
                             <label class="check span-2"><input type="checkbox" prop:checked=move || form.with(|f| f.no_tls) on:change=move |e| form.update(|f| f.no_tls = event_target_checked(&e))/>{t("tunnels.routes.f_no_tls")}</label>
-                            <Field label=t("tunnels.routes.f_sni")><input class="input" prop:value=move || form.with(|f| f.server_name.clone()) on:input=move |e| form.update(|f| f.server_name = event_target_value(&e))/></Field>
-                            <Field label=t("tunnels.routes.f_host_header")><input class="input" prop:value=move || form.with(|f| f.host_header.clone()) on:input=move |e| form.update(|f| f.host_header = event_target_value(&e))/></Field>
-                            <Field label=t("tunnels.routes.f_timeout")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.timeout.clone()) on:input=move |e| form.update(|f| f.timeout = event_target_value(&e))/></Field>
+                            <Field help="tunnels.tls" label=t("tunnels.routes.f_sni")><input class="input" prop:value=move || form.with(|f| f.server_name.clone()) on:input=move |e| form.update(|f| f.server_name = event_target_value(&e))/></Field>
+                            <Field help="tunnels.host-header" label=t("tunnels.routes.f_host_header")><input class="input" prop:value=move || form.with(|f| f.host_header.clone()) on:input=move |e| form.update(|f| f.host_header = event_target_value(&e))/></Field>
+                            <Field help="tunnels.timeout" label=t("tunnels.routes.f_timeout")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.timeout.clone()) on:input=move |e| form.update(|f| f.timeout = event_target_value(&e))/></Field>
                         </div>
                     </details>
                     <div class="stack">
@@ -979,7 +979,7 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
                         Err(e) => view! { <p class="muted">{e.text()}</p> }.into_any(),
                     })}</Suspense>
                 </Field>
-                <Field label=t("tunnels.priv.th_vnet") hint=t("tunnels.priv.f_vnet_hint")>
+                <Field help="tunnels.network" label=t("tunnels.priv.th_vnet") hint=t("tunnels.priv.f_vnet_hint")>
                     <Suspense>{move || vnets.get().map(|r| match r {
                         Ok(list) => view! { <select class="select" prop:value=move || input.with(|i| i.virtual_network_id.clone().unwrap_or_default()) on:change=move |e| { let v = event_target_value(&e); input.update(|i| i.virtual_network_id = Some(v).filter(|v| !v.is_empty())) }>
                             <option value="">{t("tunnels.priv.default")}</option>

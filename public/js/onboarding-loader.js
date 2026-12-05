@@ -16,6 +16,7 @@ function stylesheet() {
 export function renderGuidance(json) {
   let step; try { step = JSON.parse(json); } catch { return; }
   stopGuidance();
+  closeContextHelp();
   const token = { step, disposed: false, controller: null, focus: document.activeElement };
   current = token;
   if (step.inline || matchMedia('(max-width: 768px)').matches || guidanceDialogBusy()) return;
@@ -64,3 +65,24 @@ export function guidanceHelpFocus(open) {
     if (previous?.isConnected && !guidanceDialogBusy()) previous.focus?.({preventScroll:true});
   }
 }
+
+// Separate from Driver: this small module enhances native reference disclosures.
+let contextPromise = null, contextModule = null, contextEpoch = 0, contextJson = null;
+function contextHelp() {
+  contextPromise ||= import(`/js/contextual-help.js?v=${encodeURIComponent(version())}`).then(module => { contextModule = module; return module; }).catch(error => { contextPromise = null; throw error; });
+  return contextPromise;
+}
+export function configureContextHelp(json) {
+  contextJson = json; const epoch = contextEpoch;
+  contextHelp().then(module => { if (epoch === contextEpoch && contextJson) module.configureHelp(contextJson); }).catch(() => {});
+}
+export function enhanceContextHelp(host) {
+  const epoch = contextEpoch;
+  contextHelp().then(module => { if(epoch === contextEpoch && host.isConnected && contextJson) { module.configureHelp(contextJson); module.enhanceHelp(host); } }).catch(() => {});
+}
+export function releaseContextHelp(host) { contextModule?.releaseHelp(host); }
+export function closeContextHelp() { contextModule?.closeHelp(); }
+export function disposeContextHelp() { contextEpoch++; contextJson = null; contextModule?.disposeHelp(); }
+export function focusManualDetail() { requestAnimationFrame(() => (document.querySelector('.fa-onboarding-help [data-manual-detail]') || document.querySelector('.fa-onboarding-help input[type=search]'))?.focus({preventScroll:true})); }
+
+export function showContextManualAt(host,id) { contextHelp().then(module=>{if(host.isConnected)module.showManualAt(host,id);}).catch(()=>{}); }

@@ -5,9 +5,20 @@ export function mountStudio(host, context, generation) {
   const token = { disposed: false, studio: null };
   mounts.set(host, token);
   const version = document.querySelector('meta[name="asset-ver"]')?.content || '';
+  const helpFactory = id => {
+    if (token.help) return token.help.createHelp(id);
+    const placeholder = document.createElement('div'); placeholder.className = 'fa-context-source'; placeholder.dataset.help = id; return placeholder;
+  };
+  import(`/js/contextual-help.js?v=${encodeURIComponent(version)}`).then(help => {
+    if (token.disposed) return;
+    token.help = help;
+    for (const node of host.querySelectorAll('[data-help]')) help.enhanceHelp(node);
+  }).catch(() => {});
   import(`/js/workers-studio.js?v=${encodeURIComponent(version)}`).then(({ Studio }) => {
     if (!token.disposed && host.isConnected) token.studio = new Studio(host, JSON.parse(context), event => {
       if (!token.disposed && mounts.get(host) === token && host.isConnected) host.dispatchEvent(new CustomEvent('flarearc-worker-evidence', {bubbles:true,detail:JSON.stringify({generation,event})}));
+    }, helpFactory, status => {
+      if (!token.disposed && mounts.get(host) === token && host.isConnected) host.dispatchEvent(new CustomEvent('flarearc-worker-readiness', {bubbles:true,detail:JSON.stringify({generation,status})}));
     });
   }).catch(() => {
     if (token.disposed) return;
@@ -21,5 +32,5 @@ export function mountStudio(host, context, generation) {
 }
 export function unmountStudio(host) {
   const token = mounts.get(host);
-  if (token) { token.disposed = true; token.localeObserver?.disconnect(); token.studio?.dispose(); mounts.delete(host); }
+  if (token) { token.disposed = true; token.localeObserver?.disconnect(); token.help?.releaseHelp(host); token.studio?.dispose(); mounts.delete(host); }
 }

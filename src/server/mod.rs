@@ -8,6 +8,7 @@ pub mod drive;
 pub mod guard;
 pub mod mcp;
 pub mod ops;
+pub mod readiness;
 pub mod routes;
 pub mod ssh;
 pub mod vault;

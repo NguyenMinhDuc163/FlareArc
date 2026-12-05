@@ -3,6 +3,7 @@ import JSON5 from 'json5';
 import { parse } from 'acorn';
 import { templates, schema } from './workers-templates.js';
 
+let workspaceHelp = () => document.createTextNode('');
 // Every provider/code/log/response string enters the DOM as text, never HTML.
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -22,7 +23,10 @@ const note = (text, tone = '') => el('div', { class: `ws-note ${tone}`, role: to
 const list = value => Array.isArray(value) ? value : value?.items || value?.deployments || [];
 const pre = value => el('pre', { class: 'ws-output', tabindex: '0' }, typeof value === 'string' || isPhrase(value) ? value : JSON.stringify(value, null, 2));
 const input = (placeholder, value = '', type = 'text') => el('input', { class: 'input', type, placeholder, 'aria-label': placeholder, value, autocomplete: 'off', spellcheck: 'false' });
-const label = (text, control, hint = '') => el('label', { class: 'ws-field' }, el('span', {}, text), control, hint && el('small', {}, hint));
+const label = (text, control, hint = '', topic = '') => {
+  const field = el('label', { class: 'ws-field' }, el('span', {}, text), control, hint && el('small', {}, hint));
+  return topic ? el('div', { class: 'ws-field ws-field--help' }, field, workspaceHelp(topic)) : field;
+};
 const select = (options, value) => el('select', { class: 'select', value }, options.map(([key, text]) => el('option', { value: key, selected: key === value ? '' : null }, text)));
 function link(text, url) { return el('a', { class: 'btn btn--secondary', href: url, target: '_blank', rel: 'noopener noreferrer' }, text); }
 function download(filename, data, mime = 'text/plain;charset=utf-8') {
@@ -38,12 +42,12 @@ function base64(data) {
 function downloadZip(result) { const raw = atob(result.base64); download(result.filename, Uint8Array.from(raw, c => c.charCodeAt(0)), 'application/zip'); }
 function mime(path) { return /\.m?js$/.test(path) ? 'application/javascript+module' : path.endsWith('.wasm') ? 'application/wasm' : path.endsWith('.bin') ? 'application/octet-stream' : 'text/plain'; }
 function checkSyntax(files) { for (const file of files) if (/\.m?js$/.test(file.path) && file.text != null) { try { parse(file.text, { ecmaVersion: 'latest', sourceType: 'module' }); } catch (error) { throw new Error(`${file.path}: ${error.message}`); } } }
-function confirmed(title, text, required = '') {
+function confirmed(title, text, required = '', topic = '') {
   return new Promise(resolve => {
     const dialog = el('dialog', { class: 'ws-dialog', 'aria-label': title, 'data-ws-owned': '' });
     const field = required ? input(tr("Type {p0}", { p0: required })) : null;
     const close = value => { dialog.close(); dialog.remove(); resolve(value); };
-    dialog.append(el('h2', {}, title), el('p', {}, text), field && label(tr("Confirmation"), field), el('div', { class: 'ws-actions' }, button(tr("Cancel"), () => close(false)), button(tr("Confirm change"), () => {
+    dialog.append(el('div', {class:'fa-section-label'}, el('h2', {}, title), topic && workspaceHelp(topic)), el('p', {}, text), field && label(tr("Confirmation"), field), el('div', { class: 'ws-actions' }, button(tr("Cancel"), () => close(false)), button(tr("Confirm change"), () => {
       if (field && field.value !== required) { field.setCustomValidity(tr("Type exactly {p0}", { p0: required })); field.reportValidity(); return; } close(true);
     }, true)));
     dialog.addEventListener('close', () => { dialog.remove(); resolve(false); }, { once: true });
@@ -62,9 +66,11 @@ async function ask(title, placeholder, defaultValue = '') {
 }
 
 export class Studio {
-  constructor(host, ctx, reportEvidence = () => {}) {
+  constructor(host, ctx, reportEvidence = () => {}, helpFactory = () => document.createTextNode(''), reportReadiness = () => {}) {
+    workspaceHelp = helpFactory;
     this.stopLocaleUpdates = watchLocale();
     this.reportEvidence = reportEvidence;
+    this.reportReadiness = reportReadiness;
     this.host = host; this.ctx = ctx; this.summaries = new Map(); this.controllers = new Set(); this.disposed = false; this.generation = 0;
     this.writing = 0; this.dirty = false; this.draft = null; this.detail = null; this.editor = null; this.socket = null; this.current = ''; this.tab = '';
     this.notice = el('div', { class: 'ws-notices', 'aria-live': 'polite' });
@@ -114,6 +120,8 @@ export class Studio {
         if (action === 'upload' && result.data?.version_id) this.reportEvidence('workers.saved');
         if (action === 'detail' && list(result.data?.snapshot?.deployments).some(d => list(d.versions).some(v => Number(v.percentage) > 0))) this.reportEvidence('workers.deployed');
       }
+      const address = action === 'list' ? result.data?.subdomain : action === 'detail' ? result.data?.account_subdomain : action === 'account_subdomain' ? {state:'available',data:result.data} : null;
+      if (address) this.reportAddress(address);
       return result.data;
     } finally { this.controllers.delete(controller); if (mutation) this.writing--; }
   }
@@ -123,6 +131,7 @@ export class Studio {
     try { return await action(); } catch (error) {
       if (error.name !== 'AbortError') {
         this.message(error.message, 'bad');
+        this.notice.append(workspaceHelp(error.status === 401 || error.status === 403 ? 'account.permissions' : 'workers.source'));
         if (error.status >= 500) this.notice.append(button(tr("Read operation journal"), () => this.task(async () => { const data = await this.api('recover'); this.notice.append(note(tr(data.note || '')), pre(data.operations)); })));
         if (error.status === 401 || error.status === 403) this.notice.append(link(tr("Grant permissions"), '/auth/login?access=workers'));
       }
@@ -153,15 +162,49 @@ export class Studio {
       };
       search.addEventListener('input', render); filter.addEventListener('change', render); stateFilter.addEventListener('change', render);
       this.content.append(el('div', { class: 'ws-overview-top' }, el('div', {}, el('span', { class: 'ws-eyebrow' }, 'Cloudflare Workers'), el('h2', {}, tr("From an idea to an endpoint.")), el('p', {}, tr("{p0} Workers in this account. Code runs on Cloudflare, independently of FlareArc.", { p0: data.workers.length }))), Object.assign(button(tr("Create Worker"), () => this.create(), true), {id:'fa-workers-create'})), el('div', { class: 'ws-toolbar' }, search, filter, stateFilter, button(tr("Refresh Workers"), () => this.overview()), button(tr("Recover recent operations"), () => this.task(async () => { const data = await this.api('recover'); this.notice.replaceChildren(note(tr(data.note || '')), pre(data.operations)); data.operations.filter(o => o.worker).forEach(o => this.notice.append(button(tr("Open {p0}", { p0: o.worker }), () => this.open(o.worker)))); }))), results);
-      if (data.subdomain.state !== 'available' || !data.subdomain.data?.subdomain) this.content.append(note(tr("Set up your account workers.dev subdomain once to publish endpoints.")), button(tr("Set up workers.dev"), () => this.setupSubdomain()));
+
       this.content.querySelector('#fa-workers-create')?.setAttribute('data-tour','workers.create');
       render();
     });
   }
-  async setupSubdomain() {
-    const value = await ask(tr("Set up account subdomain"), 'your-account'); if (value == null) return;
-    if (!await confirmed(tr("Create workers.dev subdomain?"), tr("{p0}.workers.dev becomes the public account subdomain used by Workers. An existing subdomain will never be renamed here.", { p0: value }))) return;
-    await this.task(async () => { await this.api('account_subdomain', { subdomain: value, confirmed: true }); this.message(tr("Account subdomain saved. Refresh endpoint settings.")); this.listData = null; });
+  reportAddress(address) {
+    const known = address.state === 'available' && (typeof address.data?.subdomain === 'string' || address.data?.subdomain === null);
+    this.reportReadiness(known ? (address.data.subdomain ? 'confirmed' : 'missing') : address.state === 'permission_required' ? 'permission' : 'unknown');
+  }
+  addressPanel(host, wantsPublic) {
+    const render = () => {
+      if (!host.isConnected || this.disposed) return;
+      host.replaceChildren(); if (!wantsPublic()) return;
+      const address = this.detail?.account_subdomain || this.listData?.subdomain;
+      const known = address?.state === 'available' && (typeof address.data?.subdomain === 'string' || address.data?.subdomain === null);
+      if (known && address.data.subdomain) return;
+      host.append(note(tr(known ? "Set up a workers.dev address for this public endpoint. Your draft stays here." : "The account address could not be verified. This does not mean it is missing.")), workspaceHelp('workers.endpoint'));
+      if (known) host.append(button(tr("Set up workers.dev"), () => this.setupSubdomain(render)));
+      const refresh = button(tr("Check account address"), () => this.task(async () => {
+        const generation = this.generation; const data = await this.api('list');
+        if (this.disposed || generation !== this.generation || !host.isConnected) return;
+        this.listData = data; if (this.detail) this.detail.account_subdomain = data.subdomain; render();
+      }, refresh)); host.append(refresh);
+    };
+    // The panel is attached by the caller before its first render.
+    queueMicrotask(render); return render;
+  }
+  async setupSubdomain(onReadback = () => {}) {
+    const address = this.detail?.account_subdomain || this.listData?.subdomain;
+    if (address?.state !== 'available' || !(address.data?.subdomain === '' || address.data?.subdomain === null)) return;
+    const value = await ask(tr("Set up account subdomain"), 'my-workspace'); if (value == null) return;
+    if (!await confirmed(tr("Create workers.dev subdomain?"), tr("{p0}.workers.dev becomes the public account subdomain used by Workers. An existing subdomain will never be renamed here.", { p0: value }) + '\n' + tr("Proposed: https://my-api.{p0}.workers.dev — not live", {p0:value}))) return;
+    await this.task(async () => {
+      const generation = this.generation;
+      const data = await this.api('account_subdomain', { subdomain: value, confirmed: true });
+      if (this.disposed || generation !== this.generation) return;
+      const address = {state:'available',data};
+      if (this.listData) this.listData.subdomain = address;
+      if (this.detail) this.detail.account_subdomain = address;
+      this.message(tr(data?.subdomain ? "Account address read back. Deploy and verify endpoint exposure separately." : "Address submitted; verification is still pending. Check again."));
+      if (!this.current) this.updateDraftEndpoint?.();
+      onReadback();
+    });
   }
   async create() {
     if (!await this.guard()) return;
@@ -170,9 +213,10 @@ export class Studio {
     const workerName = input(tr("Worker name"), suggested); workerName.maxLength = 63; workerName.dataset.tour = 'workers.name';
     const endpoint = el('small', { class: 'ws-endpoint', 'data-tour':'workers.endpoint' });
     const updateEndpoint = () => { setText(endpoint, tr("Proposed: https://{p0}.{p1}.workers.dev — not live", { p0: workerName.value, p1: this.listData?.subdomain?.data?.subdomain || '<account-subdomain>' })); if (this.draft) this.draft.name = workerName.value; };
+    this.updateDraftEndpoint = updateEndpoint;
     workerName.addEventListener('input', () => { updateEndpoint(); this.dirty = true; }); workerName.addEventListener('blur', () => { workerName.value = workerName.value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63); updateEndpoint(); }); updateEndpoint();
     const cards = el('div', { class: 'ws-templates', 'data-tour':'workers.template' }); const configure = el('div', { class: 'ws-configure' });
-    this.content.append(el('div', { class: 'ws-toolbar' }, button(tr("Back to Workers"), () => this.overview()), link(tr("Import GitHub project"), '/pages')), el('h2', {}, tr("Create a Worker")), label(tr("Worker name"), workerName), endpoint, cards, configure);
+    this.content.append(el('div', { class: 'ws-toolbar' }, button(tr("Back to Workers"), () => this.overview()), link(tr("Import GitHub project"), '/pages')), el('h2', {}, tr("Create a Worker")), label(tr("Worker name"), workerName, '', "workers.name"), endpoint, cards, configure);
     let selectionRevision = 0;
     const choose = template => {
       selectionRevision++; this.template = template; this.dirty = true;
@@ -198,14 +242,14 @@ export class Studio {
     choose(templates[0]); this.dirty = false;
   }
   configureNew(host, template) {
-    host.replaceChildren(el('h3', {}, tr("Configure {p0}", { p0: tr(template.title) })));
+    host.replaceChildren(el('div', { class: 'fa-section-label' }, el('h3', {}, tr("Configure {p0}", { p0: tr(template.title) })), workspaceHelp('workers.template')));
     if (template.resource) host.append(this.resourcePicker(template.resource, template.binding));
     (template.secrets || []).forEach(name => host.append(this.secretInput(name)));
     if (template.id === 'email') {
       const from = input('verified-sender@your-domain'); const to = input('verified-destination');
       from.addEventListener('input', () => this.upsertBinding({ type: 'plain_text', name: 'EMAIL_FROM', text: from.value }));
       to.addEventListener('input', () => this.upsertBinding({ type: 'plain_text', name: 'EMAIL_TO', text: to.value }));
-      host.append(label(tr("Verified sender"), from), label(tr("Verified recipient"), to), link(tr("Open Mail onboarding"), '/mail'));
+      host.append(label(tr("Verified sender"), from, '', "mail.sending"), label(tr("Verified recipient"), to, '', "mail.sending"), link(tr("Open Mail onboarding"), '/mail'));
     }
     if (template.id === 'd1') {
       const init = button(tr("Initialize example schema"), () => this.task(async () => {
@@ -218,11 +262,11 @@ export class Studio {
       const ready = el('input', { type: 'checkbox', checked: this.draft.schema_ready === true }); ready.addEventListener('change', () => { this.draft.schema_ready = ready.checked; }); host.append(label(tr("The example table exists in my selected database"), ready));
     }
     if (template.cron) {
-      const cron = input(tr("Five-field expression in UTC"), this.draft.cron); cron.addEventListener('input', () => { this.draft.cron = cron.value; this.dirty = true; }); host.append(label(tr("Cron schedule (UTC)"), cron, tr("Runs on Cloudflare even while FlareArc is offline.")));
+      const cron = input(tr("Five-field expression in UTC"), this.draft.cron); cron.addEventListener('input', () => { this.draft.cron = cron.value; this.dirty = true; }); host.append(label(tr("Cron schedule (UTC)"), cron, tr("Runs on Cloudflare even while FlareArc is offline."), "workers.cron"));
     }
-    if (!this.current) host.append(button(tr("Set up workers.dev"), () => this.setupSubdomain()));
-    const publicToggle = el('input', { type: 'checkbox', checked: this.draft.public }); publicToggle.addEventListener('change', () => { this.draft.public = publicToggle.checked; this.dirty = true; });
-    host.append(label(tr("Enable public workers.dev endpoint after upload"), publicToggle, tr("Preview URLs will be disabled. OAuth login to FlareArc does not authenticate requests to this Worker.")));
+    const publicToggle = el('input', { type: 'checkbox', checked: this.draft.public }); publicToggle.addEventListener('change', () => { this.draft.public = publicToggle.checked; this.dirty = true; renderAddress(); });
+    host.append(label(tr("Enable public workers.dev endpoint after upload"), publicToggle, tr("Preview URLs will be disabled. OAuth login to FlareArc does not authenticate requests to this Worker."), "workers.endpoint"));
+    const addressHost = el('div'); host.append(addressHost); const renderAddress = this.addressPanel(addressHost, () => this.draft.public);
     host.append(this.extraDraftConfiguration(), this.advanced());
     const deploy = button(template.resource || template.secrets?.length ? tr("Configure & deploy") : tr("Deploy"), () => this.deployNew(deploy), true);
     deploy.dataset.tour = 'workers.deploy';
@@ -241,7 +285,8 @@ export class Studio {
     this.draft.bindings.push({ op: 'upsert', name: binding.name, binding }); this.dirty = true;
   }
   resourcePicker(kind, suggested) {
-    const container = el('section', { class: 'ws-picker' }); const bindingName = input(tr("Binding variable"), suggested);
+    const container = el('section', { class: 'ws-picker' });
+    if(kind==='kv')container.append(workspaceHelp('workers.kv')); const bindingName = input(tr("Binding variable"), suggested);
     const picker = select([['', tr("Loading resources…")]], ''); const search = input(tr("Filter resources")); let resources = [];
     const key = row => kind === 'd1' ? row.uuid : kind === 'r2' ? row.name : kind === 'email' ? row.email : row.id;
     const render = () => { const old = picker.value; picker.replaceChildren(el('option', { value: '' }, tr("Choose existing {p0}", { p0: kind })), ...resources.filter(r => (r.name || r.title || r.email || r.id || '').toLowerCase().includes(search.value.toLowerCase())).map(r => el('option', { value: key(r) }, r.name || r.title || r.email || r.id))); picker.value = old; };
@@ -254,7 +299,7 @@ export class Studio {
     picker.addEventListener('change', changed); bindingName.addEventListener('change', changed); search.addEventListener('input', render);
     const refresh = async () => { resources = list(await this.api('resources', { kind })); render(); if (!resources.length) status.replaceChildren(note(tr("No {p0} resources found. Create one explicitly or open the resource module.", { p0: kind }))); else status.replaceChildren(); };
     const status = el('div', { 'aria-live': 'polite' });
-    container.append(el('h3', {}, `${suggested} · ${kind.toUpperCase()}`), label(tr("Binding name"), bindingName, tr("Your code accesses this resource as env.{p0}.", { p0: suggested })), search, label(tr("Account resource"), picker), status, button(tr("Refresh resources"), () => this.task(refresh)));
+    container.append(el('h3', {}, `${suggested} · ${kind.toUpperCase()}`), label(tr("Binding name"), bindingName, tr("Your code accesses this resource as env.{p0}.", { p0: suggested }), "workers.binding"), search, label(tr("Account resource"), picker, '', "workers.binding"), status, button(tr("Refresh resources"), () => this.task(refresh)));
     if (['d1', 'kv', 'r2'].includes(kind)) container.append(button(tr("Create new resource"), () => this.task(async () => {
       const name = await ask(tr("Create {p0} resource", { p0: kind.toUpperCase() }), 'resource-name'); if (name == null) return;
       if (!await confirmed(tr("Create resource on Cloudflare?"), tr("Create {p0} “{p1}” in this account. Provider plan and costs apply. It will remain if a later Worker upload fails.", { p0: kind, p1: name }))) return;
@@ -270,8 +315,8 @@ export class Studio {
     render();
     const kind = select([['d1', 'D1'], ['kv', 'KV'], ['r2', 'R2'], ['service', tr("Service")], ['email', tr("Email")]], 'd1'); const picker = el('div');
     const variableName = input('VARIABLE_NAME'); const variableValue = input(tr("Plain text value")); const secretName = input('SECRET_NAME'); const secretFields = el('div');
-    section.append(changes, el('div', { class: 'ws-actions' }, kind, button(tr("Choose binding"), () => picker.replaceChildren(this.resourcePicker(kind.value, ({ d1: 'DB', kv: 'CACHE', r2: 'BUCKET', service: 'SERVICE', email: 'EMAIL' })[kind.value])))), picker, label(tr("Variable name"), variableName), label(tr("Plain text value"), variableValue), button(tr("Stage variable"), () => { this.upsertBinding({ type: 'plain_text', name: variableName.value, text: variableValue.value }); render(); }), label(tr("Secret name"), secretName), button(tr("Add write-only secret"), () => { if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(secretName.value)) return this.message(tr("Use a JavaScript identifier for the secret name."), 'bad'); secretFields.append(this.secretInput(secretName.value)); }), secretFields);
-    if (this.draft.crons?.length) { const crons = el('textarea', { class: 'input', rows: '3', 'aria-label': tr("Imported cron schedules in UTC") }, this.draft.crons.join('\n')); crons.addEventListener('input', () => { this.draft.crons = crons.value.split('\n').map(v => v.trim()).filter(Boolean); this.dirty = true; }); section.append(label(tr("Imported cron schedules (one per line, UTC)"), crons)); }
+    section.append(changes, el('div', { class: 'ws-actions' }, kind, button(tr("Choose binding"), () => picker.replaceChildren(this.resourcePicker(kind.value, ({ d1: 'DB', kv: 'CACHE', r2: 'BUCKET', service: 'SERVICE', email: 'EMAIL' })[kind.value])))), picker, label(tr("Variable name"), variableName, '', "workers.secrets"), label(tr("Plain text value"), variableValue), button(tr("Stage variable"), () => { this.upsertBinding({ type: 'plain_text', name: variableName.value, text: variableValue.value }); render(); }), label(tr("Secret name"), secretName, '', "workers.secrets"), button(tr("Add write-only secret"), () => { if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(secretName.value)) return this.message(tr("Use a JavaScript identifier for the secret name."), 'bad'); secretFields.append(this.secretInput(secretName.value)); }), secretFields);
+    if (this.draft.crons?.length) { const crons = el('textarea', { class: 'input', rows: '3', 'aria-label': tr("Imported cron schedules in UTC") }, this.draft.crons.join('\n')); crons.addEventListener('input', () => { this.draft.crons = crons.value.split('\n').map(v => v.trim()).filter(Boolean); this.dirty = true; }); section.append(label(tr("Imported cron schedules (one per line, UTC)"), crons, '', "workers.cron")); }
     return section;
   }
   advanced() {
@@ -281,7 +326,7 @@ export class Studio {
     date.addEventListener('change', () => { this.draft.compatibility_date = date.value; this.dirty = true; });
     flags.addEventListener('change', () => { this.draft.compatibility_flags = flags.value.split(',').map(f => f.trim()).filter(Boolean); this.dirty = true; });
     entry.addEventListener('change', () => { this.draft.entrypoint = entry.value; this.dirty = true; });
-    return el('details', {}, el('summary', {}, tr("Advanced settings")), label(tr("Entrypoint"), entry), label(tr("Compatibility date (UTC)"), date), label(tr("Compatibility flags"), flags, tr("nodejs_compat permits supported Node built-ins; it does not bundle npm packages. Existing date and flags are preserved.")));
+    return el('details', {}, el('summary', {}, tr("Advanced settings")), label(tr("Entrypoint"), entry, '', "workers.entrypoint"), label(tr("Compatibility date (UTC)"), date, '', "workers.compatibility"), label(tr("Compatibility flags"), flags, tr("nodejs_compat permits supported Node built-ins; it does not bundle npm packages. Existing date and flags are preserved."), "workers.compatibility"));
   }
   async deployNew(control) {
     await this.task(async () => {
@@ -385,7 +430,7 @@ export class Studio {
         panel.append(el('div', { class: 'ws-status-grid' }, this.stat(tr("Production versions"), list(active?.versions).map(v => `${v.version_id} · ${v.percentage}%`).join('\n') || tr('Unavailable')), this.stat(tr("Latest uploaded version"), latest?.id || tr('Unavailable')), this.stat(tr("Local draft"), this.dirty ? tr('Unsaved changes') : tr('No unsaved changes'))));
         if (this.detail.source === 'Unknown') panel.append(note(tr("Management source is unknown. Git or Dashboard changes may overwrite direct edits; review the repository association before saving."), 'warn'));
         if (this.detail.edit_blocker) panel.append(note(this.detail.edit_blocker, 'warn'));
-        panel.append(el('h3', {}, tr("HTTP Playground")), this.playground(), el('h3', {}, tr("Analytics")));
+        panel.append(el('div', { class: 'fa-section-label' }, el('h3', {}, tr("HTTP Playground")), workspaceHelp("workers.playground")), this.playground(), el('h3', {}, tr("Analytics")));
         const windowSelect = select([['1h', tr("Last hour")], ['24h', tr("Last 24 hours")], ['7d', tr("Last 7 days")]], '24h'); const metrics = el('div');
         const load = button(tr("Load metrics"), () => this.task(async () => { const data = await this.api('analytics', { window: windowSelect.value }); if (!valid()) return; metrics.replaceChildren(note(tr(data.note || ''))); if (data.errors?.length) metrics.append(note(JSON.stringify(data.errors), 'warn')); const rows = data.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive || []; if (!rows.length) metrics.append(note(tr("No metric rows available for this time window. This is not proof of health."))); else metrics.append(this.metricsTable(rows)); }, load));
         panel.append(el('div', { class: 'ws-actions' }, windowSelect, load), metrics);
@@ -396,7 +441,7 @@ export class Studio {
         if (this.sourceBlocker) panel.append(note(this.sourceBlocker, 'warn'));
         const save = button(tr("Save version"), () => this.saveVersion(save), true); save.disabled = Boolean(this.sourceBlocker || this.detail.edit_blocker);
         const deploy = button(tr("Deploy draft"), () => this.saveVersion(deploy, true)); deploy.dataset.tour = 'workers.deploy'; deploy.disabled = save.disabled;
-        panel.append(el('div', { class: 'ws-actions' }, save, deploy, button(tr("Export source"), () => this.exportCurrent()), button(tr("Reload from Cloudflare"), async () => { if (await this.guard()) { this.dirty = false; this.draft = null; this.showTab('Code'); } })));
+        panel.append(el('div', { class: 'ws-actions' }, save, deploy, workspaceHelp('workers.versions'), button(tr("Export source"), () => this.exportCurrent()), button(tr("Reload from Cloudflare"), async () => { if (await this.guard()) { this.dirty = false; this.draft = null; this.showTab('Code'); } })));
         this.codePanel(panel, Boolean(this.sourceBlocker || this.detail.edit_blocker)); panel.append(this.advanced());
       } else if (tab === 'Bindings') this.bindingsPanel(panel);
       else if (tab === 'Variables & Secrets') await this.variablesPanel(panel, valid);
@@ -426,7 +471,7 @@ export class Studio {
     workspace.append(tree, host, el('button', { class: 'btn btn--secondary ws-exit-fullscreen', type: 'button', onclick: () => workspace.classList.remove('ws-fullscreen') }, tr("Exit fullscreen")));
     if (this.current) {
       const left = el('div', { class: 'ws-editor-pane' }, toolbar, workspace);
-      const right = el('aside', { class: 'ws-play-pane' }, el('h3', {}, tr("HTTP Playground")), this.playground());
+      const right = el('aside', { class: 'ws-play-pane' }, el('div', { class: 'fa-section-label' }, el('h3', {}, tr("HTTP Playground")), workspaceHelp("workers.playground")), this.playground());
       const split = el('div', { class: 'ws-dev-split' }, left, right); panel.append(split);
     } else panel.append(toolbar, workspace);
     const escape = event => { if (event.key === 'Escape') workspace.classList.remove('ws-fullscreen'); }; workspace.addEventListener('keydown', escape);
@@ -481,29 +526,29 @@ export class Studio {
     const bindings = this.detail.snapshot.settings.bindings || [];
     for (const variable of bindings.filter(b => b.type === 'plain_text')) panel.append(el('div', { class: 'ws-binding-row' }, el('code', {}, variable.name), el('span', {}, variable.text), button(tr("Edit variable"), () => this.task(async () => { await this.ensureDraft(); const value = await ask(tr("Set {p0}", { p0: variable.name }), tr("Value"), variable.text); if (value !== null) { this.upsertBinding({ type: 'plain_text', name: variable.name, text: value }); this.message(tr("Variable staged. Save version and promote to apply.")); } }))));
     const variableName = input('APP_NAME'); const variableValue = input(tr("Value"));
-    panel.append(label(tr("Variable name"), variableName), label(tr("Variable value"), variableValue), button(tr("Stage variable"), () => this.task(async () => { await this.ensureDraft(); this.upsertBinding({ type: 'plain_text', name: variableName.value, text: variableValue.value }); this.message(tr("Variable staged into the current draft.")); })), button(tr("Save variable version"), () => this.saveVersion()));
-    panel.append(el('h3', {}, tr("Write-only secrets")));
+    panel.append(label(tr("Variable name"), variableName, '', "workers.secrets"), label(tr("Variable value"), variableValue), button(tr("Stage variable"), () => this.task(async () => { await this.ensureDraft(); this.upsertBinding({ type: 'plain_text', name: variableName.value, text: variableValue.value }); this.message(tr("Variable staged into the current draft.")); })), button(tr("Save variable version"), () => this.saveVersion()));
+    panel.append(el('div', { class: 'fa-section-label' }, el('h3', {}, tr("Write-only secrets")), workspaceHelp("workers.secrets")));
     list(names).forEach(secret => panel.append(el('div', { class: 'ws-binding-row' }, el('code', {}, secret.name), el('span', {}, '••••••••'), button(tr("Delete secret"), () => this.secretMutation('secret_delete', { name: secret.name })))));
     const name = input('API_KEY'); const value = input(tr("New value"), '', 'password'); value.autocomplete = 'new-password';
     const save = button(tr("Save and deploy secret"), async () => { const pending = value.value; value.value = ''; await this.secretMutation('secret_put', { name: name.value, value: pending }); }); save.disabled = Boolean(this.detail.edit_blocker);
-    panel.append(label(tr("Secret name"), name), label(tr("New secret value"), value), save);
+    panel.append(label(tr("Secret name"), name, '', "workers.secrets"), label(tr("New secret value"), value), save);
   }
   async secretMutation(action, input) {
     if (this.dirty) return this.message(tr("Save or discard the current draft before changing production secrets."), 'warn');
-    if (!await confirmed(tr("Change production secret?"), tr("This action can create an immediate production deployment. The old value cannot be read or restored by FlareArc."))) return;
+    if (!await confirmed(tr("Change production secret?"), tr("This action can create an immediate production deployment. The old value cannot be read or restored by FlareArc."), '', 'workers.secrets')) return;
     await this.task(async () => { await this.api(action, { ...input, base: this.detail.base, confirmed: true }); this.message(tr("Secret mutation confirmed by Cloudflare.")); this.detail = await this.api('detail'); this.draft = null; await this.showTab('Variables & Secrets'); });
   }
   async deploymentsPanel(panel, valid) {
     const data = await this.api('versions'); if (!valid()) return;
     const active = list(data.deployments)[0]; const versions = list(data.versions);
-    panel.append(note(tr("Saving a version does not deploy it. Promote or rollback changes production traffic. Database/storage contents, cron and domains are not restored by a rollback.")), el('h3', {}, tr("Active deployment")), pre(active || tr("No verified deployment")));
+    panel.append(note(tr("Saving a version does not deploy it. Promote or rollback changes production traffic. Database/storage contents, cron and domains are not restored by a rollback.")), el('div', { class: 'fa-section-label' }, el('h3', {}, tr("Active deployment")), workspaceHelp("workers.versions")), pre(active || tr("No verified deployment")));
     for (const version of versions) {
       panel.append(el('article', { class: 'ws-version' }, el('div', {}, el('code', {}, version.id), el('p', {}, version.metadata?.created_on || version.created_on || tr("Time unavailable")), el('small', {}, version.annotations?.['workers/message'] || tr("No version message"))), button(tr("Deploy 100% / rollback"), () => this.promote([{ version_id: version.id, percentage: 100 }]))));
     }
     if (!versions.length) panel.append(note(tr("No versions returned; check permissions and eligibility in Dashboard.")));
     if (versions.length >= 2) {
       const options = versions.map(v => [v.id, v.id]); const a = select(options, versions[0].id); const b = select(options, versions[1].id); const percentage = input(tr("Traffic % to first version"), '10', 'number'); percentage.min = '0.001'; percentage.max = '99.999'; percentage.step = '0.001';
-      panel.append(el('h3', {}, tr("Gradual deployment")), label(tr("First version"), a), label(tr("Second version"), b), label(tr("First version traffic (%)"), percentage), button(tr("Review traffic split"), () => this.promote([{ version_id: a.value, percentage: Number(percentage.value) }, { version_id: b.value, percentage: 100 - Number(percentage.value) }])));
+      panel.append(el('h3', {}, tr("Gradual deployment")), label(tr("First version"), a, '', "workers.versions"), label(tr("Second version"), b, '', "workers.versions"), label(tr("First version traffic (%)"), percentage, '', "workers.versions"), button(tr("Review traffic split"), () => this.promote([{ version_id: a.value, percentage: Number(percentage.value) }, { version_id: b.value, percentage: 100 - Number(percentage.value) }])));
     }
     panel.append(el('details', {}, el('summary', {}, tr("Deployment history")), pre(data.deployments)));
   }
@@ -546,14 +591,15 @@ export class Studio {
   }
   async triggersPanel(panel, valid) {
     const data = await this.api('triggers'); if (!valid()) return;
-    panel.append(el('h3', {}, tr("workers.dev & preview URLs")));
+    panel.append(el('div', { class: 'fa-section-label' }, el('h3', {}, tr("workers.dev & preview URLs")), workspaceHelp("workers.endpoint")));
     const endpoint = data.endpoint.data || {}; const enabled = el('input', { type: 'checkbox', checked: endpoint.enabled === true }); const previews = el('input', { type: 'checkbox', checked: endpoint.previews_enabled === true });
-    panel.append(label(tr("Production workers.dev endpoint"), enabled), label(tr("Version preview URLs"), previews), button(tr("Save endpoint exposure"), () => this.task(async () => {
+    panel.append(label(tr("Production workers.dev endpoint"), enabled, '', "workers.endpoint"), label(tr("Version preview URLs"), previews, '', "workers.endpoint"), button(tr("Save endpoint exposure"), () => this.task(async () => {
       if (!await confirmed(tr("Change public endpoints?"), tr("Production workers.dev: {p0}. Preview URLs: {p1}. Custom domains/routes may remain reachable. OAuth in FlareArc does not protect runtime traffic.", { p0: enabled.checked ? 'enabled' : 'disabled', p1: previews.checked ? 'enabled' : 'disabled' }))) return;
       await this.api('endpoint', { enabled: enabled.checked, previews_enabled: previews.checked, confirmed: true }); this.detail = await this.api('detail'); this.message(tr("Endpoint state read back from Cloudflare.")); this.showTab('Triggers & Domains');
-    })), button(tr("Set up account subdomain"), () => this.setupSubdomain()));
+    })));
+    const addressHost = el('div'); panel.append(addressHost); const renderAddress = this.addressPanel(addressHost, () => enabled.checked); enabled.addEventListener('change', renderAddress);
     if (data.endpoint.error) panel.append(note(data.endpoint.error, 'warn'));
-    panel.append(el('h3', {}, tr("Cron schedules · UTC")));
+    panel.append(el('div', { class: 'fa-section-label' }, el('h3', {}, tr("Cron schedules · UTC")), workspaceHelp("workers.cron")));
     const schedules = list(data.schedules.data); const baseline = data.schedules.digest;
     const cron = input('0 * * * *', '0 * * * *');
     const preset = select([['0 * * * *', tr("Hourly (UTC)")], ['0 0 * * *', tr("Daily at midnight UTC")], ['0 0 * * MON', tr("Monday at midnight UTC")]], '0 * * * *'); preset.addEventListener('change', () => { cron.value = preset.value; });
@@ -563,11 +609,11 @@ export class Studio {
     };
     if (data.schedules.state === 'available') {
       schedules.forEach(s => panel.append(el('div', { class: 'ws-binding-row' }, el('code', {}, s.cron), button(tr("Edit cron"), () => this.task(async () => { const value = await ask(tr("Edit cron (UTC)"), tr("Five-field cron expression"), s.cron); if (value !== null) await update(value, s.cron); })), button(tr("Delete cron"), () => this.task(() => update('', s.cron))))));
-      panel.append(label(tr("Preset"), preset), label(tr("Five-field expression (UTC)"), cron, tr("Arbitrary source may not export a scheduled handler. Verify your code; no Run now endpoint is created.")), button(tr("Add cron"), () => this.task(() => update(cron.value))));
+      panel.append(label(tr("Preset"), preset), label(tr("Five-field expression (UTC)"), cron, tr("Arbitrary source may not export a scheduled handler. Verify your code; no Run now endpoint is created."), "workers.cron"), button(tr("Add cron"), () => this.task(() => update(cron.value))));
     } else panel.append(note(data.schedules.error || tr("Schedules unavailable"), 'warn'));
-    panel.append(el('h3', {}, tr("Custom domains & routes")), note(tr("A Custom Domain makes this Worker the origin. A Route runs in front of an existing proxied origin. Existing DNS/Tunnel/Pages associations are never overwritten. Certificate readiness may remain pending.")));
+    panel.append(el('div', { class: 'fa-section-label' }, el('h3', {}, tr("Custom domains & routes")), workspaceHelp("workers.routing")), note(tr("A Custom Domain makes this Worker the origin. A Route runs in front of an existing proxied origin. Existing DNS/Tunnel/Pages associations are never overwritten. Certificate readiness may remain pending.")));
     const zones = Array.isArray(data.zones) ? data.zones : []; const zone = select(zones.map(z => [z.id, z.name]), zones[0]?.id); const hostname = input('api.your-domain'); const type = select([['domain_add', tr("Custom Domain")], ['route_add', tr("Route with existing proxied origin")]], 'domain_add'); const pattern = input('api.your-domain/*');
-    panel.append(label(tr("Zone in this account"), zone), label(tr("Hostname"), hostname), label(tr("Routing type"), type), label(tr("Route pattern (routes only)"), pattern), button(tr("Connect hostname"), () => this.task(async () => {
+    panel.append(label(tr("Zone in this account"), zone, '', "workers.routing"), label(tr("Hostname"), hostname, '', "workers.routing"), label(tr("Routing type"), type, '', "workers.routing"), label(tr("Route pattern (routes only)"), pattern, '', "workers.routing"), button(tr("Connect hostname"), () => this.task(async () => {
       if (!await confirmed(tr("Connect public hostname?"), tr("{p0} → {p1}. This can affect public traffic and provision a certificate. Studio refuses existing DNS/domain/route conflicts.", { p0: hostname.value, p1: this.current }))) return;
       const result = await this.api(type.value, { zone_id: zone.value, hostname: hostname.value, pattern: pattern.value, confirmed: true }); this.message(tr("Cloudflare accepted the routing change. Review provisioning state below.")); this.showTab('Triggers & Domains');
     })));
@@ -587,7 +633,7 @@ export class Studio {
     })), routeOutput, el('h3', {}, tr("Access protection")), note(tr("FlareArc OAuth protects the control plane only. Review an Access application/policy for supported runtime hostnames through the existing Access module. No bypass policy is created.")), link(tr("Open Access applications"), '/applications'), link(tr("Open Mail triggers"), '/mail'), link(tr("Review queues and other triggers"), this.detail.dashboard));
   }
   settingsPanel(panel) {
-    panel.append(el('h3', {}, tr("Diagnostics & limits")), note(tr("Diagnostics use provider state only. Opening this page never invokes your production Worker.")), this.stat(tr("Source management"), tr(this.detail.source)), this.stat(tr("Direct editing"), this.detail.edit_blocker || tr("Eligible for guarded direct version upload")), this.stat(tr("Compatibility date"), this.detail.snapshot.settings.compatibility_date || tr("Unknown")), this.stat(tr("Worker plan / remaining quota"), tr("Unavailable from this response")));
+    panel.append(el('div', { class: 'fa-section-label' }, el('h3', {}, tr("Diagnostics & limits")), workspaceHelp("workers.logs")), note(tr("Diagnostics use provider state only. Opening this page never invokes your production Worker.")), this.stat(tr("Source management"), tr(this.detail.source)), this.stat(tr("Direct editing"), this.detail.edit_blocker || tr("Eligible for guarded direct version upload")), this.stat(tr("Compatibility date"), this.detail.snapshot.settings.compatibility_date || tr("Unknown")), this.stat(tr("Worker plan / remaining quota"), tr("Unavailable from this response")));
     panel.append(el('p', {}, tr("Cloudflare reference limits: Free 100,000 requests/day, HTTP CPU 10 ms, memory 128 MB/isolate. These references are not your account usage or remaining allowance. D1, KV, R2 and Mail have separate limits.")), link(tr("Cloudflare current limits"), 'https://developers.cloudflare.com/workers/platform/limits/'), el('details', {}, el('summary', {}, tr("Provider settings")), pre(this.detail.snapshot.settings)), el('h3', {}, tr("Delete Worker")), note(tr("Deletion removes this Worker and its endpoints/cron. D1/KV/R2 resources remain. Git/service dependencies may exist; all dependencies cannot be verified here."), 'warn'));
     panel.append(button(tr("Inspect OAuth permissions"), () => this.task(async () => { const data = await this.api('permissions'); const diagnostics = el('details', { open: '' }, el('summary', {}, tr("OAuth grant and official registry")), pre(data)); panel.append(diagnostics); })), link(tr("Grant permissions"), '/auth/login?access=workers'));
     panel.append(button(tr("Delete Worker"), () => this.task(async () => {
@@ -628,7 +674,7 @@ export class Studio {
       finally { clearTimeout(timer); this.playController = null; }
     }, send));
     const language = select([['curl', 'cURL'], ['js', 'JavaScript fetch'], ['python', 'Python requests'], ['rust', 'Rust reqwest']], 'curl');
-    host.append(el('div', { class: 'ws-toolbar' }, method, selected, path, send, button(tr("Cancel request"), () => this.playController?.abort())), label(tr("Headers (JSON; temporary only)"), headers), label(tr("Body"), body), el('div', { class: 'ws-actions' }, language, button(tr("Copy request snippet"), () => this.task(async () => { const req = request(); this.copy(snippet(req, language.value)); }))), output);
+    host.append(el('div', { class: 'ws-toolbar' }, method, selected, path, send, button(tr("Cancel request"), () => this.playController?.abort())), label(tr("Headers (JSON; temporary only)"), headers, '', "workers.playground"), label(tr("Body"), body, '', "workers.playground"), el('div', { class: 'ws-actions' }, language, button(tr("Copy request snippet"), () => this.task(async () => { const req = request(); this.copy(snippet(req, language.value)); }))), output);
     return host;
   }
   async copy(value) { await this.task(async () => { await navigator.clipboard.writeText(value); this.message(tr("Copied to clipboard.")); }); }

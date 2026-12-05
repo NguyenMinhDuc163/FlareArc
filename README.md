@@ -1,5 +1,7 @@
 <div align="center">
 
+[Manual setup (English)](docs/MANUAL-SETUP.md) · [Thiết lập thủ công](docs/MANUAL-SETUP.vi.md)
+
 # FlareArc
 
 **Connect. Control. Simplify.**
@@ -184,3 +186,5 @@ Report a problem with the affected module, reproduction steps, displayed error, 
 ## License
 
 [MIT](LICENSE).
+
+[Service Setup & Readiness](docs/SERVICE-SETUP.md) describes the optional account checks and the owner acceptance checklist.

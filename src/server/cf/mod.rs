@@ -43,7 +43,23 @@ impl Cf {
         query: &[(&str, String)],
         body: Option<&Value>,
     ) -> Result<Envelope, AppError> {
-        self.send_request(az, method, path, query, body, None).await
+        self.send_request(az, method, path, query, body, None, None)
+            .await
+    }
+
+    /// Selected bucket control-plane requests preserve its jurisdiction.
+    pub async fn r2_bucket_request(
+        &self,
+        az: &Authz,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+        jurisdiction: &crate::drive::Jurisdiction,
+    ) -> Result<Value, AppError> {
+        Ok(self
+            .send_request(az, method, path, &[], body, None, Some(jurisdiction))
+            .await?
+            .result)
     }
 
     pub async fn post_form(
@@ -53,7 +69,7 @@ impl Cf {
         form: reqwest::multipart::Form,
     ) -> Result<Value, AppError> {
         Ok(self
-            .send_request(az, Method::POST, path, &[], None, Some(form))
+            .send_request(az, Method::POST, path, &[], None, Some(form), None)
             .await?
             .result)
     }
@@ -68,7 +84,7 @@ impl Cf {
         form: reqwest::multipart::Form,
     ) -> Result<Value, AppError> {
         Ok(self
-            .send_request(az, method, path, query, None, Some(form))
+            .send_request(az, method, path, query, None, Some(form), None)
             .await?
             .result)
     }
@@ -144,6 +160,7 @@ impl Cf {
         query: &[(&str, String)],
         body: Option<&Value>,
         form: Option<reqwest::multipart::Form>,
+        jurisdiction: Option<&crate::drive::Jurisdiction>,
     ) -> Result<Envelope, AppError> {
         debug_assert!(path.starts_with('/'));
         let started = Instant::now();
@@ -161,6 +178,9 @@ impl Cf {
             .http
             .request(method, &url)
             .bearer_auth(az.token.expose_secret());
+        if let Some(jurisdiction) = jurisdiction {
+            rb = rb.header("cf-r2-jurisdiction", jurisdiction.code());
+        }
         if !query.is_empty() {
             rb = rb.query(query);
         }

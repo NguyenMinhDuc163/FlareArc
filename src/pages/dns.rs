@@ -159,19 +159,28 @@ fn parse_import_json(text: &str) -> Result<(Vec<DnsInput>, String), String> {
 #[component]
 pub fn DnsPage() -> impl IntoView {
     let app = use_ap();
+    let readiness = use_context::<crate::onboarding::readiness::ReadinessCtx>();
     let guidance = crate::onboarding::Tracker::new(app);
     let zones = Resource::new(
         move || app.ctx(),
         move |c| {
-            guidance
-                .capture_for(&c.account)
-                .observe("zones.available", list_zones(c), |value| {
+            let observation = readiness.map(|r| r.capture(&c.account));
+            guidance.capture_for(&c.account).observe(
+                "zones.available",
+                async move {
+                    match observation {
+                        Some(receipt) => receipt.zones(list_zones(c)).await,
+                        None => list_zones(c).await,
+                    }
+                },
+                |value| {
                     if value.iter().any(|z| z.status == "active") {
                         crate::onboarding::state::TaskState::Satisfied
                     } else {
                         crate::onboarding::state::TaskState::Domain
                     }
-                })
+                },
+            )
         },
     );
     crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
@@ -423,6 +432,7 @@ pub fn DnsPage() -> impl IntoView {
             <button class="btn btn--secondary" disabled=move || zone.get().is_empty() || export_busy.get() aria-label=t("dns.export_aria") on:click=do_export class:is-busy=move || export_busy.get()><Icon name="download" small=true/>{t("dns.export")}</button>
             <button data-tour="dns.create" class="btn btn--primary" disabled=move || zone.get().is_empty() on:click=move |_| { status.set(String::new()); form.set(blank()); open.set(true); }><Icon name="plus" small=true/>{t("dns.add_record")}</button>
         </PageHead>
+        <crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::Domains/>
         <form class="toolbar" on:submit=move |e| { e.prevent_default(); applied.set(search.get_untracked()); }>
             <div class="search"><Icon name="search"/><input class="input" type="search" placeholder=t("dns.search_ph") aria-label=t("dns.search_aria") prop:value=move || search.get() on:input=move |e| search.set(event_target_value(&e))/></div>
             <select class="select" aria-label=t("dns.filter_type") prop:value=move || rtype.get() on:change=move |e| rtype.set(event_target_value(&e))>
@@ -465,7 +475,7 @@ pub fn DnsPage() -> impl IntoView {
                         <ZoneHint hostname=Signal::derive(move || { let n = form.with(|f| f.name.trim().to_ascii_lowercase()); let z = zone_name.get(); if n.contains('.') && !n.ends_with(&format!(".{z}")) && n != z { n } else { String::new() } }) selected=zone quiet=true/></Field>
                     {move || { let rt = form.with(|f| f.rtype.clone()); match rt.as_str() {
                         "SRV" => view! {
-                            <Field label=t("dns.f_priority")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.priority.clone()) on:input=move |e| form.update(|f| f.priority = event_target_value(&e))/></Field>
+                            <Field help="dns.proxy" label=t("dns.f_priority")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.priority.clone()) on:input=move |e| form.update(|f| f.priority = event_target_value(&e))/></Field>
                             <Field label=t("dns.f_weight")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.srv_weight.clone()) on:input=move |e| form.update(|f| f.srv_weight = event_target_value(&e))/></Field>
                             <Field label=t("dns.f_port")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.srv_port.clone()) on:input=move |e| form.update(|f| f.srv_port = event_target_value(&e))/></Field>
                             <Field label=t("dns.f_target")><input class="input" prop:value=move || form.with(|f| f.srv_target.clone()) on:input=move |e| form.update(|f| f.srv_target = event_target_value(&e))/></Field>
@@ -481,7 +491,7 @@ pub fn DnsPage() -> impl IntoView {
                                 {if is_txt { view! { <textarea class="textarea input--mono" rows="3" prop:value=move || form.with(|f| f.content.clone()) on:input=move |e| form.update(|f| f.content = event_target_value(&e))></textarea> }.into_any() }
                                 else { view! { <input class="input input--mono" prop:value=move || form.with(|f| f.content.clone()) on:input=move |e| form.update(|f| f.content = event_target_value(&e)) autocomplete="off"/> }.into_any() }}
                             </Field>
-                            {is_mx.then(|| view! { <Field label=t("dns.f_priority")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.priority.clone()) on:input=move |e| form.update(|f| f.priority = event_target_value(&e))/></Field> })}
+                            {is_mx.then(|| view! { <Field help="dns.proxy" label=t("dns.f_priority")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.priority.clone()) on:input=move |e| form.update(|f| f.priority = event_target_value(&e))/></Field> })}
                         }.into_any() }
                     } }}
                     <Field tour="dns.proxy-ttl" label=t("dns.f_ttl")><select class="select" prop:value=move || form.with(|f| f.ttl.to_string()) on:change=move |e| form.update(|f| f.ttl = event_target_value(&e).parse().unwrap_or(1))>

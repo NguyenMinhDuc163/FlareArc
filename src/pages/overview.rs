@@ -9,6 +9,7 @@ use leptos_meta::Title;
 #[component]
 pub fn OverviewPage() -> impl IntoView {
     let app = use_app();
+    let readiness = use_context::<crate::onboarding::readiness::ReadinessCtx>();
     let guidance = crate::onboarding::Tracker::new(StoredValue::new(app.clone()));
     let tunnels = Resource::new(
         {
@@ -48,15 +49,23 @@ pub fn OverviewPage() -> impl IntoView {
             move || a.ctx()
         },
         move |c| {
-            guidance
-                .capture_for(&c.account)
-                .observe("zones.available", list_zones(c), |value| {
+            let observation = readiness.map(|r| r.capture(&c.account));
+            guidance.capture_for(&c.account).observe(
+                "zones.available",
+                async move {
+                    match observation {
+                        Some(receipt) => receipt.zones(list_zones(c)).await,
+                        None => list_zones(c).await,
+                    }
+                },
+                |value| {
                     if value.iter().any(|z| z.status == "active") {
                         crate::onboarding::state::TaskState::Satisfied
                     } else {
                         crate::onboarding::state::TaskState::Domain
                     }
-                })
+                },
+            )
         },
     );
     crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value

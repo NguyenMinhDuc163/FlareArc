@@ -140,6 +140,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
     });
 
     crate::onboarding::provide(app.account, app.accounts.len());
+    crate::onboarding::readiness::provide();
 
     let csrf = app.csrf.clone();
     let accounts = app.accounts.clone();

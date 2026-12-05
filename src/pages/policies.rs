@@ -211,7 +211,7 @@ pub fn PolicyEditor(
             <form class="stack" on:submit=submit>
                 <div class="form-grid">
                     <Field label=t("access.policy.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
-                    <Field tour="policies.action" label=t("access.policy.f_action")>
+                    <Field help="policies.action" tour="policies.action" label=t("access.policy.f_action")>
                         <select class="select" prop:value=move || decision.get() on:change=move |e| decision.set(event_target_value(&e))>
                             {["allow", "deny", "bypass", "non_identity"].into_iter().map(|d| view! { <option value=d selected=move || decision.get() == d>{move || td("access.decision", d)}</option> }).collect_view()}
                         </select>
@@ -351,6 +351,7 @@ pub fn PoliciesPage() -> impl IntoView {
             <button class="btn btn--secondary" on:click=move |_| policies.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
             <button data-tour="policies.create" class="btn btn--primary" on:click=move |_| { editing.set(None); err.set(String::new()); open.set(true); }><Icon name="plus" small=true/>{t("access.policy.new")}</button>
         </PageHead>
+        <crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::ZeroTrust/>
         <section class="panel" aria-label=t("access.policies.reusable")>
             {load(policies, 5, move |list| if list.is_empty() {
                 view! { <EmptyState icon="policy" title=t("access.policies.empty_title") body=t("access.policies.empty_body")><button data-tour="policies.create" class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }>{t("access.policies.create")}</button></EmptyState> }.into_any()

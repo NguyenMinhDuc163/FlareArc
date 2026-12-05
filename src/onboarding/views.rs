@@ -25,7 +25,7 @@ pub fn GettingStarted() -> impl IntoView {
         <Show when=move || ctx.ready.get() && ctx.preferences.with(|p| p.enabled && !p.dismissed)>
             <section class="panel fa-onboarding-invite" class:fa-onboarding-invite--existing=move||ctx.evidence.with(|e|e.values().any(|v|*v==TaskState::Satisfied)) data-tour="overview.getting-started" aria-label=t("onboarding.invite_title")>
                 <div><h2>{t("onboarding.invite_title")}</h2><p>{move || if ctx.evidence.with(|e| e.values().any(|v| *v == TaskState::Satisfied)) { ts("onboarding.existing") } else { ts("onboarding.invite_body") }}</p></div>
-                <div class="actions"><button class="btn btn--secondary" type="button" on:click=move |_| ctx.open_help(true)>{t("onboarding.goals")}</button><button class="btn btn--ghost" type="button" on:click=move |_| ctx.save(|p| p.dismissed=true)>{t("onboarding.later")}</button></div>
+                <div class="actions"><a class="btn btn--ghost" href="/settings#workspace-setup">{t("setup.title")}</a><button class="btn btn--secondary" type="button" on:click=move |_| ctx.open_help(true)>{t("onboarding.goals")}</button><button class="btn btn--ghost" type="button" on:click=move |_| ctx.save(|p| p.dismissed=true)>{t("onboarding.later")}</button></div>
             </section>
         </Show>
         <Show when=move || ctx.ready.get() && ctx.preferences.with(|p| p.enabled && !p.checklist_hidden && !p.goals.is_empty())>
@@ -82,9 +82,13 @@ pub fn GuidancePreferences() -> impl IntoView {
 /// Field help uses a trusted guide step; no user/provider strings become tooltip HTML.
 #[component]
 pub fn FieldHelp(guide: &'static str, #[prop(default = 0)] step: usize) -> impl IntoView {
-    registry::guide(guide).and_then(|g|g.steps.get(step)).map(|s|view! {
-        <details class="fa-onboarding-field"><summary>{t("onboarding.read_more")}</summary><p>{t(s.body)}</p></details>
-    })
+    registry::guide(guide)
+        .and_then(|g| g.steps.get(step))
+        .map(|s| {
+            view! {
+                <super::help::HelpTrigger topic=s.anchor/>
+            }
+        })
 }
 #[component]
 pub fn GuidanceRoot() -> impl IntoView {
@@ -95,12 +99,27 @@ pub fn GuidanceRoot() -> impl IntoView {
     let pathname = location.pathname;
     let query = RwSignal::new(String::new());
     Effect::new(move |_| {
+        let _locale = crate::i18n::current();
+        bridge::configure_help(super::help::presentation());
+    });
+    Effect::new(move |_| {
+        if {
+            let _manual = ctx.manual.get();
+            ctx.help.get_untracked()
+        } {
+            bridge::focus_manual();
+        }
+    });
+    Effect::new(move |_| {
         if !ctx.help.get() {
             bridge::help_focus(false);
         }
     });
     Effect::new(move |_| {
         let route = pathname.get();
+        bridge::close_help();
+        ctx.help.set(false);
+        ctx.manual.set(None);
         if let Some(run) = ctx.run.get_untracked().filter(|r| !r.paused) {
             if registry::guide(run.guide).is_none_or(|g| g.route != registry::canonical(&route)) {
                 ctx.pause();
@@ -179,6 +198,32 @@ pub fn GuidanceRoot() -> impl IntoView {
                 }
             },
         );
+        let contextual = window_event_listener(
+            leptos::ev::Custom::<web_sys::Event>::new("flarearc-contextual"),
+            move |event| {
+                let Some(value) =
+                    js_sys::Reflect::get(&JsValue::from(event), &JsValue::from_str("detail"))
+                        .ok()
+                        .and_then(|value| value.as_string())
+                        .and_then(|value| serde_json::from_str::<serde_json::Value>(&value).ok())
+                else {
+                    return;
+                };
+                match value["action"].as_str() {
+                    Some("pause") => {
+                        if ctx.run.get_untracked().is_some_and(|run| !run.paused) {
+                            ctx.pause();
+                        }
+                    }
+                    Some("manual") => {
+                        if let Some(id) = value["id"].as_str() {
+                            ctx.open_manual(id);
+                        }
+                    }
+                    _ => {}
+                }
+            },
+        );
         let escape = window_event_listener(leptos::ev::keydown, move |event| {
             if event.key() == "Escape"
                 && !bridge::dialog_busy()
@@ -191,12 +236,15 @@ pub fn GuidanceRoot() -> impl IntoView {
             ui.remove();
             worker.remove();
             escape.remove();
+            contextual.remove();
             bridge::stop();
         });
     }
     view! {
         <Drawer open=ctx.help title=t("onboarding.help")>
             <div class="drawer__body fa-onboarding-help">
+                {move || ctx.manual.get().and_then(super::manual::manual).map(|guide|view!{<super::help::ManualDetail guide=guide/>})}
+                <Show when=move||ctx.manual.get().is_none()>
                 <label class="field"><span>{t("onboarding.search")}</span><input class="input" type="search" prop:value=move||query.get() on:input=move|e|query.set(event_target_value(&e))/></label>
                 <p class="muted">{t("onboarding.page_first")}</p>
                 <Show when=move||ctx.goals_open.get()><h3 data-tour="overview.goals">{t("onboarding.goals")}</h3></Show>
@@ -206,9 +254,10 @@ pub fn GuidanceRoot() -> impl IntoView {
                         registry::HELP.iter().filter(|h| {
                             if q.is_empty(){return h.route==registry::canonical(&route);}
                             normalized(&format!("{} {} {} {} {}",crate::i18n::lookup(crate::i18n::Lang::En,h.title),crate::i18n::lookup(crate::i18n::Lang::Vi,h.title),crate::i18n::lookup(crate::i18n::Lang::En,h.body),crate::i18n::lookup(crate::i18n::Lang::Vi,h.body),h.id)).contains(&q)
-                        }).map(|h|view!{<details class="fa-onboarding-field"><summary>{t(h.title)}</summary><p>{t(h.body)}</p><a class="link" href=h.docs target="_blank" rel="noopener noreferrer">{t("onboarding.docs")}</a></details>}).collect_view()
+                        }).map(|h|view!{<details class="fa-onboarding-field"><summary>{t(h.title)}</summary><p>{t(h.body)}</p><super::help::ManualAction guide=h.manual recovery=true/><a class="link" href=h.docs target="_blank" rel="noopener noreferrer">{t("onboarding.docs")}</a></details>}).collect_view()
                     }}</div>
                 </Show>
+                <Show when=move||!ctx.goals_open.get()><super::help::ManualIndex query=query route=Signal::derive(move||pathname.get())/></Show>
                 <div class="fa-onboarding-results">
                     {move || {
                         let q=normalized(&query.get());let route=pathname.get();let goals=ctx.goals_open.get();
@@ -231,6 +280,7 @@ pub fn GuidanceRoot() -> impl IntoView {
                 <p class="muted">{t("onboarding.finished_note")}</p>
                 <a class="link" href="https://developers.cloudflare.com/" target="_blank" rel="noopener noreferrer">{t("onboarding.docs")}</a>
                 <GuidancePreferences/>
+                </Show>
             </div>
         </Drawer>
         {move || ctx.run.get().and_then(|run|registry::guide(run.guide).map(|g|(run,g))).map(move |(run,g)| {
@@ -250,7 +300,7 @@ pub fn GuidanceRoot() -> impl IntoView {
     }.into_any()
 }
 
-fn normalized(value: &str) -> String {
+pub(super) fn normalized(value: &str) -> String {
     value
         .to_lowercase()
         .chars()

@@ -272,26 +272,27 @@ pub fn QuickDeployPage() -> impl IntoView {
                         <input class="input" placeholder="grafana.example.com" prop:value=move || host.get() on:input=move |e| host.set(event_target_value(&e)) autocomplete="off" spellcheck="false"/>
                         <ZoneHint hostname=Signal::derive(hostname) selected=zone auto=true/>
                     </Field>
-                    <Field label=t("deploy.protocol")><select class="select" prop:value=move || protocol.get() on:change=move |e| { let p = event_target_value(&e); origin_port.set(match p.as_str() { "https" => "443", "ssh" => "22", "rdp" => "3389", "vnc" => "5900", "http" => "80", _ => "" }.into()); if !matches!(p.as_str(), "ssh" | "vnc") { browser.set(false); } protocol.set(p); }>
+                    <Field help="publish.origin" label=t("deploy.protocol")><select class="select" prop:value=move || protocol.get() on:change=move |e| { let p = event_target_value(&e); origin_port.set(match p.as_str() { "https" => "443", "ssh" => "22", "rdp" => "3389", "vnc" => "5900", "http" => "80", _ => "" }.into()); if !matches!(p.as_str(), "ssh" | "vnc") { browser.set(false); } protocol.set(p); }>
                         {ingress::PROTOCOLS.iter().map(|p| view! { <option value=*p selected=move || protocol.get() == *p>{p.to_uppercase()}</option> }).collect_view()}</select></Field>
                     <Field tour="publish.origin" label=t("deploy.origin_host")><input class="input" prop:value=move || origin_host.get() on:input=move |e| origin_host.set(event_target_value(&e)) autocomplete="off"/></Field>
-                    <Field label=t("deploy.origin_port")><input class="input" inputmode="numeric" prop:value=move || origin_port.get() on:input=move |e| origin_port.set(event_target_value(&e))/></Field>
+                    <Field help="publish.origin" label=t("deploy.origin_port")><input class="input" inputmode="numeric" prop:value=move || origin_port.get() on:input=move |e| origin_port.set(event_target_value(&e))/></Field>
                     <Show when=move || protocol.get() == "https"><label class="check" style="align-self:end;height:40px"><input type="checkbox" prop:checked=move || no_tls.get() on:change=move |e| no_tls.set(event_target_checked(&e))/>{t("deploy.self_signed")}</label></Show>
                 </div>
 
                 <div class="stack">
                     <label class="check"><input type="checkbox" prop:checked=move || protect.get() on:change=move |e| protect.set(event_target_checked(&e))/><b style="font-weight:500">{t("deploy.protect")}</b></label>
+                    <Show when=move||protect.get()><crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::ZeroTrust/></Show>
                     <Show when=move || protect.get() fallback=|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{t("deploy.public_warn")}</div></div> }>
                         <div class="form-grid">
                             <Field tour="publish.access" label=t("deploy.emails") hint=t("deploy.emails_hint")><textarea class="textarea" rows="3" prop:value=move || emails.get() on:input=move |e| emails.set(event_target_value(&e))></textarea></Field>
-                            <Field label=t("deploy.domains") hint=t("deploy.domains_hint")><textarea class="textarea" rows="3" prop:value=move || domains.get() on:input=move |e| domains.set(event_target_value(&e))></textarea></Field>
-                            <Field label=t("deploy.policies") class="span-2">
+                            <Field help="publish.access" label=t("deploy.domains") hint=t("deploy.domains_hint")><textarea class="textarea" rows="3" prop:value=move || domains.get() on:input=move |e| domains.set(event_target_value(&e))></textarea></Field>
+                            <Field help="publish.access" label=t("deploy.policies") class="span-2">
                                 <Suspense>{move || lookups.get().map(|r| match r.unwrap_or_default().policies {
                                     l if l.is_empty() => view! { <span class="muted" style="font-size:14px">{t("deploy.no_policies")}</span> }.into_any(),
                                     l => view! { <div class="row">{l.into_iter().map(|p| { let (a, b) = (p.id.clone(), p.id.clone()); view! { <label class="check"><input type="checkbox" prop:checked=move || policy_ids.get().contains(&a) on:change=move |e| { let on = event_target_checked(&e); policy_ids.update(|v| { v.retain(|x| x != &b); if on { v.push(b.clone()); } }); }/>{p.name}</label> }}).collect_view()}</div> }.into_any(),
                                 })}</Suspense>
                             </Field>
-                            <Field label=t("deploy.session")><select class="select" prop:value=move || duration.get() on:change=move |e| duration.set(event_target_value(&e))>
+                            <Field help="access.session" label=t("deploy.session")><select class="select" prop:value=move || duration.get() on:change=move |e| duration.set(event_target_value(&e))>
                                 {["1h", "6h", "12h", "24h", "168h"].into_iter().map(|v| view! { <option value=v selected=move || duration.get() == v>{move || td("deploy.dur", v)}</option> }).collect_view()}</select></Field>
                             <Show when=move || matches!(protocol.get().as_str(), "ssh" | "vnc")><label class="check" style="align-self:end;height:40px"><input type="checkbox" prop:checked=move || browser.get() on:change=move |e| browser.set(event_target_checked(&e))/>{t("deploy.browser")}</label></Show>
                         </div>
@@ -325,6 +326,7 @@ fn ReportView(r: DeployReport) -> impl IntoView {
     view! {
         <section data-tour="publish.report" class="panel" aria-labelledby="dp-result"><div class="panel__head"><h2 id="dp-result">{t("deploy.result")}</h2><Badge tone=if r.ok { "ok" } else { "bad" } text=if r.ok { t("deploy.badge_ok") } else { t("deploy.badge_stopped") }/></div>
             <div class="panel__body stack">
+                <crate::onboarding::ManualAction guide="tunnel-public" recovery=true/>
                 <div class="steps">{r.steps.iter().map(|s| { let cls = match s.status { StepStatus::Done => "step step--done", StepStatus::Failed => "step step--failed", _ => "step" }; let mark = match s.status { StepStatus::Done => "✓", StepStatus::Failed => "!", StepStatus::Skipped => "–", StepStatus::Pending => "·" }; view! {
                     <div class=cls><span class="step__mark">{mark}</span><div><b>{srv(&s.label)}</b><span>{step_detail(&s.detail)}</span>{s.resource_id.clone().map(|id| view! { <div class="cell-sub">{id}</div> })}</div></div> }}).collect_view()}</div>
                 {r.ok.then(|| view! { <a class="btn btn--secondary" href=format!("https://{host}") target="_blank" rel="noopener noreferrer"><Icon name="external" small=true/>{move || tx!("deploy.open", host = host2.clone())}</a> })}
