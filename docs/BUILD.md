@@ -1,68 +1,73 @@
 # Build và chạy FlareArc
 
-## Cài công cụ (một lần)
+[Cấu hình OAuth](README.vi.md) · [Vận hành Docker](RUNBOOK.md) · [Tính năng](FEATURES.md)
+
+## Công cụ và dependencies
+
+Dùng Rust stable, Node.js 22/npm và các thư viện hệ thống theo [Dockerfile](../Dockerfile). CI pin cargo-leptos tại `CARGO_LEPTOS_VERSION` trong [ci.yml](../.github/workflows/ci.yml); khi cập nhật toolchain, giữ local/CI/Docker nhất quán.
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo install cargo-leptos --locked
+cargo install cargo-leptos --version 0.3.12 --locked
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-sudo apt-get install -y binaryen   # cung cấp wasm-opt
+sudo apt-get install -y binaryen
 npm ci
 ```
 
-## Build
+Version wasm-bindgen-cli phải khớp dependency trong [Cargo.lock](../Cargo.lock). Node chỉ dùng tạo assets, không cần Node server trong production.
+
+## Build source và chạy native
+
+Tạo `.env` từ mẫu khi setup lần đầu và điền OAuth theo [setup guide](README.vi.md). Production cần public HTTPS origin/callback; native HTTP loopback chỉ dùng để phát triển.
 
 ```bash
-npm run build:assets            # Tailwind, xterm.js, font
-cargo leptos build --release    # server + WASM
-```
-
-## Chạy
-
-```bash
+npm run build:assets
+FLAREARC_VERSION=1.0.1 cargo leptos build --release
 ./target/release/flarearc
 ```
 
-Chạy trong thư mục dự án: app đọc `.env` ở thư mục hiện tại (cổng lấy từ `LEPTOS_SITE_ADDR`, hiện là 3333).
+Asset pipeline tạo Tailwind CSS, font, terminal xterm.js, D1 CodeMirror và Workers Studio/Monaco. Không bỏ qua bước assets khi thay JS/editor hoặc cài checkout mới. `cargo leptos` tạo server SSR cùng browser WASM và site assets; deploy chúng từ **cùng một build**.
 
-Mở https://flarearc.ndtech.io.vn/login (tunnel trỏ tới `http://127.0.0.1:3333`) hoặc http://127.0.0.1:3333/login.
+Binary đọc `.env` từ working directory. Native dùng `LEPTOS_SITE_ROOT=target/site`; địa chỉ lấy từ `LEPTOS_SITE_ADDR` (mẫu là `0.0.0.0:8080`). Để dùng cổng local 3333, cấu hình `127.0.0.1:3333` và điều chỉnh reverse proxy/tunnel, origin/callback nếu cần. Không dùng hostname của một instance khác để kiểm tra local.
 
-Chạy nền và xem log:
+GitHub Release Linux AMD64 chứa binary, `target/site`, hash, version và mẫu cấu hình. Giải nén giữ nguyên cấu trúc, cấu hình `.env` rồi chạy binary từ thư mục đó; môi trường host cần thư viện runtime phù hợp.
+
+## Dev
+
+Chạy assets một lần trước, sau đó mở hai terminal:
 
 ```bash
-nohup ./target/release/flarearc > flarearc.log 2>&1 &
-tail -f flarearc.log
+npm run watch:css
 ```
 
-Dừng:
-
 ```bash
-pkill -f target/release/flarearc
-```
-
-## Chạy dev (hot reload)
-
-```bash
-npm run watch:css &
 cargo leptos watch
 ```
 
-## Test
+CSS watch không bundle lại JavaScript. Sau khi sửa editor/terminal JS hoặc dependencies, chạy lại `npm run build:assets` hoặc script bundle tương ứng trong [package.json](../package.json). Live reload dùng kết nối riêng; truy cập local hoặc cấu hình proxy cho dev thay vì dùng cấu hình production.
+
+## Kiểm tra khi phát triển
+
+Các lệnh dưới đây dành cho người chủ động kiểm tra source; unit test và WASM check có phát sinh biên dịch:
 
 ```bash
+cargo fmt --all -- --check
 cargo test --locked --no-default-features --features ssr
-cargo fmt --all
+cargo check --locked --target wasm32-unknown-unknown --no-default-features --features hydrate
+npm run test:worker
 ```
 
-## Docker (chạy image từ Docker Hub)
+`test:worker` kiểm tra D1 Gateway bằng Node. CI test switch hiện chạy format, server unit tests và WASM check; không tự chạy browser/E2E hay thay thế kiểm tra Cloudflare account thực tế.
+
+## Docker
 
 ```bash
-docker compose pull && docker compose up -d
-docker compose logs -f
-docker compose down
+docker compose pull
+docker compose up -d
+docker compose logs -f flarearc
 ```
 
-Cổng `3334`. Compose dùng `nguyenduc1603/flarearc:latest`.
+[Compose](../docker-compose.yml) dùng `nguyenduc1603/flarearc:latest`, host `3334` → container `8080`, site root `/app/site`. Xem [runbook](RUNBOOK.md) để cập nhật/rollback, quản lý `.env`, HTTPS và kiểm tra sau deploy.
 
 ## CI: version, Docker và GitHub Release
 
@@ -78,7 +83,7 @@ env:
 
 **Version không tự tăng.** Muốn phát hành `1.0.1`, sửa tay `FLAREARC_VERSION: "1.0.1"` ngay trong `ci.yml`. Không còn file `VERSION` làm cấu hình, không đọc version từ `Cargo.toml`, không có workflow release riêng và không cần tạo/push Git tag trước.
 
-CI chạy khi push `main` hoặc chạy tay ở Actions → ci → Run workflow. Pull request chỉ chạy kiểm tra nếu bật test; không publish image/release. Các switch hoạt động độc lập:
+CI chạy khi push `main` hoặc chạy tay ở Actions → ci → Run workflow. Push chỉ thay Markdown bị `paths-ignore` bỏ qua. Pull request chỉ chạy kiểm tra nếu bật test; không publish image/release. Các switch hoạt động độc lập:
 
 | Build | Release | Kết quả |
 | --- | --- | --- |
