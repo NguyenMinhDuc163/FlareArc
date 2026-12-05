@@ -2,12 +2,14 @@
 
 mod access;
 mod checks;
+mod cloud_deploy;
 mod common;
 mod databases;
 mod deploy;
 mod dns;
 mod drive;
 mod login;
+mod mail;
 mod mcp;
 mod overview;
 mod remote_access;
@@ -27,6 +29,7 @@ use super::Entries;
 
 pub const ALL: &[Entries] = &[
     common::ENTRIES,
+    cloud_deploy::ENTRIES,
     databases::ENTRIES,
     login::ENTRIES,
     overview::ENTRIES,
@@ -41,6 +44,7 @@ pub const ALL: &[Entries] = &[
     ssh::ENTRIES,
     settings::ENTRIES,
     checks::ENTRIES,
+    mail::ENTRIES,
     srv_core::ENTRIES,
     srv_tunnels::ENTRIES,
     srv_access::ENTRIES,
