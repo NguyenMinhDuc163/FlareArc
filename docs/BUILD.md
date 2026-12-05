@@ -70,10 +70,10 @@ Chỉ cấu hình tại khối `env:` đầu [`.github/workflows/ci.yml`](../.gi
 
 ```yaml
 env:
-  FLAREARC_VERSION: "1.0.0"       # Anh tự đặt và sửa khi muốn phát hành version khác.
-  CI_BUILD_ENABLED: "true"       # Build/push Docker image.
-  CI_TEST_ENABLED: "false"       # Format, unit test và kiểm tra WASM.
-  CI_RELEASE_ENABLED: "false"    # Đổi thành true để đăng GitHub Release.
+  FLAREARC_VERSION: "1.0.0"
+  CI_BUILD_ENABLED: "true"
+  CI_TEST_ENABLED: "false"
+  CI_RELEASE_ENABLED: "false"
 ```
 
 **Version không tự tăng.** Muốn phát hành `1.0.1`, sửa tay `FLAREARC_VERSION: "1.0.1"` ngay trong `ci.yml`. Không còn file `VERSION` làm cấu hình, không đọc version từ `Cargo.toml`, không có workflow release riêng và không cần tạo/push Git tag trước.
@@ -112,7 +112,6 @@ Build local với version tự đặt:
 
 ```bash
 FLAREARC_VERSION=1.0.1 cargo leptos build --release
-# Hoặc Docker từ source:
 docker build --build-arg FLAREARC_VERSION=1.0.1 -t flarearc:1.0.1 .
 ```
 
