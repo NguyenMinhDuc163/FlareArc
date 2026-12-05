@@ -1,5 +1,7 @@
 # SPEC-SERVICE-SETUP.md — FlareArc · Service Setup & Readiness
 
+> **UX update:** [SPEC-INTERACTIVE-ONBOARDING.md](SPEC-INTERACTIVE-ONBOARDING.md) takes precedence for interactive presentation, direct task launch and action-driven progression. Security, consent, real evidence and capability requirements below remain in force.
+
 **Type:** Incremental product update, not a new Cloudflare management service.  
 **Goal:** A person who has just created a Cloudflare account, owns no domain, and has not activated optional products can understand what works, start a real task, and resolve only the prerequisites that task needs.  
 **Dependencies:** Existing `SPEC-ONBOARDING.md`, `SPEC-CONTEXTUAL-HELP.md`, Workers/R2/Deploy/D1/Mail/Remote Access specifications, the actual implementation and existing design skills.  

@@ -1,5 +1,7 @@
 # SPEC-ONBOARDING — FlareArc Guided Experience
 
+> **UX update:** [SPEC-INTERACTIVE-ONBOARDING.md](SPEC-INTERACTIVE-ONBOARDING.md) takes precedence for interactive presentation, direct task launch and action-driven progression. Security, consent, real evidence and capability requirements below remain in force.
+
 **Status:** Implementation specification · **Baseline:** `main` at `820b3329717d62853d16cbb953f9eb6be163e28b` (2026-12-05) · **Product principle:** Guide when needed. Stay out of the way otherwise.
 
 > Phạm vi: bổ sung onboarding và contextual help lên ứng dụng FlareArc hiện hữu, không xây dựng lại các dịch vụ Cloudflare. Tài liệu này là yêu cầu giao cho coding agent; các tên component, event và anchor mới bên dưới là contract đề xuất, không phải code đã tồn tại.

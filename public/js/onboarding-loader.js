@@ -1,7 +1,8 @@
 // Stable, tiny WASM import. Driver and its stylesheet load only after an explicit Start.
 let modulePromise, current = null, disabled = false;
 const version = () => document.querySelector('meta[name="asset-ver"]')?.content || '';
-const tell = (run, action) => window.dispatchEvent(new CustomEvent('flarearc-guidance', { detail: JSON.stringify({ run, action }) }));
+const tell = (step, action) => window.dispatchEvent(new CustomEvent('flarearc-guidance', { detail: JSON.stringify({ run:step.run, epoch:step.epoch, generation:step.generation, action }) }));
+export function captureGuidance() { return current && !current.disposed ? {run:current.step.run,epoch:current.step.epoch,generation:current.step.generation,guide:current.step.guide} : null; }
 export function guidanceDialogBusy() { return !!document.querySelector('[role="alertdialog"], [role="dialog"], dialog[open]'); }
 function stylesheet() {
   let link = document.querySelector('link[data-fa-guidance-style]');
@@ -19,14 +20,13 @@ export function renderGuidance(json) {
   closeContextHelp();
   const token = { step, disposed: false, controller: null, focus: document.activeElement };
   current = token;
-  if (step.inline || matchMedia('(max-width: 768px)').matches || guidanceDialogBusy()) return;
-  if (disabled) { tell(step.run, 'missing'); return; }
+  if (disabled) { tell(step, 'missing'); return; }
   modulePromise ||= Promise.all([import(`/js/onboarding.js?v=${encodeURIComponent(version())}`), stylesheet()]).then(([module]) => module);
   modulePromise.then(module => {
     if (current === token && !token.disposed) token.controller = module.show(step, action => {
-      if (current === token && !token.disposed) tell(step.run, action);
+      if (current === token && !token.disposed) tell(step, action);
     });
-  }).catch(() => { disabled = true; modulePromise = null; if (current === token && !token.disposed) tell(step.run, 'missing'); });
+  }).catch(() => { disabled = true; modulePromise = null; if (current === token && !token.disposed) tell(step, 'missing'); });
 }
 export function stopGuidance() {
   const token = current; current = null;
@@ -86,3 +86,14 @@ export function disposeContextHelp() { contextEpoch++; contextJson = null; conte
 export function focusManualDetail() { requestAnimationFrame(() => (document.querySelector('.fa-onboarding-help [data-manual-detail]') || document.querySelector('.fa-onboarding-help input[type=search]'))?.focus({preventScroll:true})); }
 
 export function showContextManualAt(host,id) { contextHelp().then(module=>{if(host.isConnected)module.showManualAt(host,id);}).catch(()=>{}); }
+
+// These are navigation controls, never business actions. Native anchors keep existing guards.
+document.addEventListener('click',event=>{
+  const launch=event.target.closest?.('[data-guide-launch]');
+  if(launch && !event.defaultPrevented) launch.closest('[data-guide-picker]')?.removeAttribute('open');
+  for(const menu of document.querySelectorAll('[data-guide-picker][open]')) if(!menu.contains(event.target))menu.removeAttribute('open');
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){const menu=document.querySelector('[data-guide-picker][open]');if(menu){menu.removeAttribute('open');menu.querySelector('summary')?.focus();event.preventDefault();event.stopPropagation();}}});
+
+window.addEventListener('flarearc-guide-receipt',event=>{if(event.detail && typeof event.detail==='object')event.detail.receipt=captureGuidance();});
+export function guidanceZonesChanged(){window.dispatchEvent(new Event('flarearc-zones-changed'));}

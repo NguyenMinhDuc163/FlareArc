@@ -9,6 +9,7 @@ mod deploy;
 mod dns;
 mod drive;
 mod help;
+mod interactive;
 mod login;
 mod mail;
 mod mcp;
@@ -39,6 +40,7 @@ pub const ALL: &[Entries] = &[
     overview::ENTRIES,
     onboarding::ENTRIES,
     help::ENTRIES,
+    interactive::ENTRIES,
     setup::ENTRIES,
     mcp::ENTRIES,
     tunnels::ENTRIES,

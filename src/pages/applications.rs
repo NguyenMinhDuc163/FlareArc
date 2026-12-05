@@ -204,16 +204,16 @@ fn AppForm(
         leptos::task::spawn_local(async move {
             let r = match id {
                 Some(id) => guidance
-                    .capture_for(&c.account)
-                    .observe("access.protected", update_app(c, id, input), |value| {
-                        crate::onboarding::confirmed(!value.policies.is_empty())
+                    .capture_action_for(&c.account)
+                    .observe("access.app.saved", update_app(c, id, input), |_| {
+                        crate::onboarding::state::TaskState::Satisfied
                     })
                     .await
                     .map(|_| ()),
                 None => guidance
-                    .capture_for(&c.account)
-                    .observe("access.protected", create_app(c, input), |value| {
-                        crate::onboarding::confirmed(!value.policies.is_empty())
+                    .capture_action_for(&c.account)
+                    .observe("access.app.saved", create_app(c, input), |_| {
+                        crate::onboarding::state::TaskState::Satisfied
                     })
                     .await
                     .map(|_| ()),
@@ -259,7 +259,7 @@ fn AppForm(
         <div class="drawer__body">
         <form id="app-form" class="stack" style="gap:var(--s-5)" on:submit=submit>
             <div class="form-grid">
-                <Field label=t("access.apps.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
+                <Field tour="access.name" label=t("access.apps.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
                 <Field label=t("common.type")>
                     <select class="select" prop:value=move || kind.get() on:change=move |e| kind.set(event_target_value(&e))>
                         <option value="self_hosted" selected=move || kind.get() == "self_hosted">{t("access.apps.opt_web")}</option>
@@ -318,7 +318,7 @@ fn AppForm(
         </div>
         <div class="drawer__foot">
             <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
-            <button type="submit" form="app-form" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("access.apps.save")}</button>
+            <button data-tour="access.save" type="submit" form="app-form" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("access.apps.save")}</button>
         </div>
     }
 }

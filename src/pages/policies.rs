@@ -210,7 +210,7 @@ pub fn PolicyEditor(
     view! {
             <form class="stack" on:submit=submit>
                 <div class="form-grid">
-                    <Field label=t("access.policy.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
+                    <Field tour="policies.name" label=t("access.policy.f_name")><input class="input" maxlength="100" prop:value=move || name.get() on:input=move |e| name.set(event_target_value(&e)) autocomplete="off"/></Field>
                     <Field help="policies.action" tour="policies.action" label=t("access.policy.f_action")>
                         <select class="select" prop:value=move || decision.get() on:change=move |e| decision.set(event_target_value(&e))>
                             {["allow", "deny", "bypass", "non_identity"].into_iter().map(|d| view! { <option value=d selected=move || decision.get() == d>{move || td("access.decision", d)}</option> }).collect_view()}
@@ -234,7 +234,7 @@ pub fn PolicyEditor(
                 </Show>
                 <p class="form-status" role="status" style="color:var(--bad)">{move || { let l = local_err.get(); if l.is_empty() { srv(&error.get()) } else { l } }}</p>
                 <div class="actions">
-                    <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{move || label.get()}</button>
+                    <button data-tour="policies.save" class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{move || label.get()}</button>
                     <button class="btn btn--secondary" type="button" on:click=move |_| on_cancel.run(())>{t("common.cancel")}</button>
                 </div>
             </form>
@@ -300,7 +300,7 @@ pub fn PoliciesPage() -> impl IntoView {
             let r = match id {
                 Some(id) => {
                     guidance
-                        .capture_for(&c.account)
+                        .capture_action_for(&c.account)
                         .observe("policies.exists", update_policy(c, id, input), |_value| {
                             crate::onboarding::state::TaskState::Satisfied
                         })
@@ -308,7 +308,7 @@ pub fn PoliciesPage() -> impl IntoView {
                 }
                 None => {
                     guidance
-                        .capture_for(&c.account)
+                        .capture_action_for(&c.account)
                         .observe("policies.exists", create_policy(c, input), |_value| {
                             crate::onboarding::state::TaskState::Satisfied
                         })

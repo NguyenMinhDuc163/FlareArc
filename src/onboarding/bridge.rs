@@ -5,6 +5,8 @@ extern "C" {
     fn render_guidance(value: String);
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = stopGuidance)]
     fn stop_guidance();
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = guidanceZonesChanged)]
+    fn guidance_zones_changed();
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = retryGuidance)]
     fn retry_guidance();
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = guidanceHelpFocus)]
@@ -90,4 +92,9 @@ pub fn manual_at(host: web_sys::Element, id: &'static str) {
 pub fn focus_manual() {
     #[cfg(feature = "hydrate")]
     focus_manual_detail();
+}
+
+pub fn zones_changed() {
+    #[cfg(feature = "hydrate")]
+    guidance_zones_changed();
 }

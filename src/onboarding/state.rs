@@ -13,6 +13,7 @@ pub struct Preferences {
     pub seen: Vec<String>,
     pub finished: Vec<String>,
     pub resume: BTreeMap<String, usize>,
+    pub step_hint: BTreeMap<String, String>,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -25,6 +26,7 @@ impl Default for Preferences {
             seen: vec![],
             finished: vec![],
             resume: BTreeMap::new(),
+            step_hint: BTreeMap::new(),
         }
     }
 }
@@ -50,6 +52,9 @@ impl Preferences {
         }
         p.resume
             .retain(|id, step| super::registry::guide(id).is_some_and(|g| *step < g.steps.len()));
+        p.step_hint.retain(|id, step| {
+            super::registry::guide(id).is_some_and(|g| g.steps.iter().any(|s| s.id == step.as_str()))
+        });
         p
     }
 }
@@ -86,6 +91,8 @@ pub struct GuideRun {
     pub guide: &'static str,
     pub step: usize,
     pub paused: bool,
+    pub epoch: u32,
+    pub route: String,
 }
 
 pub fn storage_key(account: &str) -> String {
@@ -94,4 +101,12 @@ pub fn storage_key(account: &str) -> String {
         (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
     });
     format!("flarearc.onboarding.v1:{hash:016x}")
+}
+
+/// Explicit cross-route intent only; never reconstructed from a URL.
+#[derive(Clone, Debug)]
+pub struct Launch {
+    pub guide: &'static str,
+    pub generation: u32,
+    pub from: String,
 }

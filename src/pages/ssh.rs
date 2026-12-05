@@ -255,7 +255,7 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
     };
 
     let connect = move |_| {
-        connection_evidence.set(Some(guidance.capture()));
+        connection_evidence.set(Some(guidance.capture_action()));
         let json = match build() {
             Ok(j) => j,
             Err(m) => {
@@ -328,7 +328,7 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
                 <Field tour="ssh.target" label=t("ssh.target")><select class="select" prop:value=move || target.get() on:change=move |e| { target.set(event_target_value(&e)); accepted.set(None); }>
                     {list.into_iter().map(|t| { let id = t.id.clone(); view! { <option value=id.clone() selected=move || target.get() == id>{t.label}</option> } }).collect_view()}</select></Field>
                 <Field help="ssh.credentials" label=t("ssh.username")><input class="input" autocomplete="off" spellcheck="false" prop:value=move || username.get() on:input=move |e| username.set(event_target_value(&e))/></Field>
-                <div class="tabs" role="tablist" aria-label=t("ssh.auth")>
+                <div data-tour="ssh.auth" class="tabs" role="tablist" aria-label=t("ssh.auth")>
                     <button type="button" role="tab" aria-selected=move || (method.get() == "password").to_string() on:click=move |_| method.set("password")>{t("ssh.password")}</button>
                     <button type="button" role="tab" aria-selected=move || (method.get() == "key").to_string() on:click=move |_| method.set("key")>{t("ssh.private_key")}</button>
                 </div>
@@ -341,13 +341,13 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&message.get())}</p>
                 <div class="actions">
                     <Show when=move || state.get() != "ready" fallback=move || view! { <button class="btn btn--danger" type="button" on:click=disconnect>{t("ssh.disconnect")}</button> }>
-                        <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()><Icon name="terminal" small=true/>{t("ssh.connect")}</button>
+                        <button data-tour="ssh.connect" class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()><Icon name="terminal" small=true/>{t("ssh.connect")}</button>
                     </Show>
                 </div>
                 <div class="inline-note"><Icon name="lock"/><div>{t("ssh.hostkey_note")}</div></div>
             </form>
             <div class="term-frame" data-full=move || full.get().to_string()>
-                <div class="term-bar">
+                <div data-tour="ssh.terminal-toolbar" class="term-bar">
                     <span class="row"><Badge tone="plain" text=t("ssh.terminal") live=false/>{move || match state.get().as_str() { "ready" => ts("ssh.st_connected"), "connecting" => ts("ssh.st_connecting"), _ => ts("ssh.st_idle") }}</span>
                     <span class="row" style="gap:2px">
                         <button class="btn btn--icon" aria-label=t("ssh.copy_sel") on:click=move |_| term.with_value(|t| if let Some(t) = t { t.copy(); })><Icon name="copy" small=true/></button>

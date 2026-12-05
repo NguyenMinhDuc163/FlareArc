@@ -1,49 +1,163 @@
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 
-// Renderer only. Rust owns progress and business evidence; Next never saves or mutates.
-const escaped = value => { const node = document.createElement('span'); node.textContent = String(value); return node.innerHTML; };
-const dialogOpen = () => !!document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]');
+// Presentation only. Every event carries the current run/step epoch; no field values leave this module.
 const visible = node => node?.isConnected && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
+const anchorName = value => typeof value === 'string' && /^[a-z][a-z0-9.-]{0,100}$/.test(value);
+const sensitive = node => !!node?.closest('.monaco-editor,.xterm,[data-guide-private]');
 export function show(step, notify) {
-  let cancelled = false, timer = null, observer = null, resize = null, tour = null, target = null, refreshing = false;
-  const previousFocus = document.activeElement;
-  const abort = new AbortController();
-  const stop = () => {
-    cancelled = true; clearTimeout(timer); observer?.disconnect(); resize?.disconnect(); abort.abort();
-    const old = tour; tour = null; old?.destroy();
-    if (previousFocus?.isConnected && document.activeElement === document.body) previousFocus.focus?.({ preventScroll: true });
+  let stopped = false, target = null, surface = null, halo = null, spotlight = null;
+  let mutation = null, size = null, frame = 0, deadline = 0, timer = 0, transitioning = false;
+  let composing = false, touched = false, triggered = false, usedFallback = false, announced = '', suspended = false;
+  const abort = new AbortController(), priorFocus = document.activeElement;
+  const mode = step.advance?.kind || 'next';
+  const report = action => { if (!stopped) notify(action); };
+  const find = name => {
+    if (!anchorName(name)) return null;
+    const nodes = [...document.querySelectorAll(`[data-tour="${name}"]`)].filter(visible);
+    // Repeated resource controls are not resolved by picking the first resource.
+    const active = nodes.filter(node => !node.closest('[aria-hidden="true"],[inert]'));
+    if (active.length === 1) return active[0];
+    const dialogs = active.filter(node => node.closest('dialog[open],[role="dialog"],[role="alertdialog"]'));
+    if (dialogs.length === 1) return dialogs[0];
+    if (active.length > 1 && active.every(node => node.matches('[data-tour-choice]'))) { const group=active[0].closest('[data-tour-list]'); return group && active.every(node=>node.closest('[data-tour-list]')===group) ? group : null; }
+    return null;
   };
-  const missing = () => { stop(); notify('missing'); };
-  const refresh = () => {
-    if (refreshing || cancelled) return;
-    refreshing = true; requestAnimationFrame(() => { refreshing = false; if (!cancelled) tour?.refresh(); });
-  };
-  let attempts = 0;
-  const resolve = () => {
-    if (cancelled) return;
-    if (dialogOpen() || document.activeElement?.closest('input,textarea,[contenteditable="true"],.monaco-editor,.xterm')) { missing(); return; }
-    // Every selector is a registry-owned anchor; never a resource name or provider value.
-    if (!/^[a-z][a-z0-9.-]{0,70}$/.test(step.anchor)) { missing(); return; }
-    target = [...document.querySelectorAll(`[data-tour="${step.anchor}"]`)].find(visible);
-    if (!target) { if (++attempts < 30) timer = setTimeout(resolve, 100); else missing(); return; }
-    tour = driver({ animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 180,
-      overlayOpacity: 0.48, stagePadding: 8, stageRadius: 8, allowClose: true,
-      allowKeyboardControl: false, smoothScroll: false, scrollIntoView: false, focus: 'none',
-      popoverClass: 'fa-onboarding-popover', disableActiveInteraction: false,
-      onNextClick: () => notify('next'), onPrevClick: () => notify('back'),
-      onDestroyed: () => { if (!cancelled) { stop(); notify('close'); } },
-    });
-    tour.highlight({ element: target, popover: { title: escaped(step.title), description: escaped(step.body),
-      showButtons: ['previous','next','close'], nextBtnText: escaped(step.next), prevBtnText: escaped(step.back), closeBtnLabel: step.close,
-      disableButtons: step.index === 0 ? ['previous'] : [] } });
-    observer = new MutationObserver(() => { if (!visible(target) || dialogOpen()) missing(); });
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open','hidden','data-theme','class'] });
-    resize = new ResizeObserver(refresh); resize.observe(target);
-    window.addEventListener('resize', refresh, { signal: abort.signal, passive: true });
-    window.addEventListener('scroll', refresh, { signal: abort.signal, passive: true });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !dialogOpen()) { stop(); notify('close'); } }, { signal: abort.signal });
-  };
-  resolve();
-  return { stop };
+  const emitOnce = action => { if (announced !== action) { announced = action; report(action); } };
+  function stop() {
+    if (stopped) return; stopped = true;
+    clearTimeout(timer); cancelAnimationFrame(frame); abort.abort(); mutation?.disconnect(); size?.disconnect();
+    halo?.classList.remove('fa-guide-target'); surface?.remove();
+    const old = spotlight; spotlight = null; old?.destroy();
+    if (priorFocus?.isConnected && document.activeElement === document.body && !priorFocus.matches('input,textarea,select') && !sensitive(priorFocus)) priorFocus.focus?.({preventScroll:true});
+  }
+  function close() { report('close'); stop(); }
+  function destroyVisual() {
+    halo?.classList.remove('fa-guide-target'); halo = null;
+    surface?.remove(); surface = null; size?.disconnect();
+    const old = spotlight; spotlight = null;
+    transitioning = true; old?.destroy(); transitioning = false;
+  }
+  const modal = node => node?.closest('dialog[open],[role="dialog"],[role="alertdialog"]');
+  function blocked(node) {
+    const layers = [...document.querySelectorAll('dialog[open],[role="dialog"],[role="alertdialog"]')]
+      .filter(el => visible(el) && !el.matches('[data-fa-guide],[data-fa-coachmark],.fa-context-surface') && !el.closest('[data-fa-guide]'));
+    const native = layers.filter(el => el.matches('dialog[open]'));
+    const top = native.at(-1) || layers.at(-1);
+    const help = document.querySelector('.fa-context-surface:not([hidden])');
+    return !!(help && visible(help) || top && !top.contains(node) || document.visibilityState === 'hidden' || suspended);
+  }
+  function make(tag, cls, text) { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; }
+  function button(text, action, cls='btn btn--ghost btn--sm') {
+    const node = make('button',cls,text); node.type='button'; node.addEventListener('click',action,{signal:abort.signal}); return node;
+  }
+  function controlsValid(node) {
+    const controls = node.matches('input,select,textarea') ? [node] : [...node.querySelectorAll('input:not([type=hidden]),select,textarea')];
+    if (!controls.length) return false;
+    // Never inspect passwords, file input, editor content, terminal buffers or credentials.
+    if (controls.some(c => c.matches('[type=password],[type=file]') || sensitive(c) || c.closest('[data-guide-private]'))) return false;
+    return controls.every(c => c.disabled || c.type === 'checkbox' || c.validity.valid && c.getAttribute('aria-invalid') !== 'true' && c.value.trim().length > 0);
+  }
+  function actionTarget(event) { return event.target instanceof Element && target && (target.contains(event.target) || target === event.target); }
+  function selectReady() { return !!target && (target.matches('select') ? controlsValid(target) : target.querySelector('select') ? controlsValid(target) : !!target.querySelector('[aria-pressed="true"],[aria-selected="true"],[data-guide-selected="true"]')) && (!step.advance.target || visible(find(step.advance.target))); }
+  function build(node, fallback) {
+    destroyVisual(); target = node; usedFallback = fallback; touched = false;
+    const host = modal(node) || document.body;
+    surface = make('aside','fa-guide-coachmark'); surface.dataset.faGuide = ''; surface.setAttribute('role','region'); surface.setAttribute('aria-label',step.title);
+    surface.setAttribute('popover','manual');
+    const top = make('div','fa-guide-coachmark__top'); top.append(make('span','fa-guide-coachmark__progress',`${step.index+1}/${step.count}`));
+    const dismiss = button('×',close,'fa-guide-coachmark__close'); dismiss.setAttribute('aria-label',step.close); top.append(dismiss);
+    const title = make('h3','',step.setup?.title || (fallback ? step.openNeeded : step.title)), body = make('p','',step.setup?.body || (fallback ? step.openHint : step.body));
+    body.setAttribute('aria-live','polite'); surface.append(top,title,body);
+    const actions=make('div','fa-guide-coachmark__actions');
+    if (step.index > 0) actions.append(button(step.back,()=>report('back')));
+    if (!fallback && !step.setup && ['next','external'].includes(mode)) actions.append(button(step.next,()=>report('next'),'btn btn--secondary btn--sm'));
+    if (!fallback && !step.setup && ['select','commit'].includes(mode)) actions.append(button(step.useSelection,()=>{if(!composing&&(mode==='select'?selectReady():controlsValid(target)))report('ui');},'btn btn--secondary btn--sm'));
+    const branch = step.setup?.guide || node.dataset.guideBlocker;
+    if(branch && /^setup\.[a-z-]+$/.test(branch)) actions.prepend(button(step.guideSetup,()=>report(`setup:${branch}`),'btn btn--secondary btn--sm'));
+    if(step.externalHref && mode==='external' && !fallback) {const link=make('a','btn btn--secondary btn--sm',step.openExternal);link.href=step.externalHref;link.target='_blank';link.rel='noopener noreferrer';actions.prepend(link);}
+    actions.append(button(step.skip,()=>report('skip'))); surface.append(actions);
+    if (!fallback && mode === 'outcome') {
+      const status=make('span','fa-guide-coachmark__status',step.pending ? step.waiting : step.actHere); status.setAttribute('role','status'); surface.append(status);
+    }
+    host.append(surface); try { surface.showPopover?.(); } catch { /* positioned nonmodal fallback */ }
+    if (!sensitive(node)) { halo = node; halo.classList.add('fa-guide-target'); }
+    const inputFocus = document.activeElement?.matches('input,textarea,select') || sensitive(document.activeElement);
+    if (step.presentation === 'spotlight' && host === document.body && !inputFocus && innerWidth > 768) {
+      const instance = driver({animate:!matchMedia('(prefers-reduced-motion: reduce)').matches,duration:180,overlayOpacity:.26,stagePadding:7,stageRadius:8,
+        allowClose:true,allowKeyboardControl:false,disableActiveInteraction:false,smoothScroll:false,scrollIntoView:false,focus:'none',
+        onDestroyed:()=>{if(!stopped&&!transitioning&&spotlight===instance)close();}});
+      spotlight=instance;spotlight.highlight({element:node});
+    }
+    size ||= new ResizeObserver(schedule); size.observe(node); size.observe(surface);
+    const rect=node.getBoundingClientRect(), vp=window.visualViewport;
+    if (!inputFocus && (rect.bottom < 0 || rect.top > (vp?.height || innerHeight))) node.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    emitOnce('shown'); place();
+  }
+  function place() {
+    if (!surface || !visible(target)) return;
+    const vp=window.visualViewport, left=(vp?.offsetLeft||0)+10, top=(vp?.offsetTop||0)+10, right=left+(vp?.width||innerWidth)-20, bottom=top+(vp?.height||innerHeight)-20;
+    surface.hidden=false;
+    const r=target.getBoundingClientRect(); surface.style.maxWidth=`${Math.min(332,right-left)}px`; surface.style.maxHeight=`${bottom-top}px`;
+    const box=surface.getBoundingClientRect(); let x=r.right+12,y=r.top,side='right';
+    if(x+box.width>right) {x=r.left-box.width-12;side='left';}
+    if(x<left) {x=Math.max(left,Math.min(r.left,right-box.width));y=r.bottom+12;side='below';if(y+box.height>bottom) {y=r.top-box.height-12;side='above';}}
+    if(y<top || box.height>bottom-top || innerWidth<480 && side==='left') {x=left;y=bottom-box.height;side='sheet';}
+    if (x < r.right && x + box.width > r.left && y < r.bottom && y + box.height > r.top) {
+      const above=r.top-top-12,below=bottom-r.bottom-12;
+      if(Math.max(above,below)>=112){const room=Math.max(above,below);surface.style.maxHeight=`${room}px`;y=above>=below?top:r.bottom+12;side=above>=below?'above':'below';}
+      else if(document.activeElement?.matches('input,textarea,select')){surface.hidden=true;return;}
+    }
+    surface.dataset.side=side; surface.style.left=`${Math.round(Math.max(left,Math.min(x,right-box.width)))}px`; surface.style.top=`${Math.round(Math.max(top,Math.min(y,bottom-Math.min(box.height,parseFloat(surface.style.maxHeight)||box.height))))}px`;
+    spotlight?.refresh();
+  }
+  function schedule() { if (!stopped && !frame) frame=requestAnimationFrame(()=>{frame=0;resolve();}); }
+  function resolve() {
+    if(stopped) return;
+    const ready=find(step.skipIf); if(ready?.dataset.guideReady==='true'){report('satisfied');return;}
+    let node=find(step.anchor);
+    const context=find(step.contextAnchor);
+    const required=step.setup?.anchor&&find(step.setup.anchor);
+    if(!node&&required)node=required;
+    if(context && modal(context) && (!node || blocked(node)) && mode==='external')node=context;
+    const expected=mode==='open'&&find(step.advance.target);
+    if(expected && (triggered || !node || node.getAttribute('aria-selected')==='true'||node.getAttribute('aria-pressed')==='true'||node.dataset.active==='true'||modal(expected)&&modal(expected)!==modal(node))) {report('ui');return;}
+    const fallback=!node && !step.pending && (find(step.setup?.anchor)||find(step.fallback)||find(step.contextAnchor));
+    if ((node||fallback) && blocked(node||fallback)) {destroyVisual();emitOnce('suspended');deadline=0;clearTimeout(timer);return;}
+    if (triggered && mode==='open' && visible(find(step.advance.target))) {report('ui');return;}
+    if (node||fallback) {
+      if(target && node && target!==node && !usedFallback && surface) {destroyVisual();report('target_changed');return;}
+      clearTimeout(timer);deadline=0;
+      if(target!==(node||fallback) || !surface || usedFallback===!!node) build(node||fallback,!node);
+      else place();
+      return;
+    }
+    destroyVisual(); target=null;
+    if(suspended || document.visibilityState==='hidden') {deadline=0;clearTimeout(timer);emitOnce('suspended');return;}
+    if(!deadline) {deadline=performance.now()+8000;clearTimeout(timer);timer=setTimeout(resolve,8000);emitOnce('resolving');}
+    if(performance.now()>=deadline) {clearTimeout(timer);mutation?.disconnect();emitOnce('missing');}
+  }
+  document.addEventListener('click',event=>{
+    if(!actionTarget(event)||event.defaultPrevented||usedFallback||step.setup) {if(actionTarget(event)&&usedFallback)schedule();return;}
+    if(mode==='open') {triggered=true;requestAnimationFrame(()=>requestAnimationFrame(resolve));}
+    if(mode==='select'&&!event.target.closest('select')) {requestAnimationFrame(()=>{if(target?.querySelector('[aria-pressed="true"],[aria-selected="true"],[data-guide-selected="true"]')&&(!step.advance.target||find(step.advance.target)))report('ui');});}
+  },{signal:abort.signal});
+  // Capture intent before Rust handlers capture their asynchronous Receipt.
+  document.addEventListener('click',event=>{if(mode==='outcome'&&actionTarget(event)&&!usedFallback&&!step.setup&&!event.target.closest('[disabled]'))report('pending');},{capture:true,signal:abort.signal});
+  document.addEventListener('click',event=>{if(mode==='outcome'&&event.target.closest?.('[data-guide-cancel]'))report('cancelled');},{capture:true,signal:abort.signal});
+  document.addEventListener('submit',event=>{if(mode==='outcome'&&target&&event.target.contains(target)&&!usedFallback&&!step.setup)report('pending');},{capture:true,signal:abort.signal});
+  document.addEventListener('input',event=>{if(actionTarget(event))touched=true;},{signal:abort.signal});
+  document.addEventListener('compositionstart',event=>{if(actionTarget(event))composing=true;},{signal:abort.signal});
+  document.addEventListener('compositionend',event=>{if(actionTarget(event))composing=false;},{signal:abort.signal});
+  document.addEventListener('focusout',event=>{schedule();if(mode==='commit'&&touched&&!composing&&actionTarget(event)&&!usedFallback&&!step.setup&&controlsValid(target))queueMicrotask(()=>report('ui'));},{signal:abort.signal});
+  document.addEventListener('change',event=>{if(mode==='select'&&actionTarget(event)&&!usedFallback&&!step.setup)requestAnimationFrame(()=>{if(!composing&&(mode==='select'?selectReady():controlsValid(target)))report('ui');});},{signal:abort.signal});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&surface){event.preventDefault();event.stopImmediatePropagation();close();}},{capture:true,signal:abort.signal});
+  window.addEventListener('blur',()=>{suspended=true;destroyVisual();clearTimeout(timer);deadline=0;emitOnce('suspended');},{signal:abort.signal});
+  window.addEventListener('focus',()=>{suspended=false;schedule();},{signal:abort.signal});
+  document.addEventListener('visibilitychange',schedule,{signal:abort.signal});
+  window.addEventListener('resize',schedule,{signal:abort.signal,passive:true}); window.addEventListener('scroll',schedule,{signal:abort.signal,passive:true,capture:true});
+  window.visualViewport?.addEventListener('resize',schedule,{signal:abort.signal,passive:true});window.visualViewport?.addEventListener('scroll',schedule,{signal:abort.signal,passive:true});
+  mutation=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('.monaco-editor,.xterm,[data-fa-guide]')))schedule();});
+  mutation.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','data-tour','aria-selected','aria-pressed','data-guide-selected','data-guide-blocker']});
+  resolve(); return {stop};
 }

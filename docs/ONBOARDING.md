@@ -1,65 +1,70 @@
-# Guided Experience
+# Interactive onboarding — implementation and owner handoff
 
-[Manual setup (EN)](MANUAL-SETUP.md) · [Thiết lập thủ công (VI)](MANUAL-SETUP.vi.md) · [Contextual help implementation and owner checklist](CONTEXTUAL-HELP.md)
+Current UX contract: [SPEC-INTERACTIVE-ONBOARDING.md](specs/SPEC-INTERACTIVE-ONBOARDING.md). This supersedes the earlier text-first / Help-first / inline-for-input defaults. Security, permissions and real business validation are unchanged.
 
-Implementation follows [SPEC-ONBOARDING](specs/SPEC-ONBOARDING.md). The project skill is [flarearc-onboarding](../.agents/skills/flarearc-onboarding/SKILL.md).
+## Direct entry and visual behavior
 
-## User experience
+- Service **Show me how** starts the matching task directly or opens a compact task chooser. Overview initially offers five useful tasks; more is opt-in. Existing invitation dismissal stays respected. Task rows offer direct resume, including across routes through native router anchors and existing Workers dirty guards.
+- Interactive guides, contextual help, Smart Setup and reference manuals are separate. Help defaults to current-service topics; the manual index mounts only when requested. Preferences stay in Settings.
+- Driver supplies suitable desktop spotlights; one positioned nonmodal coachmark supplies the instruction. Fields/dialogs use safe anchored rendering. Mobile uses the same real targets, with visual-viewport placement, touch controls and reduced-motion handling. The fixed fallback appears only when target/asset resolution fails.
+- UI Open/Select/Commit transitions wait for the real mount/selection/valid deliberate commit. IME composition cannot complete an input step. Existing values can be explicitly confirmed without retyping. Mutations wait for their matching actual action result; ordinary inventories/snapshots cannot finish creation steps.
+- Every callback carries account generation and run/step epoch. Back/Skip/Pause/retry/target replacement invalidate older tokens. Outcomes observed during a conflicting help/modal/native-picker surface can wait until the visual resumes. Programmatic renderer cleanup is not a user close.
+- A native modal keeps ownership of focus. No second focus trap, auto input focus, content capture, synthetic business click or mutation is added. Coachmark placement avoids the active target; when keyboard space is too small the halo remains and trusted step text is announced accessibly.
+- Preferences keep allowlisted task IDs and stable step hints (with old index compatibility). Evidence remains in memory. OAuth reload offers explicit resume; ordinary URL visits never start a tour. There is no user-identity or cross-browser sync claim.
 
-Login and service navigation keep their existing behavior. No tour opens automatically. The Overview invitation can be dismissed; goals and a compact checklist are optional. Help is available from the desktop rail, mobile topbar and page headers/empty states. Help searches English and Vietnamese local copy, with accent-insensitive matching, and offers page navigation separately from starting/replaying a guide. Settings includes guidance preferences and reset.
+## Evidence and setup
 
-Guides use a small inline panel for normal work, with Driver.js spotlight on suitable explanatory steps after a user starts. Inputs, secrets, editors, dialogs, terminal and mobile use inline instructions. Missing targets, blocked storage and unavailable assets leave normal forms and Help usable. Business actions always use existing application controls and confirmations.
+`Tracker::action` / `capture_action_for` opt actual operations into progression. `observe`, `capture_for` and `guidance_snapshot!` still record real read evidence, but do not complete a create-new step. Selected-resource explicit verification reads opt in deliberately. Receipt contents never include provider payload, SQL, source, credentials, terminal output or typed field text. Guide completion means the instruction sequence was viewed, not that every skipped operation succeeded.
 
-## Implementation map
+Finite `SETUP_GUIDES` reuse this engine for workers.dev address, R2 activation/grant/ordinary bucket/CORS, account domains/specific hostname, Zero Trust and Pages Git. Missing/unknown/forbidden/operator states retain their original distinction. Current bucket capability/readback controls CORS; matching-zone lookup controls hostname verification. No new provider endpoint, OAuth scope, subscription, token probe, persistence service or dependency was added. Setup returns to the parent step without clearing forms or Monaco.
 
-- `src/onboarding/{mod,state,registry,views,bridge}.rs`: account-scoped context, preferences, static guide/goal catalogue, real-outcome receipts, reusable views and hydration bridge.
-- `src/i18n/locales/{en,vi}/onboarding.rs`: all new guidance copy; existing app language controls remain authoritative.
-- `public/js/onboarding-loader.js`, `js/onboarding.js`: self-hosted lazy loading and Driver renderer. They contain no provider context, credentials or business-action dispatcher.
-- `Field tour="…"`: stable field anchor and accessible disclosure with `aria-describedby`, without rewriting field values or validation.
-- Existing page/API results feed receipts; hydrated resource snapshots reuse already-loaded data. No extra write probes, OAuth scopes or account-wide discovery requests are added.
-- Workers Studio anchors are in the authored JS workspace. Its loader emits only finite outcome names and an account-generation correlation value, after successful version upload or active-deployment readback. It does not send source, secrets or provider response bodies.
+## Static coverage of all 30 original guide IDs
 
-## Guide coverage
+This table records source controls/hooks reviewed, not runtime acceptance. Repeated resource anchors resolve to their authored choice list; the guide never chooses its first resource. Legacy comparison comments are excluded from the marker audit.
 
-All sixteen canonical pages have Help/Guide access: Overview, Tunnels, Pages, Workers Studio, Quick Connect, SSH, Remote Access, MCP Server, R2 Cloud, Databases, Applications, Policies, DNS, Mail, Rules and Settings. `/deploy` shares Pages guidance; `/quick-deploy` shares Quick Connect guidance. Login has no authenticated guidance.
+| Guide | Real control path / targets | Outcome or deliberate limitation |
+| --- | --- | --- |
+| `overview.find-service` | `overview.task-launcher` → `overview.task-choices` | Choosing another task starts that real task; no business achievement. |
+| `account.switch` | `shell.account` | Single-account entry is omitted; a real switch clears the old run and evidence. |
+| `settings.guidance` | `settings.guidance` → `settings.guidance.reset` | Reset/tips are user actions; the tour never resets preferences automatically. |
+| `tunnels.first-connector` | `tunnels.create` → `tunnels.name` → `tunnels.submit` → `tunnels.install` → `tunnels.tab.connectors` → `tunnels.connectors.refresh` | Readback: `tunnels.exists`, `tunnels.connected`. OS/server command runs externally; only selected-tunnel connector readback verifies connection. |
+| `tunnels.published-hostname` | `tunnels.select` → `tunnels.tab.routes` → `tunnels.route.add` → `tunnels.hostname` → `tunnels.origin` → `tunnels.route.save` | Readback: `tunnels.route`. Local-managed/unsupported route editors use truthful fallback; saved route is not origin health. |
+| `tunnels.private-route` | `tunnels.page.private` → `tunnels.private.add` → `tunnels.cidr` → `tunnels.private.save` | Readback: `tunnels.private`. No domain requirement. Client enrollment/private reachability remain external. |
+| `pages.first-site` | `pages.new-project` → `pages.repo-url` → `pages.inspect` → `pages.detected-config` → `pages.review` → `pages.deploy` → `pages.tab.overview` → `pages.deploy-status` | Readback: `pages.created`. Git consent/build happens externally; project creation does not imply successful production. |
+| `pages.existing-project` | `pages.project.select` → `pages.tab.deployments` → `pages.deployments` | Inspection only. User-triggered retry/rollback keeps its existing confirmation. |
+| `pages.custom-domain` | `pages.project.select` → `pages.tab.settings` → `pages.tab.domains` → `pages.domain.name` → `pages.domain.save` → `pages.domain.status` | Readback: `pages.domain.added`. Added configuration and active domain are separate; pending verification stays pending. |
+| `workers.first-api` | `workers.create` → `workers.name` → `workers.template` → `workers.endpoint` → `workers.deploy` → `workers.live-url` | Readback: `workers.deployed`. Proposed URL is not live; account address setup is only for a requested public endpoint. |
+| `workers.bind-resource` | `workers.select` → `workers.tab.bindings` → `workers.binding.add` → `workers.binding.form` → `workers.binding.save` | Readback: `workers.saved`. Inactive version save and promotion remain separate; unsupported/readonly resources stay restricted. |
+| `workers.edit-version` | `workers.select` → `workers.tab.code` → `workers.code-toolbar` → `workers.version.save` → `workers.tab.versions` | Readback: `workers.saved`. Only the toolbar is anchored; Monaco content is never inspected or edited by guidance. |
+| `workers.inspect` | `workers.select` → `workers.tab.playground` → `workers.playground.send` → `workers.tab.logs` | Requests and log sessions are explicit. No events is not proof of application health. |
+| `publish.first-service` | `publish.hostname` → `publish.origin` → `publish.access` → `publish.preflight` → `publish.deploy` → `publish.report` | Readback: `publish.checked`, `publish.configured`. The hostname drives the real ZoneHint, not an invented zone selector. Partial deploy stays partial. |
+| `drive.first-file` | `drive.bucket-picker` → `drive.tab.storage` → `drive.cors.status` → `drive.tab.all` → `drive.upload` → `drive.tab.transfers` | Readback: `drive.uploaded`. Native picker suspends the visual; final upload verification differs from byte progress. CORS stays bucket/origin-scoped. |
+| `drive.share-file` | `drive.object.select` → `drive.object.share` → `drive.share.expiry` → `drive.share` | Readback: `drive.shared`. User chooses a real object; no first-row selection. Signed link never enters events/preferences. |
+| `drive.connect-app` | `drive.bucket-picker` → `drive.tab.api` → `drive.credential.form` → `drive.credential.create` | Readback: `drive.credential.created`. Real explicit creation outcome; one-time secret stays in existing credential UI only. |
+| `d1.first-query` | `d1.create` → `d1.create.name` → `d1.create.submit` → `d1.database.select` → `d1.tab.sql` → `d1.query.run` → `d1.results` | Readback: `d1.database`, `d1.query`. SQL is user-written/user-run; successful query does not claim schema creation. |
+| `d1.connect-app` | `d1.database.select` → `d1.tab.connect` → `d1.connect` | External runtime/ORM setup remains instructions. No fake TCP host/port or auto key creation. |
+| `mail.first-route` | `mail.zone` → `mail.tab.routing` → `mail.destination` → `mail.destination.add` → `mail.rule.form` → `mail.rule.save` | Readback: `mail.routed`. Destination verification is external. New-rule forwarding status comes from the returned rule. |
+| `mail.first-send` | `mail.tab.sending` → `mail.sending-dns` → `mail.composer` → `mail.send` | Readback: `mail.accepted`. DNS identity verification is external; send acceptance is not delivery. |
+| `mail.connect-app` | `mail.tab.integrations` → `mail.integrations` → `mail.credential.create` | API/SMTP capability must exist; credentials/configuration are explicit and secrets remain private. |
+| `access.first-app` | `access.create` → `access.name` → `access.hostname` → `access.policy` → `access.save` | Readback: `access.app.saved`. Saved app is separate from protected traffic. Actual policies/session still need review. |
+| `access.first-policy` | `policies.create` → `policies.name` → `policies.action` → `policies.selectors` → `policies.save` | Readback: `policies.exists`. Selectors and shared impact remain visible; no automatic broad Allow/Bypass. |
+| `dns.first-record` | `dns.zone` → `dns.create` → `dns.type` → `dns.name` → `dns.content` → `dns.proxy-ttl` → `dns.save` | Readback: `dns.saved`. No visible zone, pending activation and permission failure are distinct; propagation is separate. |
+| `rules.first-redirect` | `rules.zone` → `rules.create` → `rules.name` → `rules.source` → `rules.destination` → `rules.save` | Readback: `rules.saved`. A successful save is distinct from any unrelated enabled redirect. No auto publish or destructive change. |
+| `remote.first-device` | `remote.add` → `remote.name` → `remote.methods` → `remote.preview` → `remote.deploy` → `remote.instructions` | Readback: `remote.checked`, `remote.configured`. Native/browser prerequisites differ; Gateway consent stays explicit. Connector/client work is external. |
+| `ssh.first-session` | `ssh.target` → `ssh.auth` → `ssh.connect` → `ssh.terminal-toolbar` | Readback: `ssh.connected`. Safe auth/tab and terminal-toolbar anchors only; host verification and credentials remain in real controls. |
+| `mcp.first-client` | `mcp.tab.integrations` → `mcp.integrations` → `mcp.tab.agents` → `mcp.refresh` | Cross-origin client OAuth cannot be spotlighted. Actual grant entries need client/account review; config copy is not connection. |
+| `mcp.approval-guide` | `mcp.tab.approvals` → `mcp.approval.list` → `mcp.tab.activity` | Only real plan list and Activity are shown. No plan auto-selection, approval or apply. |
 
-Thirty guides cover service selection, account switching, preferences, Tunnel connector/hostname/private routes, Pages import/existing project/custom domain, Workers API/binding/version/inspection, Quick Connect, R2 upload/share/application access, D1 query/application access, Mail routing/sending/integrations, Access app/policy, DNS, Redirects, Remote Access, SSH and MCP connection/approval.
+## Owner acceptance checklist — not executed by the agent
 
-Tasks use current readback or typed operation results, never Next or a successful toast. Query success is not table creation; a Worker version saved is not production deployment; a Mail send accepted is not delivery; a Tunnel route saved is not origin reachability. Unknown results remain unknown. The user can skip any step, including optional mutation steps, without manufacturing achievement.
+- Fresh/no-domain account, existing resources, multiple accounts and disabled tips: normal actions remain available; no auto tour, docs wall, scope escalation or whole-account setup gate.
+- Start each guide from its service and from an Overview task. Test same-route/cross-route start, dirty navigation cancel/confirm, missing target, unavailable assets, Back/Skip/Close/Resume and preferences migration/storage failure.
+- Tunnel create dialog: Open → valid name → actual Create → external install → selected connector Refresh. Confirm errors and existing unrelated resources cannot finish creation.
+- Workers: template/name/endpoint/deploy, inactive version vs active deployment, resource binding, editor toolbar, HTTP Playground and logs. Exercise account address setup/readback with unsaved source/bindings/secrets; locale/guide changes must not remount Monaco.
+- R2: inactive/empty/forbidden/role/grant cases; ordinary vs managed bucket; two buckets/jurisdictions/origins with different CORS; explicit activation/consent cancel; native picker, multipart completion, link/credential privacy.
+- D1/Pages/DNS/Access/Rules/Mail/Quick Connect/Remote: confirm real source controls and actual typed success, read-only states, validation, pending/partial failures and unchanged confirmations. External DNS/Git/email/client actions stay unverified until their relevant readback.
+- SSH/MCP: operator-disabled recovery, host-key confirmation, safe toolbar focus, actual grant review and approval-vs-apply separation. No commands, credentials or plans are entered/executed by the guide.
+- Race checks: account switch/logout/late response, target replacement, duplicate events, locale change, help opening during an operation, confirmation cancellation and external OAuth reload. Old receipts cannot advance the new step or context.
+- Visual gate: one cue only, target/validation/CTA not obscured, no focus theft or scroll jerk; 320px, mobile keyboard, 200% zoom, EN/VI, light/dark and reduced motion. Evaluate typography, spacing and animation in the real app.
 
-## Dependency and packaging
-
-The only new runtime dependency is `driver.js`, pinned to `1.14.0` (MIT), with `package-lock.json` updated. `npm ci` followed by the existing `npm run build:assets` also invokes `build:onboarding` through `scripts/build-onboarding.mjs`. Esbuild emits `public/js/onboarding.js`, its stylesheet and source maps; generated files are ignored. The tracked loader is present for wasm-bindgen imports. Existing public/site copies package the outputs without CI, CSP or Docker changes. No CDN or Node runtime server is introduced.
-
-The owner runs that pipeline; no generated bundle has been fabricated or committed.
-
-## Persistence and limits
-
-Only whitelist-validated catalogue IDs and UI preferences are stored under `flarearc.onboarding.v1:<account-hash>`. Preferences are shared by users of the same Cloudflare account on the same browser because the authenticated session contract has no stable user subject. There is no cross-browser sync. Credentials, input, provider payloads, SQL, source and business evidence are not persisted.
-
-Current provider evidence stays in memory and is invalidated when the account changes. An old asynchronous receipt cannot update another account. Mounted cached-resource observers are tied to their original generation; later requests carry independent receipts. Logout/reload clears volatile evidence; it is re-observed from actual service data, never restored as historical success.
-
-Guidance does not establish new provider capabilities. Missing domain, operator configuration and forbidden results are shown from the corresponding actual source. Billing, product activation and eligibility continue to use the service's existing provider-backed UI; no subscription or write probe is performed. Some actions cannot be externally verified (installing a connector, receiving a verification email, an external native client connection); those remain instructions/unknown until existing readback provides evidence. A missing or hidden tab target falls back to inline instructions; the user opens the corresponding normal tab or form.
-
-## Owner E2E checklist — not executed by the implementation agent
-
-- Run the existing asset pipeline, SSR/WASM builds and chosen unit tests; verify the new JS/CSS modules are served from the same origin with asset-version cache keys.
-- Login with new/zero-zone, populated and multi-account grants. Verify no tour opens or extra OAuth permissions are requested. Account-level tasks remain usable without a custom domain.
-- Dismiss the invitation, reload, change goals, hide the checklist, disable tips and replay manually. Reset must preserve language, theme, Drive preferences, login and resources. Block/corrupt localStorage and verify memory-only behavior.
-- Open Help on all 16 pages and both aliases; search EN/VI with and without accents, open a page separately from Start, and verify the correct visible anchor or inline fallback.
-- Start each of the 30 guides voluntarily. Test Back, Next, Skip, Pause, Resume, close and ESC. Skipping or finishing a tour must not complete a business milestone or execute a mutation.
-- Create/reuse a test Tunnel and verify connector readback; inspect a published/private route. Copying an install command alone must not count as a connection.
-- Import a public Pages repository; verify project creation remains separate from production readiness. Check missing GitHub access and custom-domain setup fallbacks.
-- In Workers Studio, test template, endpoint, binding and version guides; saved inactive versions must not count as deployed. Change language with an unsaved Monaco draft, dismiss guidance and test account/logout/navigation guards. Verify stale/disposed workspace events are ignored.
-- D1: select an existing database, run a deliberate read-only query, trigger invalid SQL, inspect Connect/Gateway instructions. No SQL is auto-run by a guide.
-- R2: test successful/failed and multipart uploads, explicit sharing and credential instructions. File selection and 100% byte progress before final confirmation must not count as success.
-- Mail: verify destination, enabled forwarding rule and optional send outcomes. Acceptance and delivery remain distinct. No test mail, credential creation or DNS change is auto-triggered.
-- Access/DNS/Rules/Quick Connect/Remote Access: verify actual success, invalid input, forbidden, stale/conflict and partial outcomes. Preserve existing confirmations and resource IDs.
-- SSH: verify operator/no-target fallback, host-key prompt, credentials and terminal ready; guidance must never send a command or capture credentials.
-- MCP: test disabled operator state, client guide/config copy, actual grant refresh and approval explanation. Copying config is not a grant; guidance must never approve or apply a plan.
-- Switch accounts while a request is pending; verify the old receipt cannot advance the new guide. Check logout/reconnect and returning from external setup without an auto-opened overlay.
-- Test missing target/bundle/CSS, a modal or native picker opening during a spotlight, locale/theme changes, 320px/mobile, keyboard, 200% zoom and reduced motion. Ensure no stuck overlay, hidden validation error, double focus trap or lost draft.
-
-No compilation, project build, browser, screenshot, E2E or runtime acceptance check was performed by the agent. Visual layout, Driver behavior, provider-backed outcomes and packaging require the owner's verification.
-
-[Service Setup & Readiness](SERVICE-SETUP.md) describes the optional account checks and the owner acceptance checklist.
+No build, compile, unit/integration/browser/UI/screenshot/E2E test, push, merge or CI trigger was performed for this update. Only source/syntax/catalog/marker review and the final formatting pass are agent-side validation. The owner must build the existing assets and SSR/WASM targets and run the above UX/E2E acceptance before release.

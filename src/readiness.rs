@@ -32,6 +32,17 @@ impl Requirement {
             Self::OperatorMcp => "setup.mcp",
         }
     }
+    pub fn anchor(self) -> &'static str {
+        match self {
+            Self::WorkersAddress => "setup.workers-address",
+            Self::R2Storage => "setup.r2-storage",
+            Self::R2Grant => "setup.r2-grant",
+            Self::ZeroTrust => "setup.zero-trust",
+            Self::Domains => "setup.domains",
+            Self::OperatorSsh => "setup.ssh",
+            Self::OperatorMcp => "setup.mcp",
+        }
+    }
     pub fn manual(self) -> &'static str {
         match self {
             Self::WorkersAddress => "workers-endpoint",

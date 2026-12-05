@@ -183,6 +183,14 @@ pub fn DnsPage() -> impl IntoView {
             )
         },
     );
+    #[cfg(feature = "hydrate")]
+    {
+        let refresh_zones = window_event_listener(
+            leptos::ev::Custom::<web_sys::Event>::new("flarearc-zones-changed"),
+            move |_| zones.refetch(),
+        );
+        on_cleanup(move || refresh_zones.remove());
+    }
     crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
         .iter()
         .any(|v| v.status == "active")
@@ -382,7 +390,7 @@ pub fn DnsPage() -> impl IntoView {
             let r = match id {
                 Some(id) => {
                     guidance
-                        .capture_for(&c.account)
+                        .capture_action_for(&c.account)
                         .observe("dns.saved", dns_update(c, z, id, input), |_value| {
                             crate::onboarding::state::TaskState::Satisfied
                         })
@@ -390,7 +398,7 @@ pub fn DnsPage() -> impl IntoView {
                 }
                 None => {
                     guidance
-                        .capture_for(&c.account)
+                        .capture_action_for(&c.account)
                         .observe("dns.saved", dns_create(c, z, input), |_value| {
                             crate::onboarding::state::TaskState::Satisfied
                         })
@@ -478,16 +486,16 @@ pub fn DnsPage() -> impl IntoView {
                             <Field help="dns.proxy" label=t("dns.f_priority")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.priority.clone()) on:input=move |e| form.update(|f| f.priority = event_target_value(&e))/></Field>
                             <Field label=t("dns.f_weight")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.srv_weight.clone()) on:input=move |e| form.update(|f| f.srv_weight = event_target_value(&e))/></Field>
                             <Field label=t("dns.f_port")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.srv_port.clone()) on:input=move |e| form.update(|f| f.srv_port = event_target_value(&e))/></Field>
-                            <Field label=t("dns.f_target")><input class="input" prop:value=move || form.with(|f| f.srv_target.clone()) on:input=move |e| form.update(|f| f.srv_target = event_target_value(&e))/></Field>
+                            <Field tour="dns.content" label=t("dns.f_target")><input class="input" prop:value=move || form.with(|f| f.srv_target.clone()) on:input=move |e| form.update(|f| f.srv_target = event_target_value(&e))/></Field>
                         }.into_any(),
                         "CAA" => view! {
                             <Field label=t("dns.f_flags")><input class="input" inputmode="numeric" prop:value=move || form.with(|f| f.caa_flags.clone()) on:input=move |e| form.update(|f| f.caa_flags = event_target_value(&e))/></Field>
                             <Field label=t("dns.f_tag")><select class="select" prop:value=move || form.with(|f| f.caa_tag.clone()) on:change=move |e| form.update(|f| f.caa_tag = event_target_value(&e))>
                                 {["issue", "issuewild", "iodef"].into_iter().map(|t| view! { <option value=t selected=move || form.with(|f| f.caa_tag == t)>{t}</option> }).collect_view()}</select></Field>
-                            <Field label=t("dns.f_value") class="span-2"><input class="input" placeholder="letsencrypt.org" prop:value=move || form.with(|f| f.caa_value.clone()) on:input=move |e| form.update(|f| f.caa_value = event_target_value(&e))/></Field>
+                            <Field tour="dns.content" label=t("dns.f_value") class="span-2"><input class="input" placeholder="letsencrypt.org" prop:value=move || form.with(|f| f.caa_value.clone()) on:input=move |e| form.update(|f| f.caa_value = event_target_value(&e))/></Field>
                         }.into_any(),
                         _ => { let ty = rt.clone(); let label = match ty.as_str() { "A" => "dns.f_ipv4", "AAAA" => "dns.f_ipv6", "CNAME" | "NS" => "dns.f_target", "MX" => "dns.f_mail", _ => "dns.f_content" }; let is_txt = ty == "TXT"; let is_mx = ty == "MX"; view! {
-                            <Field label=t(label) class="span-2">
+                            <Field tour="dns.content" label=t(label) class="span-2">
                                 {if is_txt { view! { <textarea class="textarea input--mono" rows="3" prop:value=move || form.with(|f| f.content.clone()) on:input=move |e| form.update(|f| f.content = event_target_value(&e))></textarea> }.into_any() }
                                 else { view! { <input class="input input--mono" prop:value=move || form.with(|f| f.content.clone()) on:input=move |e| form.update(|f| f.content = event_target_value(&e)) autocomplete="off"/> }.into_any() }}
                             </Field>

@@ -86,6 +86,29 @@ pub fn provide() {
     });
 }
 impl ReadinessCtx {
+    pub fn setup_guide(self, id: Requirement) -> Option<&'static super::registry::GuideDef> {
+        let observation = self.entry(id).value;
+        let guide = match (id, observation.status, observation.reason) {
+            (Requirement::R2Grant, _, Reason::GrantMissing) => "setup.r2-grant",
+            (Requirement::R2Storage, Status::Missing, Reason::StorageInactive) => {
+                "setup.r2-storage"
+            }
+            (Requirement::Domains, Status::Missing | Status::Pending, _) => "setup.domain",
+            (Requirement::ZeroTrust, Status::Missing, _) => "setup.zero-trust",
+            (Requirement::WorkersAddress, Status::Missing, _) => "workers.first-api",
+            _ => return None,
+        };
+        super::registry::guide(guide)
+    }
+    pub fn hint(self, id: Requirement) -> Option<serde_json::Value> {
+        let g = self.setup_guide(id)?;
+        if !g.id.starts_with("setup.") {
+            return None;
+        }
+        Some(
+            serde_json::json!({"guide":g.id,"anchor":id.anchor(),"title":ts(id.key()),"body":ts("onboarding.setup_needed"),"label":ts("onboarding.guide_setup")}),
+        )
+    }
     fn entry(self, id: Requirement) -> Entry {
         self.entries
             .with(|v| v.get(&id).copied().unwrap_or_default())
@@ -151,6 +174,18 @@ impl ReadinessCtx {
         let generation = self.guidance.generation.get_untracked();
         let account = self.guidance.account.get_untracked();
         let request = app.ctx();
+        let proof = super::Receipt {
+            ctx: Some(self.guidance),
+            account: account.clone(),
+            generation,
+            token: self
+                .guidance
+                .run
+                .get_untracked()
+                .filter(|r| !r.paused)
+                .map(|r| (r.id, r.epoch)),
+            operation: true,
+        };
         let old = self.entry(id);
         self.entries.update(|v| {
             v.insert(
@@ -180,6 +215,25 @@ impl ReadinessCtx {
                 self.session_invalid.set(true);
             }
             self.store(id, value, old);
+            if let Some(key) = super::registry::event_key(id.anchor()) {
+                proof.set(
+                    key,
+                    match value.status {
+                        Status::Satisfied => super::state::TaskState::Satisfied,
+                        Status::PermissionRequired => super::state::TaskState::Permission,
+                        Status::OperatorRequired => super::state::TaskState::Operator,
+                        Status::Checking
+                        | Status::Pending
+                        | Status::Missing
+                        | Status::NotChecked => super::state::TaskState::Pending,
+                        _ => super::state::TaskState::Failed,
+                    },
+                );
+            }
+            #[cfg(feature = "hydrate")]
+            if id == Requirement::Domains && value.status == Status::Satisfied {
+                super::bridge::zones_changed();
+            }
         });
     }
 }
@@ -209,6 +263,27 @@ impl ReadinessReceipt {
         if old.value.status != Status::Checking && old.retry_at <= now() {
             self.ctx.store(id, value, old);
         }
+    }
+    pub async fn r2_buckets(
+        self,
+        future: impl std::future::Future<
+            Output = Result<Vec<crate::drive::BucketInfo>, crate::model::AppError>,
+        >,
+    ) -> Result<Vec<crate::drive::BucketInfo>, crate::model::AppError> {
+        let result = future.await;
+        let value = match &result {
+            Ok(_) => Observation::new(Status::Satisfied, Reason::ReadConfirmed),
+            Err(
+                crate::model::AppError::Forbidden(v)
+                | crate::model::AppError::Invalid(v)
+                | crate::model::AppError::Upstream(v),
+            ) if v.contains("(code 10042)") => {
+                Observation::new(Status::Missing, Reason::StorageInactive)
+            }
+            Err(error) => Observation::error(error),
+        };
+        self.set(Requirement::R2Storage, value);
+        result
     }
     pub async fn zones(
         self,
@@ -254,7 +329,7 @@ pub fn WorkspaceSetup() -> impl IntoView {
 /// An inline opt-in check, used only on a dependent service, never a route gate.
 #[component]
 pub fn RequirementCheck(requirement: Requirement) -> impl IntoView {
-    view! {<details class="fa-setup-inline"><summary>{move||ts(requirement.key())}<span class="muted">{t("setup.inspect")}</span></summary><RequirementRow requirement/></details>}
+    view! {<details class="fa-setup-inline"><summary data-tour=requirement.anchor()>{move||ts(requirement.key())}<span class="muted">{t("setup.inspect")}</span></summary><RequirementRow requirement/></details>}
 }
 #[component]
 fn RequirementRow(
@@ -267,15 +342,16 @@ fn RequirementRow(
     let app = use_ap();
     let id = requirement;
     view!{<Show when=move||!(hide_confirmed.get()&&ctx.entry(id).value.status==Status::Satisfied)>
-        <article class="fa-setup-row" aria-busy=move||(ctx.entry(id).value.status==Status::Checking).to_string()>
-            <div class="fa-setup-copy"><h3>{move||ts(id.key())}</h3><p role="status" aria-live="polite"><strong>{move||ts(ctx.entry(id).value.status.key())}</strong><span>{move||ts(ctx.entry(id).value.reason.key())}</span></p>
-            {move||ctx.entry(id).previous.filter(|_|ctx.entry(id).value.reason==Reason::RateLimited).map(|value|view!{<p class="hint">{t("setup.stale")}{ts(value.status.key())}</p>})}
+        <article class="fa-setup-row" data-tour=format!("{}.state",id.anchor()) data-guide-ready=move||(ctx.entry(id).value.status==Status::Satisfied).to_string() aria-busy=move||(ctx.entry(id).value.status==Status::Checking).to_string()>
+            <div class="fa-setup-copy"><h3>{move||ts(id.key())}</h3><p role="status" aria-live="polite"><strong>{move||ts(ctx.entry(id).value.status.key())}</strong></p>
+                {move||ctx.entry(id).previous.filter(|_|ctx.entry(id).value.reason==Reason::RateLimited).map(|v|view!{<p class="hint">{t("setup.stale")}{ts(v.status.key())}</p>})}
+                <details class="fa-setup-details"><summary>{t("onboarding.details")}</summary><p>{move||ts(ctx.entry(id).value.reason.key())}</p><ManualAction guide=id.manual()/></details>
             </div><div class="actions">
-                <button class="btn btn--secondary btn--sm" type="button" disabled=move||ctx.blocked(id) on:click=move |_|ctx.check(app,id)>{t("setup.check")}</button>
-                <Show when=move||ctx.entry(id).value.reason==Reason::GrantMissing><a class="btn btn--secondary btn--sm" href="/auth/login?access=r2" rel="external">{t("setup.authorize")}</a></Show>
+                {move||ctx.setup_guide(id).map(|guide|view!{<super::GuideLaunch guide label="onboarding.guide_setup"/>})}
+                <button data-tour=format!("{}.check",id.anchor()) class=move||if ctx.setup_guide(id).is_some(){"btn btn--ghost btn--sm"}else{"btn btn--secondary btn--sm"} type="button" disabled=move||ctx.blocked(id) on:click=move |_|ctx.check(app,id)>{t("setup.check")}</button>
+                <Show when=move||ctx.entry(id).value.reason==Reason::GrantMissing><a data-tour="setup.r2-grant.authorize" class="btn btn--ghost btn--sm" href="/auth/login?access=r2" rel="external">{t("setup.authorize")}</a></Show>
                 <Show when=move||ctx.entry(id).value.reason==Reason::SessionExpired><a class="btn btn--secondary btn--sm" href="/auth/login" rel="external">{t("setup.reconnect")}</a></Show>
-                <Show when=move||matches!(ctx.entry(id).value.reason,Reason::StorageInactive|Reason::NoVisibleZones|Reason::ZonePending)><a class="btn btn--secondary btn--sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">{t("setup.dashboard")}</a></Show>
-                <a class="btn btn--ghost btn--sm" href=id.route()>{t("setup.open")}</a><ManualAction guide=id.manual()/>
+                <Show when=move||matches!(ctx.entry(id).value.reason,Reason::StorageInactive|Reason::NoVisibleZones|Reason::ZonePending)||id==Requirement::ZeroTrust&&ctx.entry(id).value.status==Status::Missing><a data-tour=format!("{}.dashboard",id.anchor()) class="btn btn--ghost btn--sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">{t("setup.dashboard")}</a></Show>
             </div>
         </article></Show>}.into_any()
 }
