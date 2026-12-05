@@ -144,7 +144,7 @@ pub async fn pages_projects(g: &Guard) -> Result<Vec<DeployProject>, AppError> {
         .get_all(
             g.az(),
             &format!("/accounts/{}/pages/projects", g.account),
-            &[],
+            &[("per_page", "10".into())],
         )
         .await
         .map_err(|e| g.map(e))?;
