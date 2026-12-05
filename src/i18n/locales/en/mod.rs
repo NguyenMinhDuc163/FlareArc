@@ -8,13 +8,16 @@ mod databases;
 mod deploy;
 mod dns;
 mod drive;
+mod help;
 mod login;
 mod mail;
 mod mcp;
+mod onboarding;
 mod overview;
 mod remote_access;
 mod rules;
 mod settings;
+mod setup;
 mod srv_access;
 mod srv_checks;
 mod srv_core;
@@ -24,6 +27,7 @@ mod srv_remote;
 mod srv_tunnels;
 mod ssh;
 mod tunnels;
+mod workspace;
 
 use super::Entries;
 
@@ -33,8 +37,12 @@ pub const ALL: &[Entries] = &[
     databases::ENTRIES,
     login::ENTRIES,
     overview::ENTRIES,
+    onboarding::ENTRIES,
+    help::ENTRIES,
+    setup::ENTRIES,
     mcp::ENTRIES,
     tunnels::ENTRIES,
+    workspace::ENTRIES,
     access::ENTRIES,
     dns::ENTRIES,
     drive::ENTRIES,

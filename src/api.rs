@@ -30,6 +30,7 @@ pub async fn get_session() -> Result<SessionInfo, AppError> {
         csrf: a.entry.csrf.clone(),
         accounts: auth.accounts.clone(),
         scopes: auth.scopes.clone(),
+        scopes_known: auth.scopes_known,
         optional_scopes_granted: app
             .cfg
             .optional_scopes
@@ -1348,4 +1349,14 @@ pub async fn mail_metrics(
 ) -> Result<Vec<serde_json::Value>, AppError> {
     let g = guarded!(ctx);
     crate::server::ops::mail::metrics(&g, &zone, &kind, days).await
+}
+
+/// Explicit, read-only prerequisite inspection. Never creates resources or credentials.
+#[server(input = Json)]
+pub async fn workspace_requirement(
+    ctx: Ctx,
+    requirement: crate::readiness::Requirement,
+) -> Result<crate::readiness::Observation, AppError> {
+    let g = guarded!(ctx);
+    Ok(crate::server::readiness::inspect(&g, requirement).await)
 }

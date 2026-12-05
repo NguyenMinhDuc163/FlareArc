@@ -64,6 +64,12 @@ pub struct BucketInfo {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DriveCapabilities {
+    #[serde(default)]
+    pub cors_verified: Option<bool>,
+    #[serde(default)]
+    pub app_origin: String,
+    #[serde(default)]
+    pub token_grant: crate::readiness::Observation,
     pub can_read: bool,
     pub can_write: bool,
     pub can_provision_credentials: bool,

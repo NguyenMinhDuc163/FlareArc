@@ -32,6 +32,12 @@ pub async fn list_zones(g: &Guard) -> Result<Vec<ZoneInfo>, AppError> {
     if let Some(z) = g.authed.entry.cached_zones(&g.account, now) {
         return Ok(z);
     }
+    refresh_zones(g).await
+}
+
+/// Explicit user refresh bypasses the short page-read cache and updates it.
+pub async fn refresh_zones(g: &Guard) -> Result<Vec<ZoneInfo>, AppError> {
+    let now = std::time::Instant::now();
     let rows = g
         .app
         .cf

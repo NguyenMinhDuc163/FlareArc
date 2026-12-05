@@ -26,7 +26,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <meta http-equiv="Content-Security-Policy" content=csp/>
                 <meta name="theme-color" content="#18191b"/>
                 <meta name="color-scheme" content="dark light"/>
-                <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+                <link rel="icon" href=crate::assets::versioned("/favicon.svg") type="image/svg+xml" sizes="any"/>
                 <meta name="asset-ver" content=crate::assets::asset_ver()/>
                 <link rel="stylesheet" href=crate::assets::versioned("/app.css")/>
                 <link rel="stylesheet" href=crate::assets::versioned("/vendor/xterm.css")/>
@@ -139,6 +139,9 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
         on.remove();
     });
 
+    crate::onboarding::provide(app.account, app.accounts.len());
+    crate::onboarding::readiness::provide();
+
     let csrf = app.csrf.clone();
     let accounts = app.accounts.clone();
     let account = app.account;
@@ -151,7 +154,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                 <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
                 <div class="acct">
                     <label class="sr-only" for="acct-select">{t("app.cloudflare_account")}</label>
-                    <select id="acct-select" class="select" prop:value=move || account.get() on:change=move |e| { let v = event_target_value(&e); local_set("flarearc.account", &v); account.set(v); }>
+                    <select id="acct-select" data-tour="shell.account" class="select" prop:value=move || account.get() on:change=move |e| { let v = event_target_value(&e); local_set("flarearc.account", &v); account.set(v); }>
                         {accounts.into_iter().map(|a| { let id = a.id.clone(); let sel = id.clone(); view! { <option value=id selected=move || account.get() == sel>{a.name}</option> } }).collect_view()}
                     </select>
                 </div>
@@ -177,7 +180,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <div class="nav__label">{t("nav.account")}</div>
                     <A href="/settings"><Icon name="settings"/>{t("nav.settings")}</A>
                 </nav>
-                <div class="rail__foot">
+                <div class="rail__foot"><crate::onboarding::HelpLauncher/>
                     <span class="rail__version">{crate::version::label()}</span>
                     <div class="rail__foot-row">
                         <button class="btn btn--ghost" type="button" aria-label=t("app.theme_toggle") on:click=move |_| {
@@ -200,7 +203,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                 <div class="topbar">
                     <button class="btn btn--icon" aria-label=t("app.open_menu") aria-expanded=move || menu.get().to_string() on:click=move |_| menu.update(|m| *m = !*m)><Icon name="menu"/></button>
                     <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
-                    <span style="width:36px"></span>
+                    <crate::onboarding::HelpLauncher/>
                 </div>
                 <main id="main" class="page" tabindex="-1">
                     <Outlet/>
@@ -208,5 +211,6 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
             </div>
         </div>
         <Toasts/>
+        <crate::onboarding::GuidanceRoot/>
     }
 }

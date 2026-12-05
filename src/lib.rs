@@ -16,7 +16,9 @@ pub mod drive;
 pub mod i18n;
 pub mod logic;
 pub mod model;
+pub mod onboarding;
 pub mod pages;
+pub mod readiness;
 pub mod util;
 pub mod version;
 

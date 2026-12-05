@@ -46,3 +46,7 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /docs/reports/
+
+# Owner-generated onboarding renderer and Driver stylesheet
+/public/js/onboarding.js*
+/public/js/onboarding.css*

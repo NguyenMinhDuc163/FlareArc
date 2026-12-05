@@ -10,6 +10,10 @@ use leptos::prelude::*;
 
 pub fn icon_paths(name: &str) -> &'static str {
     match name {
+        "book" => {
+            r#"<path d="M4 3h6a3 3 0 0 1 3 3v15a4 4 0 0 0-4-3H4z"/><path d="M20 3h-4a3 3 0 0 0-3 3v15a4 4 0 0 1 4-3h3z"/>"#
+        }
+        "arrow-left" => r#"<path d="m12 19-7-7 7-7"/><path d="M5 12h14"/>"#,
         "overview" => {
             r#"<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>"#
         }
@@ -147,15 +151,11 @@ pub fn Icon(name: &'static str, #[prop(optional)] small: bool) -> impl IntoView 
     view! { <svg class=if small { "icon icon--sm" } else { "icon" } viewBox="0 0 24 24" aria-hidden="true" inner_html=icon_paths(name)></svg> }
 }
 
-/// The FlareArc mark: an open arc with one lit point.
+/// Shared brand mark. The favicon is the canonical SVG so every surface stays consistent.
 #[component]
 pub fn Mark() -> impl IntoView {
     view! {
-        <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M4.5 24A12 12 0 0 1 24 6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M9 26.5A12 12 0 0 0 26.5 9.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".38"/>
-            <circle cx="24.6" cy="7.4" r="3.1" fill="var(--accent)"/>
-        </svg>
+        <img class="mark" src=crate::assets::versioned("/favicon.svg") width="36" height="36" alt="" aria-hidden="true" draggable="false"/>
     }
 }
 
@@ -171,7 +171,7 @@ pub fn PageHead(
                 <h1>{move || title.get()}</h1>
                 <p>{move || sub.get()}</p>
             </div>
-            {children.map(|c| view! { <div class="actions">{c()}</div> })}
+            <div class="actions">{children.map(|c|c())}<crate::onboarding::ManualAction/><crate::onboarding::GuideButton/></div>
         </header>
     }
 }
@@ -207,7 +207,7 @@ pub fn EmptyState(
             <div class="icon-box"><Icon name=icon/></div>
             <h3>{move || title.get()}</h3>
             <p>{move || body.get()}</p>
-            {children.map(|c| view! { <div class="actions">{c()}</div> })}
+            <div class="actions">{children.map(|c|c())}<crate::onboarding::GuideButton/></div>
         </div>
     }
 }
@@ -218,6 +218,7 @@ pub fn EmptyState(
 pub fn ErrorState(
     err: AppError,
     #[prop(optional)] on_retry: Option<Callback<()>>,
+    #[prop(optional)] manual: &'static str,
 ) -> impl IntoView {
     let access_not_enabled = matches!(&err, AppError::Forbidden(message) if message.contains("access.api.error.not_enabled"));
     let (icon, title_key) = match &err {
@@ -237,6 +238,7 @@ pub fn ErrorState(
             <div class="actions">
                 {on_retry.map(|r| view! { <button type="button" class="btn btn--secondary" on:click=move |_| r.run(())><Icon name="refresh" small=true/>{t("common.try_again")}</button> })}
                 {forbidden.then(|| view! { <a class="btn btn--ghost" href="/settings">{t("common.open_settings")}</a> })}
+                <crate::onboarding::ManualAction guide=manual recovery=true/>
                 {access_not_enabled.then(|| view! { <a class="btn btn--ghost" href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">{t("err.open_access_dashboard")}</a> })}
             </div>
         </div>
@@ -287,6 +289,7 @@ pub fn Drawer(
     let panel = NodeRef::<leptos::html::Div>::new();
     Effect::new(move |_| {
         if open.get() {
+            crate::onboarding::bridge::close_help();
             #[cfg(feature = "hydrate")]
             if let Some(el) = panel.get() {
                 use wasm_bindgen::JsCast;
@@ -331,6 +334,11 @@ pub fn Confirm(
     on_confirm: Callback<()>,
     children: ChildrenFn,
 ) -> impl IntoView {
+    Effect::new(move |_| {
+        if open.get() {
+            crate::onboarding::bridge::close_help();
+        }
+    });
     let esc = window_event_listener(leptos::ev::keydown, move |e| {
         if open.get_untracked() && e.key() == "Escape" {
             open.set(false);
@@ -360,11 +368,14 @@ pub fn Field(
     #[prop(into)] label: Signal<String>,
     #[prop(optional, into)] hint: Option<Signal<String>>,
     #[prop(optional)] class: &'static str,
+    #[prop(optional)] tour: &'static str,
+    #[prop(optional)] help: &'static str,
     children: Children,
 ) -> impl IntoView {
+    let topic = if help.is_empty() { tour } else { help };
     view! {
-        <div class=format!("field {class}")>
-            <span class="label">{move || label.get()}</span>
+        <div class=format!("field {class}") data-tour=(!tour.is_empty()).then_some(tour)>
+            <div class="fa-field-label"><span class="label">{move || label.get()}</span><crate::onboarding::HelpTrigger topic=topic/></div>
             {children()}
             {hint.map(|h| view! { <span class="hint">{move || h.get()}</span> })}
         </div>
@@ -426,12 +437,26 @@ pub fn ZonePicker(
     zone: RwSignal<String>,
     zones: Resource<Result<Vec<ZoneInfo>, AppError>>,
 ) -> impl IntoView {
+    let tour = if use_context::<crate::onboarding::OnboardingCtx>().is_some() {
+        match leptos_router::hooks::use_location()
+            .pathname
+            .get_untracked()
+            .as_str()
+        {
+            "/dns" => "dns.zone",
+            "/rules" => "rules.zone",
+            "/mail" => "mail.zone",
+            _ => "zone.picker",
+        }
+    } else {
+        "zone.picker"
+    };
     view! {
         <Suspense fallback=|| view! { <span class="skeleton" style="width:200px;height:40px"></span> }>
             {move || zones.get().map(|r| match r {
                 Ok(list) if list.is_empty() => view! { <span class="muted">{t("zone.none")}</span> }.into_any(),
                 Ok(list) => view! {
-                    <select class="select" aria-label=t("zone.label") prop:value=move || zone.get() on:change=move |e| zone.set(event_target_value(&e))>
+                    <select data-tour=tour class="select" aria-label=t("zone.label") prop:value=move || zone.get() on:change=move |e| zone.set(event_target_value(&e))>
                         {list.into_iter().map(|z| { let id = z.id.clone(); let sel = id.clone(); view! { <option value=id selected=move || zone.get() == sel>{z.name}</option> } }).collect_view()}
                     </select>
                 }.into_any(),
@@ -622,7 +647,7 @@ pub fn PreflightView(result: Preflight) -> impl IntoView {
                     <li><Badge tone=tone text=t(key)/><div><b>{srv(&c.label)}</b><span>{srv(&c.detail)}</span></div></li>
                 }}).collect_view())}
             </ul>
-            <p class="muted" style="font-size:13px">{t("preflight.snapshot")}</p>
+            <p class="muted" style="font-size:13px">{t("preflight.snapshot")}</p><crate::onboarding::ManualAction recovery=true/>
         </div>
     }
 }

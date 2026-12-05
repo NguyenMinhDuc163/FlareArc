@@ -69,12 +69,12 @@ pub const ENTRIES: Entries = &[
     ("mail.routing.filter_all", "Tất cả"),
     ("mail.routing.filter_active", "Đang hoạt động"),
     ("mail.routing.filter_disabled", "Đã tắt"),
-    ("mail.routing.filter_managed", "Managed by Wrangler"),
+    ("mail.routing.filter_managed", "Do Wrangler quản lý"),
 
     // ---- Routing — rule list ----
     ("mail.routing.rule_active", "Đang hoạt động"),
     ("mail.routing.rule_disabled", "Đã tắt"),
-    ("mail.routing.rule_managed", "Managed by Wrangler"),
+    ("mail.routing.rule_managed", "Do Wrangler quản lý"),
     ("mail.routing.rule_advanced", "Quy tắc nâng cao · chỉ đọc"),
     ("mail.routing.empty", "Không có địa chỉ định tuyến nào khớp với bộ lọc này."),
     ("mail.routing.action_summary", "{action} → {target}"),
@@ -104,7 +104,7 @@ pub const ENTRIES: Entries = &[
     ("mail.rule.worker_ph", "Chọn Worker"),
     ("mail.rule.aria_action", "Hành động định tuyến"),
     ("mail.rule.aria_forward", "Hộp thư đích chuyển tiếp"),
-    ("mail.rule.aria_worker", "Email Worker"),
+    ("mail.rule.aria_worker", "Worker email"),
     ("mail.rule.btn_save", "Lưu hành động"),
 
     // ---- Destination remove (MailDestinationRemove) ----
@@ -286,7 +286,7 @@ pub const ENTRIES: Entries = &[
     ("mail.guide.h2", "Đoạn mã kết nối"),
     ("mail.guide.p", "Giữ token trong trình quản lý bí mật phía server. Không dán vào JavaScript trình duyệt, kho lưu trữ công khai hay ứng dụng di động."),
     ("mail.guide.h3_smtp", "Biến môi trường SMTP"),
-    ("mail.guide.h3_rest", "REST request"),
+    ("mail.guide.h3_rest", "Yêu cầu REST"),
     ("mail.guide.label_lang", "Ví dụ ứng dụng"),
     ("mail.guide.lang_node", "Node / TypeScript"),
     ("mail.guide.lang_python", "Python"),
@@ -300,7 +300,7 @@ pub const ENTRIES: Entries = &[
     ("mail.guide.preset_grafana_label", "Grafana / Nextcloud"),
     ("mail.guide.preset_grafana_value", "SMTP \u{00b7} cổng 465 \u{00b7} mật khẩu từ bí mật phía server \u{00b7} bật xác minh chứng chỉ"),
     ("mail.guide.presets_note", "Tên biến môi trường khác nhau tuỳ ứng dụng. Ánh xạ các giá trị transport đã xác minh này trong cấu hình bí mật của ứng dụng đó; FlareArc không đăng nhập vào ứng dụng."),
-    ("mail.guide.h3_worker", "Workers binding"),
+    ("mail.guide.h3_worker", "Liên kết Worker"),
     ("mail.guide.worker_note", "Binding chỉ dùng cho code chạy trên Cloudflare Workers. SMTP dùng TLS ngầm định trên cổng 465; không thay thế bằng cổng 587 hay tắt xác minh chứng chỉ."),
 
     // ---- Settings — DNS ----
@@ -383,7 +383,7 @@ pub const ENTRIES: Entries = &[
     ("mail.limits.btn_pricing", "Chi tiết giá"),
 
     // ---- Activity (MailActivity) ----
-    ("mail.activity.kicker", "CLOUDFLARE ANALYTICS"),
+    ("mail.activity.kicker", "PHÂN TÍCH CLOUDFLARE"),
     ("mail.activity.h2", "Hoạt động thư"),
     ("mail.activity.p", "Sự kiện Cloudflare gần đây. Giao thư có thể còn trong hàng đợi; đây không phải hộp thư hay bản ghi thanh toán."),
     ("mail.activity.label_service", "Dịch vụ"),

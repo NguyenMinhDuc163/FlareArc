@@ -1,5 +1,7 @@
 <div align="center">
 
+[Manual setup (English)](docs/MANUAL-SETUP.md) · [Thiết lập thủ công](docs/MANUAL-SETUP.vi.md)
+
 # FlareArc
 
 **Connect. Control. Simplify.**
@@ -39,7 +41,7 @@ Names below match the current navigation. The [feature guide](docs/FEATURES.md) 
 | **Databases** | Manage D1 data/schema, run SQL, import/export SQL and CSV, inspect relationships, use Time Travel, back up to R2 and deploy backend API Gateways. | D1 has no TCP connection string; Gateway keys belong in trusted backends. |
 | **Mail** | Manage Email Routing destinations/rules/catch-all, Email Sending domains/DNS, composer, suppressions, credentials and activity. | This is email infrastructure management, not a mailbox/inbox. Sending depends on account eligibility. |
 | **Tunnels** | Create/manage tunnels and connectors, install cloudflared, edit published ingress, manage private routes/VNETs and diagnose connectivity. | Local-config tunnel ingress remains read-only remotely. |
-| **Publish** | Quick Deploy a local origin with zone detection, permission preflight and optional Access protection. | Completed resources are retained after partial failure; no automatic rollback. |
+| **Quick Connect** | Quick Deploy a local origin with zone detection, permission preflight and optional Access protection. | Completed resources are retained after partial failure; no automatic rollback. |
 | **Remote Access** | Preview/configure browser and native RDP/SSH/VNC, inspect existing devices, generate client instructions and remove managed configuration safely. | Browser RDP needs Cloudflare infrastructure/private-network setup and additional permissions. |
 | **Applications / Policies** | Manage Access applications and reusable access policies. | Broad access/bypass choices require review; unsupported application types use Dashboard. |
 | **DNS / Rules** | Edit/filter DNS, import/export FlareArc DNS JSON, and manage Single Redirect rules with previews/order controls. | Changes affect the selected account and zone. |
@@ -51,7 +53,7 @@ Names below match the current navigation. The [feature guide](docs/FEATURES.md) 
 
 | Your task | Start here |
 | --- | --- |
-| Publish a service running on your own machine | **Publish** or **Tunnels** |
+| Publish a service running on your own machine | **Quick Connect** or **Tunnels** |
 | Deploy a website from Git | **Pages** |
 | Write an API, webhook or scheduled function | **Workers** → [Workers Studio guide](docs/WORKERS-STUDIO.md) |
 | Store files or connect an S3-compatible application | **R2 Cloud** |
@@ -134,7 +136,7 @@ The Workers HTTP Playground sends browser requests directly to verified Worker e
 
 The operator of a FlareArc instance can access credentials within an active OAuth grant. Self-host when that trust is required. Never put OAuth secrets, SSH private keys or integration credentials in issues or commits.
 
-MCP is disabled by default. Set `MCP_ENABLED=true`, restart, then use **MCP Server → Integrations** for the endpoint and client-specific instructions. Tool coverage currently focuses on networking, Access, DNS, redirects, Publish and Remote Access. The web UI's module list is not an MCP capability list.
+MCP is disabled by default. Set `MCP_ENABLED=true`, restart, then use **MCP Server → Integrations** for the endpoint and client-specific instructions. Tool coverage currently focuses on networking, Access, DNS, redirects, Quick Connect and Remote Access. The web UI's module list is not an MCP capability list.
 
 ## Build, version and releases
 
@@ -184,3 +186,5 @@ Report a problem with the affected module, reproduction steps, displayed error, 
 ## License
 
 [MIT](LICENSE).
+
+[Service Setup & Readiness](docs/SERVICE-SETUP.md) describes the optional account checks and the owner acceptance checklist.

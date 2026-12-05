@@ -1,10 +1,10 @@
 use crate::i18n::locales::Entries;
 
 pub const ENTRIES: Entries = &[
-    ("deploy.title", r##"Publish"##),
+    ("deploy.title", r##"Quick Connect"##),
     (
         "deploy.sub",
-        r##"Publish a service in one pass: tunnel, protection, route and DNS, in that order."##,
+        r##"Set up a Tunnel, Access, routes and DNS for remote access to your service."##,
     ),
     ("deploy.service", r##"Service name"##),
     ("deploy.tunnel", r##"Tunnel"##),
@@ -53,27 +53,27 @@ pub const ENTRIES: Entries = &[
         "deploy.replace_dns",
         r##"If the hostname already has a CNAME, replace it"##,
     ),
-    ("deploy.deploy", r##"Deploy"##),
+    ("deploy.deploy", r##"Set up connection"##),
     ("deploy.run_checks", r##"Run checks"##),
     ("deploy.plan", r##"What will happen"##),
     ("deploy.preflight_aria", r##"Preflight checks"##),
     ("deploy.result", r##"Result"##),
-    ("deploy.badge_ok", r##"Deployed"##),
+    ("deploy.badge_ok", r##"Connection configured"##),
     ("deploy.badge_stopped", r##"Stopped"##),
     ("deploy.open", r##"Open {host}"##),
     (
         "deploy.not_rolled_back",
-        r##"Nothing that already worked was rolled back and nothing that existed before was removed. Fix the failed step and press Deploy again; steps that already match are recognised."##,
+        r##"Nothing that already worked was rolled back and nothing that existed before was removed. Fix the failed step and press Set up connection again; steps that already match are recognised."##,
     ),
     (
         "deploy.no_connector",
         r##"This tunnel is new and has no connector yet. Open Tunnels, choose it and use the Install tab to run cloudflared."##,
     ),
     ("deploy.go_tunnels", r##"Go to Tunnels"##),
-    ("deploy.deployed", r##"Deployed"##),
+    ("deploy.deployed", r##"Connection configured"##),
     (
         "deploy.stopped_toast",
-        r##"Deploy stopped part way. See the steps below."##,
+        r##"Connection setup stopped part way. See the steps below."##,
     ),
     ("deploy.tag.create", r##"Create"##),
     ("deploy.tag.attach", r##"Attach"##),

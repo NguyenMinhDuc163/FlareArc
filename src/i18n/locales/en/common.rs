@@ -26,7 +26,7 @@ pub const ENTRIES: Entries = &[
     ("nav.connect", "Connect"),
     ("nav.tunnels", "Tunnels"),
     ("nav.deploy", "Pages"),
-    ("nav.quick_deploy", "Publish"),
+    ("nav.quick_deploy", "Quick Connect"),
     ("nav.ssh", "SSH"),
     ("nav.remote_access", "Remote Access"),
     ("nav.mcp", "MCP Server"),

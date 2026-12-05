@@ -3,7 +3,7 @@ use crate::i18n::locales::Entries;
 pub const ENTRIES: Entries = &[
     ("access.decision.allow", "Allow"),
     ("access.decision.deny", "Block"),
-    ("access.decision.non_identity", "Service Auth"),
+    ("access.decision.non_identity", "Xác thực dịch vụ"),
     ("access.decision.bypass", "Bypass"),
     ("access.dur.30m", "30 phút"),
     ("access.dur.1h", "1 giờ"),
@@ -23,7 +23,7 @@ pub const ENTRIES: Entries = &[
     ("access.kind.email", "Email"),
     ("access.kind.email_domain", "Tên miền email"),
     ("access.kind.group", "Nhóm Access"),
-    ("access.kind.service_token", "Service token"),
+    ("access.kind.service_token", "Token dịch vụ"),
     ("access.kind.any_service_token", "Mọi service token hợp lệ"),
     ("access.kind.ip", "Dải IP"),
     ("access.kind.country", "Quốc gia"),

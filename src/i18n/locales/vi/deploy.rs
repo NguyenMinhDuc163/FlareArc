@@ -1,10 +1,10 @@
 use crate::i18n::locales::Entries;
 
 pub const ENTRIES: Entries = &[
-    ("deploy.title", r##"Xuất bản"##),
+    ("deploy.title", r##"Kết nối nhanh"##),
     (
         "deploy.sub",
-        r##"Xuất bản dịch vụ trong một lượt: Tunnel, bảo vệ, route và DNS, theo đúng thứ tự đó."##,
+        r##"Thiết lập Tunnel, Access, route và DNS để truy cập dịch vụ từ xa."##,
     ),
     ("deploy.service", r##"Tên dịch vụ"##),
     ("deploy.tunnel", r##"Tunnel"##),
@@ -50,7 +50,7 @@ pub const ENTRIES: Entries = &[
         "deploy.replace_dns",
         r##"Nếu Hostname đã có bản ghi CNAME, hãy thay thế nó"##,
     ),
-    ("deploy.deploy", r##"Triển khai"##),
+    ("deploy.deploy", r##"Thiết lập kết nối"##),
     ("deploy.run_checks", r##"Chạy kiểm tra"##),
     ("deploy.plan", r##"Những gì sẽ diễn ra"##),
     (
@@ -58,22 +58,22 @@ pub const ENTRIES: Entries = &[
         r##"Kiểm tra trước khi triển khai"##,
     ),
     ("deploy.result", r##"Kết quả"##),
-    ("deploy.badge_ok", r##"Đã triển khai"##),
+    ("deploy.badge_ok", r##"Đã thiết lập kết nối"##),
     ("deploy.badge_stopped", r##"Đã dừng"##),
     ("deploy.open", r##"Mở {host}"##),
     (
         "deploy.not_rolled_back",
-        r##"Không có bước nào đã chạy được bị hoàn tác và không có gì đã tồn tại trước đó bị xóa. Hãy sửa bước bị lỗi rồi bấm Triển khai lại; các bước đã khớp sẽ được nhận diện."##,
+        r##"Không có bước nào đã chạy được bị hoàn tác và không có gì đã tồn tại trước đó bị xóa. Hãy sửa bước bị lỗi rồi bấm Thiết lập kết nối lại; các bước đã khớp sẽ được nhận diện."##,
     ),
     (
         "deploy.no_connector",
         r##"Tunnel này mới tạo và chưa có Connector. Mở Tunnel, chọn Tunnel đó và dùng tab Cài đặt để chạy cloudflared."##,
     ),
     ("deploy.go_tunnels", r##"Đến trang Tunnel"##),
-    ("deploy.deployed", r##"Đã triển khai"##),
+    ("deploy.deployed", r##"Đã thiết lập kết nối"##),
     (
         "deploy.stopped_toast",
-        r##"Triển khai dừng giữa chừng. Xem các bước bên dưới."##,
+        r##"Thiết lập kết nối dừng giữa chừng. Xem các bước bên dưới."##,
     ),
     ("deploy.tag.create", r##"Tạo"##),
     ("deploy.tag.attach", r##"Gắn"##),

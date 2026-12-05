@@ -1,5 +1,7 @@
 # FlareArc — cài đặt và cấu hình
 
+[Thiết lập trực tiếp trên Cloudflare](MANUAL-SETUP.vi.md) · [English](MANUAL-SETUP.md)
+
 **Connect. Control. Simplify.**
 
 FlareArc là workspace tự host để quản lý Cloudflare: networking/Zero Trust, Pages, Workers Studio, R2 Cloud, D1 Databases và Mail. Ứng dụng dùng Rust + Leptos SSR/WASM + Axum; không cần database ứng dụng, Redis hay Node server trong production.

@@ -9,34 +9,89 @@ use leptos_meta::Title;
 #[component]
 pub fn OverviewPage() -> impl IntoView {
     let app = use_app();
+    let readiness = use_context::<crate::onboarding::readiness::ReadinessCtx>();
+    let guidance = crate::onboarding::Tracker::new(StoredValue::new(app.clone()));
     let tunnels = Resource::new(
         {
             let a = app.clone();
             move || a.ctx()
         },
-        |c| list_tunnels(c),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("tunnels.exists", list_tunnels(c), |value| {
+                    crate::onboarding::confirmed(!value.is_empty())
+                })
+        },
     );
+    crate::guidance_snapshot!(guidance, tunnels, "tunnels.exists", |value| {
+        crate::onboarding::confirmed(!value.is_empty())
+    });
     let apps = Resource::new(
         {
             let a = app.clone();
             move || a.ctx()
         },
-        |c| list_apps(c),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("access.protected", list_apps(c), |value| {
+                    crate::onboarding::confirmed(value.iter().any(|v| !v.policies.is_empty()))
+                })
+        },
     );
+    crate::guidance_snapshot!(guidance, apps, "access.protected", |value| {
+        crate::onboarding::confirmed(value.iter().any(|v| !v.policies.is_empty()))
+    });
     let zones = Resource::new(
         {
             let a = app.clone();
             move || a.ctx()
         },
-        |c| list_zones(c),
+        move |c| {
+            let observation = readiness.map(|r| r.capture(&c.account));
+            guidance.capture_for(&c.account).observe(
+                "zones.available",
+                async move {
+                    match observation {
+                        Some(receipt) => receipt.zones(list_zones(c)).await,
+                        None => list_zones(c).await,
+                    }
+                },
+                |value| {
+                    if value.iter().any(|z| z.status == "active") {
+                        crate::onboarding::state::TaskState::Satisfied
+                    } else {
+                        crate::onboarding::state::TaskState::Domain
+                    }
+                },
+            )
+        },
     );
+    crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
+        .iter()
+        .any(|v| v.status == "active")
+    {
+        crate::onboarding::state::TaskState::Satisfied
+    } else {
+        crate::onboarding::state::TaskState::Domain
+    });
     let policies = Resource::new(
         {
             let a = app.clone();
             move || a.ctx()
         },
-        |c| list_policies(c),
+        move |c| {
+            guidance
+                .capture_for(&c.account)
+                .observe("policies.exists", list_policies(c), |value| {
+                    crate::onboarding::confirmed(!value.is_empty())
+                })
+        },
     );
+    crate::guidance_snapshot!(guidance, policies, "policies.exists", |value| {
+        crate::onboarding::confirmed(!value.is_empty())
+    });
     let refresh = move |_| {
         tunnels.refetch();
         apps.refetch();
@@ -58,6 +113,7 @@ pub fn OverviewPage() -> impl IntoView {
             <a class="btn btn--primary" href="/pages"><Icon name="rocket" small=true/>{t("overview.quick_deploy")}</a>
         </PageHead>
 
+        <crate::onboarding::GettingStarted/>
         <section class="panel" aria-label=t("overview.connection")>
             <div class="panel__body row between">
                 <div class="row">

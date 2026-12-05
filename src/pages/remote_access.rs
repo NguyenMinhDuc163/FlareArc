@@ -59,6 +59,7 @@ fn state_tone(s: RemoteConfigState) -> &'static str {
 #[component]
 pub fn RemoteAccessPage() -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
     let refresh = RwSignal::new(0u32);
     let screen = RwSignal::new("list".to_string());
     let devices = Resource::new(
@@ -72,16 +73,45 @@ pub fn RemoteAccessPage() -> impl IntoView {
         move || app.account().get(),
         move |_| {
             let c = app.ctx();
-            async move { list_zones(c).await }
+            async move {
+                guidance
+                    .capture_for(&c.account)
+                    .observe("zones.available", list_zones(c), |value| {
+                        if value.iter().any(|z| z.status == "active") {
+                            crate::onboarding::state::TaskState::Satisfied
+                        } else {
+                            crate::onboarding::state::TaskState::Domain
+                        }
+                    })
+                    .await
+            }
         },
     );
+    crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
+        .iter()
+        .any(|v| v.status == "active")
+    {
+        crate::onboarding::state::TaskState::Satisfied
+    } else {
+        crate::onboarding::state::TaskState::Domain
+    });
     let tunnels = Resource::new(
         move || app.account().get(),
         move |_| {
             let c = app.ctx();
-            async move { list_tunnels(c).await }
+            async move {
+                guidance
+                    .capture_for(&c.account)
+                    .observe("tunnels.exists", list_tunnels(c), |value| {
+                        crate::onboarding::confirmed(!value.is_empty())
+                    })
+                    .await
+            }
         },
     );
+    crate::guidance_snapshot!(guidance, tunnels, "tunnels.exists", |value| {
+        crate::onboarding::confirmed(!value.is_empty())
+    });
     let name = RwSignal::new(String::new());
     let os = RwSignal::new(RemoteOs::Windows);
     let origin = RwSignal::new(String::new());
@@ -195,7 +225,13 @@ pub fn RemoteAccessPage() -> impl IntoView {
         busy.set(true);
         let c = app.ctx();
         leptos::task::spawn_local(async move {
-            match remote_deploy(c, p.input).await {
+            match guidance
+                .capture_for(&c.account)
+                .observe("remote.configured", remote_deploy(c, p.input), |value| {
+                    crate::onboarding::confirmed(value.ok)
+                })
+                .await
+            {
                 Ok(r) => {
                     if r.ok {
                         app.ok(&ts("remote.deployed"));
@@ -262,7 +298,7 @@ pub fn RemoteAccessPage() -> impl IntoView {
         <Title text=move||format!("{} | FlareArc",ts("remote.title"))/>
         <PageHead title=t("remote.title") sub=t("remote.sub")>
             <button class="btn btn--secondary" type="button" on:click=move |_|{refresh.update(|n|*n+=1)}><Icon name="refresh" small=true/>{t("common.refresh")}</button>
-            <button class="btn btn--primary" type="button" on:click=move |_|reset()><Icon name="plus" small=true/>{t("remote.add_device")}</button>
+            <button data-tour="remote.add" class="btn btn--primary" type="button" on:click=move |_|reset()><Icon name="plus" small=true/>{t("remote.add_device")}</button>
         </PageHead>
         <Show when=move||screen.get()=="list" fallback=move||view!{<AddDevice zones tunnels name os origin same emails zone tunnel new_tunnel duration methods gateway technical plan report busy preview deploy on_close=Callback::new(move |_|screen.set("list".into()))/>}>
             <div class="remote-toolbar panel"><div class="remote-search"><Icon name="search"/><input class="input" aria-label=t("remote.search") placeholder=move||ts("remote.search") prop:value=move||query.get() on:input=move|e|query.set(event_target_value(&e))/></div><button class="btn btn--secondary" type="button" on:click=move |_|{refresh.update(|n|*n+=1)}><Icon name="link" small=true/>{t("remote.import")}</button></div>
@@ -374,12 +410,12 @@ fn AddDevice(
     view! {<div class="remote-compose">
         <form class="panel panel__body remote-form" on:submit=move|e|e.prevent_default()>
             <div class="remote-form__intro"><button class="btn btn--icon" type="button" aria-label=t("common.back") on:click=move |_|on_close.run(())><Icon name="chevron-left"/></button><div><h2>{t("remote.form_title")}</h2><p>{t("remote.form_sub")}</p></div></div>
-            <div class="form-grid"><Field label=t("remote.device_name") hint=t("remote.device_name_hint")><input class="input" maxlength="64" autocomplete="off" prop:value=move||name.get() on:input=move|e|{name.set(event_target_value(&e));plan.set(None)}/></Field><Field label=t("remote.os_label")><select class="select" prop:value=move||crate::logic::remote_access::os_code(os.get()) on:change=move|e|{let v=event_target_value(&e);let next=match v.as_str(){"linux"=>RemoteOs::Linux,"macos"=>RemoteOs::Macos,_=>RemoteOs::Windows};os.set(next);methods.set(match next{RemoteOs::Windows=>vec!["rdp-browser".into()],RemoteOs::Linux=>vec!["ssh-browser".into()],RemoteOs::Macos=>vec!["ssh-native".into()],_=>vec![]});plan.set(None)}><option value="windows">{t("remote.os.windows")}</option><option value="linux">{t("remote.os.linux")}</option><option value="macos">{t("remote.os.macos")}</option></select></Field></div>
-            <section class="remote-block"><h3>{t("remote.methods_title")}</h3><p>{t("remote.methods_sub")}</p><div class="remote-choice-grid">{options.into_iter().map(|code|{let help=method_help(code);view!{<label class="remote-choice"><input type="checkbox" prop:checked=move||methods.get().iter().any(|m|m==code) on:change=move|e|toggle(code,event_target_checked(&e))/><span><b>{method_label(code)}</b><small>{help}</small></span></label>}}).collect_view()}</div></section>
-            <section class="remote-block"><h3>{t("remote.origin_title")}</h3><p>{t("remote.origin_sub")}</p><label class="check"><input type="checkbox" prop:checked=move||same.get() on:change=move|e|{same.set(event_target_checked(&e));plan.set(None)}/>{t("remote.same_machine")}</label><Show when=move||!same.get()><Field label=t("remote.origin_address") hint=Signal::derive(move||ts(match os.get(){RemoteOs::Windows=>"remote.origin_hint.windows",RemoteOs::Linux=>"remote.origin_hint.linux",RemoteOs::Macos=>"remote.origin_hint.macos",_=>"remote.origin_hint.other"}))><input class="input" autocomplete="off" spellcheck="false" prop:value=move||origin.get() on:input=move|e|{origin.set(event_target_value(&e));plan.set(None)}/></Field></Show></section>
-            <section class="remote-block"><h3>{t("remote.access_title")}</h3><p>{t("remote.access_sub")}</p><Field label=t("remote.allowed_emails") hint=t("remote.allowed_emails_hint")><textarea class="textarea" rows="3" prop:value=move||emails.get() on:input=move|e|{emails.set(event_target_value(&e));plan.set(None)}></textarea></Field></section>
-            <section class="remote-block"><button class="remote-disclosure" type="button" aria-expanded=move||technical.get().to_string() on:click=move |_|technical.update(|v|*v=!*v)><span>{t("remote.advanced")}</span><Icon name="chevron-right" small=true/></button><Show when=move||technical.get()><div class="form-grid remote-advanced"><Field label=t("common.zone")><Suspense>{move||zones.get().map(|r|match r{Ok(z)=>view!{<select class="select" prop:value=move||zone.get() on:change=move|e|{zone.set(event_target_value(&e));plan.set(None)}><option value="">{t("remote.choose_zone")}</option>{z.into_iter().filter(|z|z.status=="active").map(|z|view!{<option value=z.id>{z.name}</option>}).collect_view()}</select>}.into_any(),Err(e)=>view!{<span>{e.text()}</span>}.into_any()})}</Suspense></Field><Field label=t("remote.tunnel")><Suspense>{move||tunnels.get().map(|r|match r{Ok(rows)=>view!{<select class="select" prop:value=move||tunnel.get() on:change=move|e|{tunnel.set(event_target_value(&e));plan.set(None)}><option value="new">{t("remote.create_tunnel")}</option>{rows.into_iter().filter(|t|t.config_src=="cloudflare").map(|t|view!{<option value=t.id>{t.name}</option>}).collect_view()}</select>}.into_any(),Err(e)=>view!{<span>{e.text()}</span>}.into_any()})}</Suspense></Field><Show when=move||tunnel.get()=="new"><Field label=t("remote.tunnel_name")><input class="input" autocomplete="off" prop:value=move||new_tunnel.get() on:input=move|e|{new_tunnel.set(event_target_value(&e));plan.set(None)}/></Field></Show><Field label=t("remote.session_duration")><select class="select" prop:value=move||duration.get() on:change=move|e|{duration.set(event_target_value(&e));plan.set(None)}>{["1h","6h","12h","24h","168h"].into_iter().map(|v|view!{<option value=v>{v}</option>}).collect_view()}</select></Field><label class="check span-2"><input type="checkbox" prop:checked=move||gateway.get() on:change=move|e|{gateway.set(event_target_checked(&e));plan.set(None)}/><span><b>{t("remote.gateway_confirm")}</b><small>{t("remote.gateway_help")}</small></span></label></div></Show></section>
-            <div class="remote-form__actions"><button class="btn btn--secondary btn--xl" type="button" class:is-busy=move||busy.get() on:click=preview disabled=move||busy.get()>{t("remote.preview")}</button><button class="btn btn--primary btn--xl" type="button" class:is-busy=move||busy.get() on:click=deploy disabled=move||busy.get()||plan.get().is_none_or(|p|!p.can_deploy)><Icon name="rocket"/>{t("remote.deploy")}</button></div>
+            <div class="form-grid"><Field tour="remote.name" label=t("remote.device_name") hint=t("remote.device_name_hint")><input class="input" maxlength="64" autocomplete="off" prop:value=move||name.get() on:input=move|e|{name.set(event_target_value(&e));plan.set(None)}/></Field><Field help="remote.name" label=t("remote.os_label")><select class="select" prop:value=move||crate::logic::remote_access::os_code(os.get()) on:change=move|e|{let v=event_target_value(&e);let next=match v.as_str(){"linux"=>RemoteOs::Linux,"macos"=>RemoteOs::Macos,_=>RemoteOs::Windows};os.set(next);methods.set(match next{RemoteOs::Windows=>vec!["rdp-browser".into()],RemoteOs::Linux=>vec!["ssh-browser".into()],RemoteOs::Macos=>vec!["ssh-native".into()],_=>vec![]});plan.set(None)}><option value="windows">{t("remote.os.windows")}</option><option value="linux">{t("remote.os.linux")}</option><option value="macos">{t("remote.os.macos")}</option></select></Field></div>
+            <Show when=move||methods.get().iter().any(|m|m.ends_with("-browser"))><crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::ZeroTrust/></Show><section class="remote-block"><h3>{t("remote.methods_title")}</h3><p>{t("remote.methods_sub")}</p><div class="remote-choice-grid">{options.into_iter().map(|code|{let help=method_help(code);view!{<label class="remote-choice"><input type="checkbox" prop:checked=move||methods.get().iter().any(|m|m==code) on:change=move|e|toggle(code,event_target_checked(&e))/><span><b>{method_label(code)}</b><small>{help}</small></span></label>}}).collect_view()}</div></section>
+            <section class="remote-block"><h3>{t("remote.origin_title")}</h3><crate::onboarding::HelpTrigger topic="remote.origin"/><p>{t("remote.origin_sub")}</p><label class="check"><input type="checkbox" prop:checked=move||same.get() on:change=move|e|{same.set(event_target_checked(&e));plan.set(None)}/>{t("remote.same_machine")}</label><Show when=move||!same.get()><Field tour="remote.origin" label=t("remote.origin_address") hint=Signal::derive(move||ts(match os.get(){RemoteOs::Windows=>"remote.origin_hint.windows",RemoteOs::Linux=>"remote.origin_hint.linux",RemoteOs::Macos=>"remote.origin_hint.macos",_=>"remote.origin_hint.other"}))><input class="input" autocomplete="off" spellcheck="false" prop:value=move||origin.get() on:input=move|e|{origin.set(event_target_value(&e));plan.set(None)}/></Field></Show></section>
+            <section class="remote-block"><h3>{t("remote.access_title")}</h3><crate::onboarding::HelpTrigger topic="remote.name"/><p>{t("remote.access_sub")}</p><Field help="publish.access" label=t("remote.allowed_emails") hint=t("remote.allowed_emails_hint")><textarea class="textarea" rows="3" prop:value=move||emails.get() on:input=move|e|{emails.set(event_target_value(&e));plan.set(None)}></textarea></Field></section>
+            <section class="remote-block"><button class="remote-disclosure" type="button" aria-expanded=move||technical.get().to_string() on:click=move |_|technical.update(|v|*v=!*v)><span>{t("remote.advanced")}</span><Icon name="chevron-right" small=true/></button><Show when=move||technical.get()><div class="form-grid remote-advanced"><Field label=t("common.zone")><Suspense>{move||zones.get().map(|r|match r{Ok(z)=>view!{<select class="select" prop:value=move||zone.get() on:change=move|e|{zone.set(event_target_value(&e));plan.set(None)}><option value="">{t("remote.choose_zone")}</option>{z.into_iter().filter(|z|z.status=="active").map(|z|view!{<option value=z.id>{z.name}</option>}).collect_view()}</select>}.into_any(),Err(e)=>view!{<span>{e.text()}</span>}.into_any()})}</Suspense></Field><Field help="publish.tunnel" label=t("remote.tunnel")><Suspense>{move||tunnels.get().map(|r|match r{Ok(rows)=>view!{<select class="select" prop:value=move||tunnel.get() on:change=move|e|{tunnel.set(event_target_value(&e));plan.set(None)}><option value="new">{t("remote.create_tunnel")}</option>{rows.into_iter().filter(|t|t.config_src=="cloudflare").map(|t|view!{<option value=t.id>{t.name}</option>}).collect_view()}</select>}.into_any(),Err(e)=>view!{<span>{e.text()}</span>}.into_any()})}</Suspense></Field><Show when=move||tunnel.get()=="new"><Field label=t("remote.tunnel_name")><input class="input" autocomplete="off" prop:value=move||new_tunnel.get() on:input=move|e|{new_tunnel.set(event_target_value(&e));plan.set(None)}/></Field></Show><Field label=t("remote.session_duration")><select class="select" prop:value=move||duration.get() on:change=move|e|{duration.set(event_target_value(&e));plan.set(None)}>{["1h","6h","12h","24h","168h"].into_iter().map(|v|view!{<option value=v>{v}</option>}).collect_view()}</select></Field><label class="check span-2"><input type="checkbox" prop:checked=move||gateway.get() on:change=move|e|{gateway.set(event_target_checked(&e));plan.set(None)}/><span><b>{t("remote.gateway_confirm")}</b><small>{t("remote.gateway_help")}</small></span></label></div></Show></section>
+            <div class="remote-form__actions"><button data-tour="remote.preview" class="btn btn--secondary btn--xl" type="button" class:is-busy=move||busy.get() on:click=preview disabled=move||busy.get()>{t("remote.preview")}</button><button class="btn btn--primary btn--xl" type="button" class:is-busy=move||busy.get() on:click=deploy disabled=move||busy.get()||plan.get().is_none_or(|p|!p.can_deploy)><Icon name="rocket"/>{t("remote.deploy")}</button></div>
         </form>
         <aside class="remote-preview panel" aria-live="polite">{move||if let Some(r)=report.get(){view!{<ReportView report=r/>}.into_any()}else if let Some(p)=plan.get(){view!{<PlanView plan=p/>}.into_any()}else{view!{<div class="state"><div class="remote-orbit" aria-hidden="true"><span></span><span></span><span></span></div><h3>{t("remote.preview_empty_title")}</h3><p>{t("remote.preview_empty_body")}</p></div>}.into_any()}}</aside>
     </div>}
@@ -394,7 +430,7 @@ fn PlanView(mut plan: RemoteAccessPlan) -> impl IntoView {
         *risk = srv(risk);
     }
     let ready = plan.can_deploy;
-    view! {<div class="panel__head"><div><h2>{t("remote.plan_title")}</h2><p>{tx!("remote.plan_for",name=plan.input.name.clone())}</p></div><Badge tone=String::from(if ready{"ok"}else{"bad"}) text=Signal::derive(move||if ready{ts("remote.plan_ready")}else{ts("remote.plan_blocked")})/></div><div class="panel__body stack">{plan.resources.into_iter().map(|r|{let tone=String::from(match r.action{RemoteAction::Create=>"accent",RemoteAction::Reuse=>"ok",RemoteAction::Update=>"info",RemoteAction::Conflict=>"bad",_=>"warn"});let text=Signal::derive(move || ts(match r.action{RemoteAction::Create=>"remote.action.create",RemoteAction::Reuse=>"remote.action.reuse",RemoteAction::Update=>"remote.action.update",RemoteAction::Conflict=>"remote.action.conflict",RemoteAction::Skip=>"remote.action.skip",RemoteAction::Manual=>"remote.action.manual"}));view!{<div class="remote-plan-row"><Badge tone=tone text=text/><div><b>{r.label}</b><p>{r.detail}</p></div></div>}}).collect_view()}{plan.risks.into_iter().map(|risk|view!{<div class="inline-note inline-note--warn"><Icon name="alert"/><div>{risk}</div></div>}).collect_view()}<details><summary>{t("remote.technical_details")}</summary><dl class="kv"><dt>{t("remote.fingerprint")}</dt><dd class="mono">{plan.fingerprint}</dd><dt>{t("remote.tunnel")}</dt><dd>{plan.tunnel_name}</dd><dt>{t("common.zone")}</dt><dd>{plan.zone.name}</dd></dl></details></div>}
+    view! {<div data-tour="remote.preview" class="panel__head"><div><h2>{t("remote.plan_title")}</h2><p>{tx!("remote.plan_for",name=plan.input.name.clone())}</p></div><Badge tone=String::from(if ready{"ok"}else{"bad"}) text=Signal::derive(move||if ready{ts("remote.plan_ready")}else{ts("remote.plan_blocked")})/></div><div class="panel__body stack">{plan.resources.into_iter().map(|r|{let tone=String::from(match r.action{RemoteAction::Create=>"accent",RemoteAction::Reuse=>"ok",RemoteAction::Update=>"info",RemoteAction::Conflict=>"bad",_=>"warn"});let text=Signal::derive(move || ts(match r.action{RemoteAction::Create=>"remote.action.create",RemoteAction::Reuse=>"remote.action.reuse",RemoteAction::Update=>"remote.action.update",RemoteAction::Conflict=>"remote.action.conflict",RemoteAction::Skip=>"remote.action.skip",RemoteAction::Manual=>"remote.action.manual"}));view!{<div class="remote-plan-row"><Badge tone=tone text=text/><div><b>{r.label}</b><p>{r.detail}</p></div></div>}}).collect_view()}{plan.risks.into_iter().map(|risk|view!{<div class="inline-note inline-note--warn"><Icon name="alert"/><div>{risk}</div></div>}).collect_view()}<details><summary>{t("remote.technical_details")}</summary><dl class="kv"><dt>{t("remote.fingerprint")}</dt><dd class="mono">{plan.fingerprint}</dd><dt>{t("remote.tunnel")}</dt><dd>{plan.tunnel_name}</dd><dt>{t("common.zone")}</dt><dd>{plan.zone.name}</dd></dl></details></div>}
 }
 #[component]
 fn ReportView(mut report: RemoteAccessReport) -> impl IntoView {
@@ -407,5 +443,5 @@ fn ReportView(mut report: RemoteAccessReport) -> impl IntoView {
         }
     }
     let ok_report = report.ok;
-    view! {<div class="panel__head"><div><h2>{if ok_report{t("remote.report_done")}else{t("remote.report_stopped")}}</h2><p>{t("remote.report_sub")}</p></div><Badge tone=String::from(if ok_report{"ok"}else{"warn"}) text=Signal::derive(move||if ok_report{ts("remote.configured")}else{ts("remote.needs_action")})/></div><div class="panel__body"><ol class="step-list">{report.steps.into_iter().map(|s|{let ok=matches!(s.state,RemoteStepState::Created|RemoteStepState::Reused|RemoteStepState::Updated);view!{<li class:step--done=ok><span class="step__mark">{if ok{"✓"}else{"!"}}</span><div><b>{s.label}</b><p>{s.detail}</p></div></li>}}).collect_view()}</ol>{report.device.and_then(|d|d.methods.first().cloned()).map(|m|view!{<div class="inline-note"><Icon name="info"/><div>{m.detail}</div></div>})}</div>}
+    view! {<div data-tour="remote.instructions" class="panel__head"><div><h2>{if ok_report{t("remote.report_done")}else{t("remote.report_stopped")}}</h2><p>{t("remote.report_sub")}</p></div><Badge tone=String::from(if ok_report{"ok"}else{"warn"}) text=Signal::derive(move||if ok_report{ts("remote.configured")}else{ts("remote.needs_action")})/></div><div class="panel__body"><ol class="step-list">{report.steps.into_iter().map(|s|{let ok=matches!(s.state,RemoteStepState::Created|RemoteStepState::Reused|RemoteStepState::Updated);view!{<li class:step--done=ok><span class="step__mark">{if ok{"✓"}else{"!"}}</span><div><b>{s.label}</b><p>{s.detail}</p></div></li>}}).collect_view()}</ol>{report.device.and_then(|d|d.methods.first().cloned()).map(|m|view!{<div class="inline-note"><Icon name="info"/><div>{m.detail}</div></div>})}</div>}
 }
