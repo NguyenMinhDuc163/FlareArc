@@ -1,12 +1,13 @@
-//! Product release version shared by SSR and hydration, embedded from the CI image tag source.
-//! Changing runtime environment variables cannot relabel an already-built release.
-
-const BUILD_VERSION: &str = include_str!("../VERSION");
+//! Product version set explicitly by CI and shared by SSR and hydration.
+//! Runtime environment changes cannot relabel an already-built release.
 
 pub fn current() -> &'static str {
-    BUILD_VERSION.trim()
+    option_env!("FLAREARC_VERSION").unwrap_or("dev")
 }
 
 pub fn label() -> String {
-    format!("v{}", current())
+    match current() {
+        "dev" => "dev".into(),
+        version => format!("v{version}"),
+    }
 }

@@ -173,28 +173,24 @@ Compose map `3334:8080`. Mở cổng cho cả mạng, nên chỉ cho các máy t
 File `.github/workflows/ci.yml`:
 
 - Secrets cần có: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
-- Version image là `VERSION` trong khối `env:` của `ci.yml`. Mỗi lần ra bản mới, sửa tay số này, rồi sửa tag `image:` trong `docker-compose.yml` cho khớp, rồi push lên `main`.
-- Image được push với tag `<VERSION>`, `latest` và `sha-<commit>`.
+- Version là `FLAREARC_VERSION` trong khối `env:` đầu `ci.yml`. Anh sửa tay số này khi muốn đổi bản phát hành; không tự tăng và không cần sửa Compose đang dùng `latest`.
+- Image được push với đúng hai tag `<FLAREARC_VERSION>` và `latest`; UI dùng cùng version lúc biên dịch.
 - `CI_BUILD_ENABLED="true"` bật build/push Docker image; `"false"` bỏ qua.
-- `CI_TEST_ENABLED="true"` bật fmt, unit test và kiểm tra WASM; `"false"` bỏ qua.
+- `CI_TEST_ENABLED="true"` bật fmt, unit test và kiểm tra WASM; `"false"` bỏ qua. Test được bật mà thất bại sẽ chặn publish.
+- `CI_RELEASE_ENABLED="true"` bật đóng gói và đăng GitHub Release; `"false"` bỏ qua. Nếu bật cùng Docker, chỉ build SSR/WASM một lần.
 - Backend build với `lto = "off"`, `codegen-units = 16` để nhanh hơn. WASM giữ `opt-level = "z"`, LTO đầy đủ.
 - Chạy local trước khi push để khỏi fail CI: `cargo fmt --all -- --check`.
 
 ### GitHub Release
 
-File `.github/workflows/release.yml` tự chạy khi push tag dạng `v*`:
+Không còn workflow release riêng. Trong `.github/workflows/ci.yml`, đặt `FLAREARC_VERSION` bằng số anh muốn (ví dụ `1.0.1`) và đổi `CI_RELEASE_ENABLED` thành `"true"`, rồi push `main` hoặc chạy workflow tay. CI đăng release `v1.0.1` kèm archive Linux AMD64 và SHA-256 từ cùng artifact với Docker; không cần push tag thủ công. Release-only được hỗ trợ khi tắt `CI_BUILD_ENABLED`.
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-Workflow dùng tag làm version, build gói Linux AMD64, tạo checksum SHA-256 và đăng lên GitHub Releases. Tag có hậu tố như `v0.1.0-rc.1` được đánh dấu prerelease.
+Tag có sẵn ở commit khác sẽ bị từ chối, không tự tăng version hoặc chuyển tag. Nếu chạy lại cùng commit, release assets được cập nhật. Xem [BUILD.md](BUILD.md#ci-version-docker-và-github-release) để biết các tổ hợp switch.
 
 ## 6. Dùng cho dự án khác
 
-1. Copy `Dockerfile.ci`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `docker-compose.yml`, `.env.example`.
-2. Đổi `IMAGE`, `VERSION` trong `ci.yml` và `image:` trong compose.
+1. Copy `Dockerfile.ci`, `.github/workflows/ci.yml`, các script validate/publish release trong `scripts/`, `docker-compose.yml`, `.env.example`.
+2. Đổi `IMAGE`, `FLAREARC_VERSION` và các switch trong `ci.yml`; đổi tên repository image trong compose nếu cần.
 3. Đổi `LEPTOS_OUTPUT_NAME` cho đúng tên crate.
 4. Tạo OAuth client mới, redirect URL theo domain mới, điền `.env`.
 5. Tạo secrets Docker Hub trong repo mới.

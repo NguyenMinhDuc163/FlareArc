@@ -19,10 +19,12 @@ RUN rustup target add wasm32-unknown-unknown
 RUN cargo install cargo-leptos --locked
 RUN cargo install wasm-bindgen-cli --version 0.2.130 --locked
 WORKDIR /app
-COPY Cargo.toml Cargo.lock rust-toolchain.toml VERSION ./
+ARG FLAREARC_VERSION=dev
+ENV FLAREARC_VERSION=${FLAREARC_VERSION}
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY src ./src
 COPY --from=assets /build/public ./public
-RUN cargo leptos build --release
+RUN printf '%s\n' "$FLAREARC_VERSION" > /app/VERSION && cargo leptos build --release
 
 # ---- 3. Runtime: the binary and the site folder only. No toolchain, no Node, no secrets.
 FROM debian:bookworm-slim AS runtime
