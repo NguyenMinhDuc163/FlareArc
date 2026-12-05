@@ -59,6 +59,7 @@ test('CRUD | Workers: deploy Hello World, gọi endpoint, xem Code và xóa Work
   const name = resourceName();
   test.info().annotations.push({ type: 'resource', description: `Worker ${name}; nếu upload timeout cần kiểm tra provider trước khi retry.` });
   await openModule(page, '/workers');
+  await expect(page.getByLabel('Search Workers', { exact: true })).toBeVisible();
   test.skip(await page.getByRole('button', { name: 'Set up workers.dev', exact: true }).count() > 0,
     'BLOCKED: account chưa có workers.dev; test không tự đặt subdomain account.');
   let attempted = false;
