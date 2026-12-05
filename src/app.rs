@@ -14,7 +14,7 @@ const INIT_SCRIPT: &str = "(function(){try{var d=document.documentElement,t=loca
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     let nonce = leptos::nonce::use_nonce();
     let n = nonce.as_ref().map(|n| n.to_string()).unwrap_or_default();
-    let csp = format!("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'nonce-{n}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'");
+    let csp = format!("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'nonce-{n}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'");
     // The server picks the language once per request; the browser reads this same attribute before hydrating.
     let lang = initial_lang();
     view! {
@@ -62,6 +62,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/drive") view=pages::drive::DrivePage/>
                     <Route path=path!("/databases") view=pages::databases::DatabasesPage/>
                     <Route path=path!("/rules") view=pages::rules::RulesPage/>
+                    <Route path=path!("/workers") view=pages::workers::WorkersPage/>
                     <Route path=path!("/pages") view=pages::cloud_deploy::DeployPage/>
                     <Route path=path!("/publish") view=pages::deploy::QuickDeployPage/>
                     <Route path=path!("/deploy") view=pages::cloud_deploy::DeployPage/>
@@ -159,6 +160,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <div class="nav__label">{t("nav.connect")}</div>
                     <A href="/tunnels"><Icon name="tunnel"/>{t("nav.tunnels")}</A>
                     <A href="/pages"><Icon name="rocket"/>{t("nav.deploy")}</A>
+                    <A href="/workers"><Icon name="code"/>"Workers"</A>
                     <A href="/publish"><Icon name="activity"/>{t("nav.quick_deploy")}</A>
                     <A href="/ssh"><Icon name="terminal"/>{t("nav.ssh")}</A>
                     <A href="/remote-access"><Icon name="monitor"/>{t("nav.remote_access")}</A>

@@ -11,6 +11,7 @@ pub mod ops;
 pub mod routes;
 pub mod ssh;
 pub mod vault;
+pub mod workers;
 
 #[cfg(feature = "dev-fixture")]
 pub mod fixture;
@@ -36,6 +37,7 @@ pub struct Inner {
     /// In-flight Mail mutations keyed by session/account/action. No message content is stored.
     pub mail_mutations: std::sync::Mutex<std::collections::HashSet<String>>,
     pub mcp: mcp::McpState,
+    pub workers: workers::StudioState,
 }
 
 impl std::ops::Deref for AppState {
@@ -66,6 +68,7 @@ impl AppState {
             remote_mutations: std::sync::Mutex::new(std::collections::HashSet::new()),
             mail_mutations: std::sync::Mutex::new(std::collections::HashSet::new()),
             mcp: mcp::McpState::new(),
+            workers: workers::StudioState::default(),
         })))
     }
 }

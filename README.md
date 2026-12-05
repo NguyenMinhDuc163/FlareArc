@@ -55,6 +55,7 @@ FlareArc is an independent project and is not affiliated with Cloudflare.
 | **Web SSH** | Browser terminal for operator-approved destinations, or launch Cloudflare Browser SSH. |
 | **MCP Server** | Connect compatible AI agents with scoped grants and approval-based changes. |
 | **Drive** | Browse Cloudflare R2, upload directly with multipart progress, share files and create bucket-scoped S3 credentials. |
+| **Workers Studio** | Create JavaScript Workers, edit deployed modules, connect resources, manage versions/traffic, secrets, endpoints, cron, live tail and HTTP requests. [Setup and limitations](docs/WORKERS-STUDIO.md). |
 | **Databases** | Manage D1 data and schema, run SQL, inspect relationships, import/export, restore Time Travel, back up to R2 and deploy independent API Gateways. |
 
 ## How it works

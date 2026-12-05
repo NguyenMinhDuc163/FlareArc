@@ -10,6 +10,8 @@ pub struct Config {
     pub redirect_uri: String,
     pub scopes: Vec<String>,
     pub optional_scopes: Vec<String>,
+    /// Explicit optional subset for Studio; never implicitly requests token-provisioning scopes.
+    pub workers_scopes: Vec<String>,
     pub app_origin: String,
     pub cookie_secure: bool,
     pub idle_ttl: Duration,
@@ -145,6 +147,17 @@ impl Config {
             .split_whitespace()
             .map(str::to_string)
             .collect();
+        let workers_scopes: Vec<String> = var("CF_OAUTH_WORKERS_SCOPES")
+            .unwrap_or_default()
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        if workers_scopes
+            .iter()
+            .any(|scope| !optional_scopes.contains(scope) && !scopes.contains(scope))
+        {
+            return Err("CF_OAUTH_WORKERS_SCOPES must be a registered subset of CF_OAUTH_SCOPES/CF_OAUTH_OPTIONAL_SCOPES.".into());
+        }
         scopes.retain(|scope| !optional_scopes.contains(scope));
         if !scopes.iter().any(|s| s == "offline_access") {
             scopes.push("offline_access".into());
@@ -161,6 +174,7 @@ impl Config {
             redirect_uri,
             scopes,
             optional_scopes,
+            workers_scopes,
             app_origin,
             cookie_secure,
             idle_ttl: hours("SESSION_IDLE_HOURS", 24)?,

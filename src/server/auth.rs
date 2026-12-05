@@ -138,12 +138,18 @@ pub async fn login(
     let optional_return = match query.access.as_deref() {
         Some("r2") => Some("/drive"),
         Some("mail") => Some("/mail"),
+        Some("workers") => Some("/workers"),
         _ => None,
     };
     let request_optional = optional_return.is_some();
     let mut requested_scopes = app.cfg.scopes.clone();
     if request_optional {
-        for scope in &app.cfg.optional_scopes {
+        let additional = if query.access.as_deref() == Some("workers") {
+            &app.cfg.workers_scopes
+        } else {
+            &app.cfg.optional_scopes
+        };
+        for scope in additional {
             if !requested_scopes.contains(scope) {
                 requested_scopes.push(scope.clone());
             }
@@ -514,6 +520,7 @@ mod tests {
             redirect_uri: "https://m.example.com/auth/callback".into(),
             scopes: vec!["offline_access".into(), "account.read".into()],
             optional_scopes: vec!["account-api-tokens.write".into()],
+            workers_scopes: vec![],
             app_origin: "https://m.example.com".into(),
             cookie_secure: true,
             idle_ttl: Duration::from_secs(3600),
