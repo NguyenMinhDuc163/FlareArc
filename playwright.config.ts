@@ -14,7 +14,7 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  outputDir: 'test-results',
+  outputDir: process.env.E2E_RESULTS_DIR || 'test-results',
   reporter: [['list'], ['./e2e/report.ts'], ['html', { open: 'never' }]],
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:3334',

@@ -1,4 +1,4 @@
-import { test, expect, openModule, settled, field, zone, mutations, resourceName } from './support';
+import { test, expect, openModule, settled, field, zone, mutations, resourceName, resetFailures } from './support';
 
 test.beforeEach(async ({ authenticated }) => { void authenticated; });
 
@@ -38,6 +38,7 @@ test('CRUD | DNS: tạo TXT, đọc lại, sửa và xóa record thử', async (
     await expect(page.locator('tbody tr').filter({ hasText: name })).toContainText(`updated-${name}`);
   } finally {
     if (attempted) {
+      resetFailures(page);
       await page.goto('/dns');
       await expect(page.locator('html')).toHaveAttribute('data-hydrated', '1');
       await zone(page);
@@ -86,6 +87,7 @@ test('CRUD | Workers: deploy Hello World, gọi endpoint, xem Code và xóa Work
     await expect(page.locator('.ws-panel')).toContainText('Active deployment');
   } finally {
     if (attempted) {
+      resetFailures(page);
       await page.goto('/workers');
       await expect(page.getByLabel('Search Workers', { exact: true })).toBeVisible();
       await page.getByLabel('Search Workers', { exact: true }).fill(name);
@@ -131,12 +133,13 @@ test('CRUD | D1: tạo database thử, SQL ghi/đọc và xóa database', async 
     await page.locator('.d1-tabs').getByRole('button', { name: 'SQL', exact: true }).click();
     await query("CREATE TABLE e2e_items (id INTEGER PRIMARY KEY, value TEXT); INSERT INTO e2e_items VALUES (1, 'flarearc-e2e-created');", true);
     await query('SELECT value FROM e2e_items WHERE id = 1;', false);
-    await expect(page.locator('.d1-sql')).toContainText('flarearc-e2e-created');
+    await expect(page.locator('.d1-results')).toContainText('flarearc-e2e-created');
     await query("UPDATE e2e_items SET value = 'flarearc-e2e-updated' WHERE id = 1;", true);
     await query('SELECT value FROM e2e_items WHERE id = 1;', false);
-    await expect(page.locator('.d1-sql')).toContainText('flarearc-e2e-updated');
+    await expect(page.locator('.d1-results')).toContainText('flarearc-e2e-updated');
   } finally {
     if (attempted) {
+      resetFailures(page);
       await page.goto('/databases');
       await expect(page.locator('html')).toHaveAttribute('data-hydrated', '1');
       await settled(page);
@@ -161,7 +164,7 @@ test('CRUD | R2: upload, download đúng nội dung và xóa file thử', async 
   const name = resourceName() + '.txt';
   const payload = `FlareArc browser E2E ${name}\n`;
   test.info().annotations.push({ type: 'resource', description: `R2 object ${name}; managed bucket có thể giữ bản trong Trash.` });
-  await openModule(page, '/drive');
+  await openModule(page, '/drive', false);
   await page.getByRole('combobox', { name: 'Bucket', exact: true }).selectOption(process.env.E2E_R2_BUCKET!);
   await settled(page);
   let attempted = false;
@@ -181,8 +184,10 @@ test('CRUD | R2: upload, download đúng nội dung và xóa file thử', async 
     expect(Buffer.concat(chunks).toString()).toBe(payload);
   } finally {
     if (attempted) {
-      await page.goto('/drive');
+      resetFailures(page);
+      await page.goto('/settings');
       await expect(page.locator('html')).toHaveAttribute('data-hydrated', '1');
+      await openModule(page, '/drive', false);
       await page.getByRole('combobox', { name: 'Bucket', exact: true }).selectOption(process.env.E2E_R2_BUCKET!);
       await settled(page);
       if (await owned().count() === 1) {

@@ -43,6 +43,9 @@ Report tổng hợp được lưu local tại `docs/reports/E2E-REPORT.md` sau m
 | `E2E_R2_BUCKET` | Bucket thử đã có và được phép ghi/xóa object; cần credential/CORS sẵn sàng |
 | `E2E_BROWSER_EXECUTABLE` | Tùy chọn executable browser hỗ trợ Chromium/CDP cho bước login thủ công |
 | `E2E_LOGIN_PORT` | CDP loopback của browser login riêng, mặc định 9337; không public cổng này |
+| `E2E_LOGIN_ACCESS` | Cấp thêm quyền tùy chọn `r2`, `mail` hoặc `workers` khi cần |
+
+Runner dùng lại file phiên đã lưu. `npm run e2e:login` kiểm tra phiên hiện có trước và chỉ mở browser đăng nhập nếu phiên không còn dùng được. Khi đặt `E2E_LOGIN_ACCESS`, công cụ mở luồng cấp quyền tương ứng. Phiên có thể mất hiệu lực sau khi server khởi động lại, logout/revoke hoặc hết hạn; không lưu mật khẩu để tự vượt qua các bước đó.
 
 Không source `.env` production của ứng dụng vào runner. Bộ test không cần OAuth client secret hay Global API Key. Profile login, auth state, trace, screenshot và HTML report đều ở thư mục gitignore; chúng có thể chứa dữ liệu nhạy cảm, không tự đăng lên Git/CI artifacts.
 
@@ -53,20 +56,20 @@ Không source `.env` production của ứng dụng vào runner. Bộ test không
 | Login | Render, đổi ngôn ngữ, reload giữ lựa chọn; trang bảo vệ yêu cầu login | Google/Cloudflare login/consent cần người dùng cấp phiên ban đầu |
 | Overview | Mở navigation, tải summary và không có lỗi JS chưa xử lý | Tính đúng/sai của mọi metric/quota |
 | Settings | Account/version UI, version sidebar khớp Settings, theme và reload | Disconnect/revoke không chạy trong suite để không phá phiên của các ca khác |
-| Tunnels | Đọc danh sách, mở/hủy form tạo | Connector thực, ingress/private routes/VNET CRUD và origin connectivity |
+| Tunnels | Đọc danh sách, mở/hủy form; tạo tunnel riêng, xem các tab, đổi tên, reload, xóa | Connector thực, ingress/private routes/VNET CRUD và origin connectivity |
 | Pages | Đọc projects, mở Git import | Deploy repo, logs/retry/rollback/domain/variables/hooks cần project/repo thử riêng |
 | Workers | Đọc danh sách, chọn đủ 13 templates; CRUD tùy chọn deploy Hello World → HTTP health → Code/Deployments → delete | Save inactive version, promote/rollback/split, secret/binding changes, cron thực thi, tail events và custom domains cần các ca tích hợp riêng |
 | Publish | Mở form origin và các nút kiểm tra/deploy | Deploy tunnel/Access/DNS và gọi dịch vụ origin thật |
 | SSH | Mở màn hình/capability | Login và chạy lệnh trên máy SSH cần allowlist/host key/credential/mạng riêng |
 | Remote Access | Đọc inventory và mở/chọn phương thức trong wizard | Deploy device và đăng nhập thực qua RDP/SSH/VNC cần máy đích/client/network |
-| MCP Server | Sáu tab và dữ liệu UI | Client handshake, grant → plan → approve → apply/revoke cần client/grant thử riêng |
+| MCP Server | Sáu tab; OAuth browser consent → PKCE → initialize/tools metadata → refresh/revoke | Các bước sau consent bị chặn nếu consent lỗi; plan/approve/apply mutation chưa được chứng nhận |
 | R2 Cloud | Màn hình và bảy tab khi đủ capability; CRUD tùy chọn upload → download đúng byte → delete | CORS/onboarding chưa sẵn sàng làm ca BLOCKED; managed Trash có thể giữ bản đã xóa; multipart/share/credential rotation chưa kiểm tra đầy đủ |
 | Databases | Đọc danh sách, mở/hủy tạo; CRUD tùy chọn database riêng → SQL create/insert/select/update → delete database | Grid row editor, CSV/SQL import/export, Time Travel, R2 backup, Gateway và integration ngoài chưa được chứng nhận |
 | Applications | Đọc danh sách, mở/hủy form tạo | Runtime Access login và policy enforcement cần hostname/app thử |
-| Policies | Đọc danh sách, mở/hủy form tạo | Save/attach policy và kiểm tra Allow/Block thực tế |
+| Policies | Đọc danh sách, mở/hủy form; tạo Block policy riêng, đổi tên, reload, xóa | Attach policy và kiểm tra Allow/Block thực tế |
 | DNS | Đọc danh sách, mở/hủy form; CRUD tùy chọn TXT riêng → read → update → reload → delete | Import/export và DNS propagation bên ngoài |
 | Mail | Sáu tab và dữ liệu provider UI | Routing delivery, composer/send, SMTP/REST và credential lifecycle cần recipient/domain thử được chỉ định |
-| Rules | Đọc danh sách, mở/hủy form | Save/enable/order và HTTP redirect thật cần hostname/path thử |
+| Rules | Đọc danh sách, mở/hủy form; tạo redirect tắt riêng, sửa đích, reload, xóa | Enable/order và HTTP redirect thật cần hostname/path thử |
 
 PASS chỉ áp dụng cho assertions trong từng ca, không đồng nghĩa toàn bộ module đã được E2E. Không test quota cực hạn, tải lớn, mọi browser, mọi account role hoặc visual regression trong bộ cơ bản này.
 

@@ -317,7 +317,7 @@ fn DatabaseWorkspace(
                 <Show when=move || tab.get() == "backups"><Backups app=app database_id=database_id database=database/><div class="d1-view d1-import-standalone"><SqlImportPanel app=app database_id=database_id/><CsvImportPanel app=app database_id=database_id/><DriveBackupPanel app=app database_id=database_id/></div></Show>
                 <Show when=move || tab.get() == "usage"><Usage app=app database_id=database_id database=database/></Show>
                 <Show when=move || tab.get() == "api"><Connect app=app database_id=database_id schema=schema/></Show>
-                <Show when=move || tab.get() == "settings"><DatabaseSettings app=app database_id=database_id database=database refresh=refresh on_deleted=on_back/></Show>
+                <Show when=move || tab.get() == "settings"><DatabaseSettings app=app database_id=database_id database=database refresh=refresh on_deleted=Callback::new(move |_| { refresh.update(|value| *value += 1); on_back.run(()); })/></Show>
             </section>
         </div>
     }

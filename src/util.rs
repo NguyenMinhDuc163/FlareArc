@@ -147,11 +147,15 @@ where
     }
     busy.set(true);
     leptos::task::spawn_local(async move {
-        match fut.await {
+        let result = fut.await;
+        if busy.is_disposed() {
+            return;
+        }
+        busy.set(false);
+        match result {
             Ok(v) => on_ok(v),
             Err(e) => app.fail(&e),
         }
-        busy.set(false);
     });
 }
 

@@ -112,6 +112,7 @@ async fn upload_one(
     {
         Ok(value) => value,
         Err(error) => {
+            app.fail(&error);
             transfers.update(|items| {
                 if let Some(x) = items.iter_mut().find(|x| x.id == pending) {
                     x.state = "failed".into();
@@ -230,6 +231,7 @@ async fn upload_one(
         }
         Err(message) => {
             let _ = drive_abort_upload(app.ctx(), prepared.id.clone()).await;
+            app.fail(&AppError::Upstream(message.clone()));
             transfers.update(|items| {
                 if let Some(x) = items.iter_mut().find(|x| x.id == prepared.id) {
                     x.state = "failed".into();
@@ -444,7 +446,7 @@ pub fn DrivePage() -> impl IntoView {
         )
     };
     view! {
-      <PageHead title=t("drive.title") sub=t("drive.sub")><select class="select drive-bucket" aria-label=t("drive.bucket") prop:value=move||bucket.get() on:change=move|event|{let value=event_target_value(&event);local_set(&format!("flarearc.drive.bucket.{}",app.account().get_untracked()),&value);bucket.set(value);prefix.set(String::new())}>{move||buckets.get().and_then(Result::ok).unwrap_or_default().into_iter().map(|x|{let name=x.bucket.name;view!{<option value=name.clone()>{name.clone()}</option>}}).collect_view()}</select><button class="btn btn--secondary" on:click=move |_|create_open.set(true)><Icon name="plus"/>{t("drive.create")}</button></PageHead>
+      <PageHead title=t("drive.title") sub=t("drive.sub")><Suspense fallback=move||view!{<select class="select drive-bucket" aria-label=t("drive.bucket") disabled><option>{t("drive.loading")}</option></select>}>{move||buckets.get().map(|result|match result{Ok(list)=>view!{<select class="select drive-bucket" aria-label=t("drive.bucket") prop:value=move||bucket.get() on:change=move|event|{let value=event_target_value(&event);local_set(&format!("flarearc.drive.bucket.{}",app.account().get_untracked()),&value);bucket.set(value);prefix.set(String::new())}>{list.into_iter().map(|x|{let name=x.bucket.name;view!{<option value=name.clone()>{name.clone()}</option>}}).collect_view()}</select>}.into_any(),Err(error)=>view!{<ErrorState err=error on_retry=Callback::new(move |_|buckets.refetch())/>}.into_any()})}</Suspense><button class="btn btn--secondary" on:click=move |_|create_open.set(true)><Icon name="plus"/>{t("drive.create")}</button></PageHead>
       <div class="drive-shell">
         <nav class="drive-nav" aria-label=t("drive.title")>{[("all","folder","drive.all"),("recent","clock","drive.recent"),("starred","star","drive.starred"),("trash","trash","drive.trash"),("transfers","activity","drive.transfers"),("api","key","drive.api"),("storage","server","drive.storage")].into_iter().map(|(id,icon,key)|view!{<button class="drive-nav__item" data-active=move||(tab.get()==id).to_string() on:click=move |_|tab.set(id.into())><Icon name=icon/><span>{t(key)}</span></button>}).collect_view()}</nav>
         <section class="drive-workspace">

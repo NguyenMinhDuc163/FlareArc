@@ -7,13 +7,33 @@ import { setTimeout as delay } from 'node:timers/promises';
 const target = process.env.E2E_BASE_URL;
 if (!target) throw new Error('Set E2E_BASE_URL to the instance to test.');
 const origin = new URL(target).origin;
+const access = process.env.E2E_LOGIN_ACCESS || '';
+if (access && !['r2', 'mail', 'workers'].includes(access)) throw new Error('Invalid E2E_LOGIN_ACCESS.');
+const loginUrl = access ? `${origin}/auth/login?access=${access}` : `${origin}/login`;
 const output = resolve(process.env.E2E_AUTH_STATE || 'playwright/.auth/user.json');
+if (!access) {
+  let check;
+  try {
+    check = await chromium.launch({ headless: true });
+    const context = await check.newContext({ storageState: output });
+    const page = await context.newPage();
+    await page.goto(`${origin}/settings`, { timeout: 30_000 });
+    await page.locator('#acct-select').waitFor({ state: 'visible', timeout: 15_000 });
+    console.log('Saved FlareArc session is valid; reusing it.');
+    await check.close();
+    process.exit(0);
+  } catch {
+    console.log('No usable saved session; opening the dedicated login browser.');
+  } finally {
+    if (check) await check.close();
+  }
+}
 const profile = resolve('playwright/.auth/manual-profile');
 await mkdir(profile, { recursive: true, mode: 0o700 });
 const executablePath = process.env.E2E_BROWSER_EXECUTABLE || chromium.executablePath();
 const port = Number(process.env.E2E_LOGIN_PORT || '9337');
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid E2E_LOGIN_PORT.');
-const manual = spawn(executablePath, [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${port}`, `${origin}/login`], { stdio: 'ignore' });
+const manual = spawn(executablePath, [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${port}`, loginUrl], { stdio: 'ignore' });
 manual.on('error', error => { console.error(error.message); process.exitCode = 1; });
 console.log('Log in manually and leave this dedicated browser open until auth state has been saved.');
 let browser;

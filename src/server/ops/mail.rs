@@ -1335,8 +1335,46 @@ pub async fn revoke_mail_token(g: &Guard, id: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+async fn analytics(g: &Guard, body: &Value, limit: usize) -> Result<Value, AppError> {
+    let (_, bytes, _) = g
+        .app
+        .cf
+        .raw(g.az(), reqwest::Method::POST, "/graphql", Some(body), limit)
+        .await
+        .map_err(|error| g.map(error))?;
+    let value: Value = serde_json::from_slice(&bytes)
+        .map_err(|_| AppError::Upstream("Invalid Analytics response.".into()))?;
+    if let Some(errors) = value["errors"]
+        .as_array()
+        .filter(|errors| !errors.is_empty())
+    {
+        let permission_denied = errors
+            .iter()
+            .filter_map(|error| error["message"].as_str())
+            .any(|message| {
+                let message = message.to_ascii_lowercase();
+                [
+                    "authorization",
+                    "permission",
+                    "not authorized",
+                    "not authorised",
+                    "access denied",
+                    "not allowed",
+                    "does not have access",
+                ]
+                .iter()
+                .any(|hint| message.contains(hint))
+            });
+        return Err(if permission_denied {
+            AppError::Forbidden("Email Activity requires zone Analytics Read (analytics.read). Account Analytics Read alone does not grant access. Reconnect after enabling this scope on the OAuth client.".into())
+        } else {
+            AppError::Upstream("Cloudflare Analytics could not provide this email dataset. Check the selected domain, service and range.".into())
+        });
+    }
+    Ok(value)
+}
+
 pub async fn activity(g: &Guard, zone: &str, kind: &str, days: u8) -> Result<Vec<Value>, AppError> {
-    use secrecy::ExposeSecret;
     let z = g.zone(zone).await?;
     if !matches!(days, 1 | 7 | 30) || !matches!(kind, "sending" | "routing") {
         return Err(AppError::Invalid(
@@ -1367,46 +1405,8 @@ pub async fn activity(g: &Guard, zone: &str, kind: &str, days: u8) -> Result<Vec
     };
     let body =
         json!({"query":query,"variables":{"zoneTag":z.id,"start":fmt(start)?,"end":fmt(end)?}});
-    let response = g
-        .app
-        .http
-        .post(format!(
-            "{}/graphql",
-            g.app.cfg.api_base.trim_end_matches('/')
-        ))
-        .bearer_auth(g.az().token.expose_secret())
-        .json(&body)
-        .send()
-        .await
-        .map_err(|_| AppError::Upstream("Could not reach Cloudflare Analytics.".into()))?;
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        return Err(AppError::Unauthenticated);
-    }
-    if response.status() == reqwest::StatusCode::FORBIDDEN {
-        return Err(AppError::Forbidden(
-            "Analytics Read permission is required.".into(),
-        ));
-    }
-    if !response.status().is_success() {
-        return Err(AppError::Upstream(format!(
-            "Cloudflare Analytics returned HTTP {}.",
-            response.status().as_u16()
-        )));
-    }
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|_| AppError::Upstream("Incomplete Analytics response.".into()))?;
-    if bytes.len() > 1024 * 1024 {
-        return Err(AppError::Upstream(
-            "Analytics response exceeded the safe limit.".into(),
-        ));
-    }
-    let value: Value = serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Upstream("Invalid Analytics response.".into()))?;
-    if value["errors"].as_array().is_some_and(|a| !a.is_empty()) {
-        return Err(AppError::Upstream("Cloudflare Analytics could not provide this email dataset. Check Analytics Read permission and the selected domain.".into()));
-    }
+    let value = analytics(g, &body, 1024 * 1024).await?;
+
     let data = value
         .pointer(&format!("/data/viewer/zones/0/{dataset}"))
         .and_then(Value::as_array)
@@ -1419,7 +1419,6 @@ pub async fn activity(g: &Guard, zone: &str, kind: &str, days: u8) -> Result<Vec
 }
 
 pub async fn metrics(g: &Guard, zone: &str, kind: &str, days: u8) -> Result<Vec<Value>, AppError> {
-    use secrecy::ExposeSecret;
     let z = g.zone(zone).await?;
     if !matches!(days, 1 | 7 | 30) || !matches!(kind, "sending" | "routing") {
         return Err(AppError::Invalid(
@@ -1453,46 +1452,8 @@ pub async fn metrics(g: &Guard, zone: &str, kind: &str, days: u8) -> Result<Vec<
         "query": query,
         "variables": {"zoneTag": z.id, "start": format_time(start)?, "end": format_time(end)?}
     });
-    let response = g
-        .app
-        .http
-        .post(format!(
-            "{}/graphql",
-            g.app.cfg.api_base.trim_end_matches('/')
-        ))
-        .bearer_auth(g.az().token.expose_secret())
-        .json(&body)
-        .send()
-        .await
-        .map_err(|_| AppError::Upstream("Could not reach Cloudflare Analytics.".into()))?;
-    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        return Err(AppError::Unauthenticated);
-    }
-    if response.status() == reqwest::StatusCode::FORBIDDEN {
-        return Err(AppError::Forbidden(
-            "Analytics Read permission is required.".into(),
-        ));
-    }
-    if !response.status().is_success() {
-        return Err(AppError::Upstream(format!(
-            "Cloudflare Analytics returned HTTP {}.",
-            response.status().as_u16()
-        )));
-    }
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|_| AppError::Upstream("Incomplete Analytics response.".into()))?;
-    if bytes.len() > 512 * 1024 {
-        return Err(AppError::Upstream(
-            "Analytics response exceeded the safe limit.".into(),
-        ));
-    }
-    let value: Value = serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Upstream("Invalid Analytics response.".into()))?;
-    if value["errors"].as_array().is_some_and(|a| !a.is_empty()) {
-        return Err(AppError::Upstream("Cloudflare Analytics could not provide aggregate email metrics for this domain and range.".into()));
-    }
+    let value = analytics(g, &body, 512 * 1024).await?;
+
     value
         .pointer(&format!("/data/viewer/zones/0/{dataset}"))
         .and_then(Value::as_array)

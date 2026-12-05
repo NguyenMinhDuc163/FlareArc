@@ -26,7 +26,7 @@ export const test = base.extend<{ authenticated: void; observed: void }>({
   authenticated: async ({ page, context }, use) => {
     test.skip(!process.env.E2E_BASE_URL, 'BLOCKED: E2E_BASE_URL chưa được cấu hình.');
     await context.addCookies([{ name: 'flarearc_lang', value: 'en', url: new URL(process.env.E2E_BASE_URL!).origin }]);
-    await page.goto('/');
+    await page.goto('/settings');
     await expect.poll(async () => {
       if (/\/login(?:[?#]|$)/.test(page.url())) return 'login';
       return await page.locator('#acct-select').isVisible() ? 'ready' : 'loading';
@@ -85,7 +85,13 @@ export async function settled(page: Page) {
   }
 }
 
+export function resetFailures(page: Page) {
+  const network = networks.get(page);
+  if (network) network.failures.length = 0;
+}
+
 export async function openModule(page: Page, route: string, waitForData = true) {
+  resetFailures(page);
   await page.locator(`.rail .nav a[href="${route}"]`).click();
   await expect(page).toHaveURL(url => url.pathname === route);
   await expect(page.locator('#main h1').first()).toBeVisible();
@@ -93,7 +99,8 @@ export async function openModule(page: Page, route: string, waitForData = true) 
 }
 
 export function field(scope: Page | Locator, label: string) {
-  return scope.locator('.field').filter({ has: scope.getByText(label, { exact: true }) }).locator('input:not([type="hidden"]), textarea, select').first();
+  const root = 'page' in scope ? scope.page() : scope;
+  return scope.locator('.field').filter({ has: root.getByText(label, { exact: true }) }).locator('input:not([type="hidden"]), textarea, select').first();
 }
 
 export async function zone(page: Page) {

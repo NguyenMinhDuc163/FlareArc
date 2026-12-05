@@ -9,7 +9,7 @@ use leptos::prelude::*;
 use leptos_meta::Title;
 use leptos_router::hooks::use_query_map;
 
-pub type Row = (u32, RwSignal<String>, RwSignal<String>);
+pub type Row = (u32, ArcRwSignal<String>, ArcRwSignal<String>);
 
 const KINDS: [(&str, &str); 8] = [
     ("email", "access.kind.email"),
@@ -87,8 +87,8 @@ fn SelectorList(
         rows.update(|r| {
             r.push((
                 id,
-                RwSignal::new("email".into()),
-                RwSignal::new(String::new()),
+                ArcRwSignal::new("email".into()),
+                ArcRwSignal::new(String::new()),
             ))
         });
     };
@@ -96,7 +96,7 @@ fn SelectorList(
         <div class="sel-group">
             <div class="row between"><div><span class="label">{move || title.get()}</span><div class="hint muted" style="font-size:13px">{move || hint.get()}</div></div><button type="button" class="btn btn--ghost btn--sm" on:click=add><Icon name="plus" small=true/>{t("access.sel.add")}</button></div>
             <For each=move || rows.get() key=|r| r.0 let:r>
-                {let (id, kind, value) = r; view! {
+                {let (id, kind, value) = r; let kind = RwSignal::from(kind); let value = RwSignal::from(value); view! {
                     <div class="sel-row">
                         <select class="select" aria-label=t("access.sel.type") prop:value=move || kind.get() on:change=move |e| { kind.set(event_target_value(&e)); value.set(String::new()); }>
                             {KINDS.iter().map(|(k, l)| view! { <option value=*k selected=move || kind.get() == *k>{t(*l)}</option> }).collect_view()}
@@ -150,7 +150,7 @@ pub fn PolicyEditor(
                 .map(|(k, v)| {
                     let id = next.get_untracked();
                     next.set(id + 1);
-                    (id, RwSignal::new(k.to_string()), RwSignal::new(v))
+                    (id, ArcRwSignal::new(k.to_string()), ArcRwSignal::new(v))
                 })
                 .collect::<Vec<_>>();
             let raws = list
@@ -267,7 +267,9 @@ pub fn PoliciesPage() -> impl IntoView {
         let (c, id) = (app.ctx(), p.id.clone());
         leptos::task::spawn_local(async move {
             if let Ok(a) = apps_using_policy(c, id).await {
-                affected.set(a);
+                if !affected.is_disposed() {
+                    affected.set(a);
+                }
             }
         });
         editing.set(Some(p));
@@ -286,6 +288,10 @@ pub fn PoliciesPage() -> impl IntoView {
                 Some(id) => update_policy(c, id, input).await,
                 None => create_policy(c, input).await,
             };
+            if busy.is_disposed() {
+                return;
+            }
+            busy.set(false);
             match r {
                 Ok(_) => {
                     app.ok(&ts("access.policy.saved"));
@@ -295,7 +301,6 @@ pub fn PoliciesPage() -> impl IntoView {
                 Err(AppError::Invalid(m)) | Err(AppError::Conflict(m)) => err.set(m),
                 Err(e) => app.fail(&e),
             }
-            busy.set(false);
         });
     });
     let do_delete = Callback::new(move |_| {
