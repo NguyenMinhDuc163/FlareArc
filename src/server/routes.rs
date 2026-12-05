@@ -142,7 +142,7 @@ async fn server_fn_handler(State(s): State<RouterState>, req: Request<Body>) -> 
 fn security_headers(app: Router<RouterState>, origin: &str) -> Router<RouterState> {
     let ws = origin.replacen("http", "ws", 1);
     // Per-request script nonce is added by the page itself (see app::shell); these cover the rest.
-    let csp = format!("frame-ancestors 'none'; base-uri 'self'; form-action 'self' {origin}; object-src 'none'; connect-src 'self' {ws}");
+    let csp = format!("frame-ancestors 'none'; base-uri 'self'; form-action 'self' {origin}; object-src 'none'; connect-src 'self' {ws} https:");
     let set = |n: &'static str, v: String| {
         SetResponseHeaderLayer::overriding(
             HeaderName::from_static(n),
@@ -221,10 +221,18 @@ pub fn build(app: AppState, leptos: LeptosOptions) -> Router {
         )
         .route("/mcp", axum::routing::any(mcp::transport))
         .route("/ws/ssh", get(ssh::upgrade))
+        .route(
+            "/api/workers/studio",
+            post(super::workers::handle).layer(DefaultBodyLimit::max(48 * 1024 * 1024)),
+        )
+        .route("/ws/workers", get(super::workers::tail_upgrade))
         // The composer accepts base64-encoded attachments. Apply the larger body limit to the
         // entire API catch-all so the mail_send server function (registered by Leptos) can
         // receive up to 26 MiB. Other server functions only send small JSON payloads.
-        .route("/api/{*fn_name}", post(server_fn_handler).layer(DefaultBodyLimit::max(26 * 1024 * 1024)))
+        .route(
+            "/api/{*fn_name}",
+            post(server_fn_handler).layer(DefaultBodyLimit::max(26 * 1024 * 1024)),
+        )
         .leptos_routes_with_context(&state, routes, ctx.clone(), {
             let o = leptos.clone();
             move || shell(o.clone())

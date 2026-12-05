@@ -1,231 +1,171 @@
-# Runbook: setup, deploy và sửa lỗi
+# Runbook: triển khai, cập nhật và khắc phục lỗi
 
-Tài liệu này là bản tóm tắt để làm lại từ đầu hoặc dựng cho dự án khác. Chi tiết từng phần nằm ở [README.vi.md](README.vi.md) và [BUILD.md](BUILD.md).
+[Tính năng và cách dùng](FEATURES.md) · [OAuth/cấu hình](README.vi.md) · [Build/CI](BUILD.md) · [Workers Studio](WORKERS-STUDIO.md)
 
-## 1. Tổng quan luồng
+## 1. Mô hình vận hành
 
+```text
+Browser → HTTPS reverse proxy / Cloudflare Tunnel → HTTP FlareArc → Cloudflare APIs
+Browser / ứng dụng ngoài → R2 / Worker / Gateway theo credential và CORS riêng
 ```
-Trình duyệt → Cloudflare (HTTPS) → Cloudflare Tunnel (cloudflared) → http://localhost:<cổng host> → container FlareArc
-```
 
-- App chạy HTTP thường. HTTPS do Cloudflare đảm nhiệm.
-- Token Cloudflare chỉ nằm trong RAM của server, không có database.
-- Cấu hình nằm trong `.env`. File này không được commit.
+FlareArc là control plane, không cần database ứng dụng hay Redis. HTTPS public có thể do reverse proxy hoặc Tunnel cung cấp. OAuth callback phải về đúng instance, không cache HTML/auth/API hoặc sửa Origin của request.
 
-## 2. Tạo lại `.env`
+| Dữ liệu | Nơi giữ | Khi FlareArc restart |
+| --- | --- | --- |
+| Worker/Pages deployment, D1/R2 data, DNS, routes, cron và Mail config | Cloudflare | Tiếp tục tồn tại/hoạt động theo provider |
+| OAuth session, cache, transfer context, operation journal, MCP grants/approval | RAM server | Mất trạng thái local; đăng nhập lại và đọc lại provider trước khi retry |
+| Draft source/pending edits Studio | Memory của tab browser | Không phải backup; export trước khi rời tab, logout hoặc cập nhật |
+| OAuth client secret, origin/scopes, SSH allowlist/known_hosts | `.env`, file mount và secret manager của operator | Phải bảo quản để dựng lại instance |
+| S3/SMTP/Gateway credential đã cấp cho ứng dụng ngoài | Provider và secret store của ứng dụng đó | Không bị thu hồi chỉ vì FlareArc restart/logout |
 
-Bắt đầu từ file mẫu, không viết đè `.env` đang dùng:
+Không suy ra tác vụ Cloudflare đã bị hủy khi mất kết nối hoặc session. Worker/Pages versions, D1 import/restore và R2 multipart cần kiểm tra ID/trạng thái trước khi chạy lại.
+
+## 2. Chuẩn bị cấu hình
+
+Chỉ tạo `.env` khi setup instance mới; khi cập nhật, giữ file đang dùng và đối chiếu biến mới trong [`.env.example`](../.env.example).
 
 ```bash
 cp .env.example .env
 chmod 600 .env
 ```
 
-### 2.1. Tạo Cloudflare OAuth client
+Cấu hình OAuth client, scope registry và consent theo [setup guide](README.vi.md#2-scopes). Các trường bắt buộc là `APP_ORIGIN`, `CF_OAUTH_REDIRECT_URI`, `CF_OAUTH_CLIENT_ID`, `CF_OAUTH_CLIENT_SECRET`, `CF_OAUTH_SCOPES`. Origin production dùng HTTPS; callback bằng origin + `/auth/callback` và khớp đăng ký client.
 
-Dashboard → **Manage Account → OAuth clients → Create client**. Tài khoản cần vai trò Super Administrator, Administrator hoặc OAuth Client Write.
-
-| Mục | Giá trị |
+| Nhóm cấu hình | Quy tắc vận hành |
 | --- | --- |
-| Response type | `code` |
-| Grant types | Authorization Code, Refresh Token |
-| Token authentication | `client_secret_basic` |
-| Redirect URL | `https://<domain>/auth/callback` |
+| `CF_OAUTH_SCOPES` | Scope thông thường đã đăng ký; thay scope cần reconnect |
+| `CF_OAUTH_OPTIONAL_SCOPES` | Scope nhạy cảm chỉ xin qua luồng R2/Mail; ví dụ hiện tại `account_api_tokens:create` phải được registry/client hỗ trợ |
+| `CF_OAUTH_WORKERS_SCOPES` | Subset của base/optional cho Studio; để trống nếu base đã đủ, không thêm token-admin chỉ để upload Worker |
+| Session | Mặc định idle 24 giờ, absolute 168 giờ; restart không giữ session |
+| MCP | `MCP_ENABLED=false` mặc định; bật và restart khi cần, cấp grant trong UI |
+| Web SSH | Allowlist theo account/host/port; mount `SSH_KNOWN_HOSTS` read-only, server có đường mạng tới đích |
 
-Sau khi tạo:
+Sao lưu cấu hình bằng secret manager, gồm OAuth client secret, scope IDs, origin/callback, account ID và SSH host keys đã xác minh. Không lưu token, `.env` thật hoặc dữ liệu người dùng vào Git/log hỗ trợ. Backup dữ liệu D1/R2 là công việc riêng; sao lưu `.env` không sao lưu Cloudflare resources.
 
-| Biến `.env` | Lấy ở đâu |
+## 3. Khởi động và kiểm tra instance
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose ps
+docker compose logs --tail=100 flarearc
+```
+
+Compose ánh xạ **host 3334 → container 8080**, ghi đè `LEPTOS_SITE_ADDR=0.0.0.0:8080` và `LEPTOS_SITE_ROOT=/app/site`. Giữ các giá trị này khi dùng `.env` dành cho native. Hạn chế truy cập cổng HTTP theo mô hình mạng của instance.
+
+Tunnel/proxy trên host trỏ về `http://127.0.0.1:3334`. Nếu cloudflared/proxy ở container khác, `localhost` là container đó: dùng tên service trên shared network hoặc địa chỉ host truy cập được. Native chạy ở cổng cấu hình trong `LEPTOS_SITE_ADDR`; xem [BUILD.md](BUILD.md).
+
+Kiểm tra HTTP và version mà không thay đổi tài nguyên:
+
+```bash
+curl --fail --silent --show-error http://127.0.0.1:3334/healthz
+curl --silent --output /dev/null --write-out '%{http_code}\n' http://127.0.0.1:3334/login
+docker compose exec flarearc cat /app/VERSION
+```
+
+`/healthz` phản ánh tiến trình HTTP, không chứng minh OAuth/API/module đã sẵn sàng. `/login` phải trả 200. Image mới có `/app/VERSION`; image cũ có thể chưa có file. Đối chiếu version này với **Sidebar/Settings** và version CI dự định deploy. Nếu khác nhau, kiểm tra image container thực chạy và assets/cache trước khi đổi cấu hình.
+
+Sau đó mở hostname HTTPS, login và kiểm tra account/zone picker. Settings không phải danh sách tất cả OAuth scopes; Studio có Inspect OAuth permissions riêng. Đăng nhập được không đồng nghĩa mọi sản phẩm Cloudflare đã được bật.
+
+## 4. Cập nhật và rollback
+
+Trước cập nhật, ghi lại image ID/digest hoặc tag version đang chạy, lưu cấu hình cần thiết và kết thúc/export các công việc chưa hoàn tất. `latest` là tag có thể thay đổi, không phải mốc rollback cố định.
+
+```bash
+docker compose images
+docker compose pull
+docker compose up -d
+docker compose ps
+docker compose logs --tail=100 flarearc
+```
+
+Compose dùng `pull_policy: if_not_present`, vì vậy phải pull chủ động để lấy `latest` mới. Sau khi recreate container, kiểm tra health, UI version và đăng nhập lại. Không copy binary hoặc WASM riêng lẻ vào container đang chạy.
+
+Rollback: chọn tag version/digest **đã tồn tại và đã xác minh**, pin trường `image` của deployment/Compose đang dùng về bản đó, pull và recreate, rồi thực hiện cùng kiểm tra health/login/version. Không xóa `.env` hoặc host key mounts. Nếu quay lại dùng `latest`, đổi lại image và pull chủ động.
+
+Rollback image không rollback schema/data D1, object R2, Worker traffic, DNS hay Mail config đã thay đổi. Khôi phục dữ liệu/provider cần thao tác riêng, đúng backup/bookmark/version và được review trước khi áp dụng.
+
+## 5. Readiness theo module
+
+Các kiểm tra dưới đây dành cho operator sau deploy; tài liệu không chứng nhận E2E trên account của bạn. Bắt đầu bằng read-only; mutation, gửi mail, restore hoặc request tới production chỉ thực hiện chủ động trên tài nguyên phù hợp.
+
+| Module | Kiểm tra trước khi sử dụng |
 | --- | --- |
-| `CF_OAUTH_CLIENT_ID` | Trang chi tiết OAuth client |
-| `CF_OAUTH_CLIENT_SECRET` | Cloudflare chỉ hiện khi tạo hoặc rotate secret; lưu ngay vào password manager |
-| `CF_OAUTH_REDIRECT_URI` | Chính xác bằng Redirect URL đã đăng ký |
-| `CF_OAUTH_SCOPES` | Các scope ID của client, nối bằng một dấu cách |
-| `CF_OAUTH_OPTIONAL_SCOPES` | Scope nhạy cảm chỉ xin khi bật tính năng; R2 Cloud dùng `account-api-tokens.write` |
+| Tunnels / Publish | Account, connector health, origin truy cập được, DNS/Access đúng hostname |
+| Pages | Danh sách project/deployment; repo/build settings đúng; tạo mới hiện dành cho Pages, Workers Builds có preflight riêng |
+| Workers | Source/version/deployment đọc được; binding/secret đúng; public endpoint/cron được review, Logs chỉ bật khi cần |
+| R2 Cloud | R2 đã bật; bucket list được; direct transfers có CORS đúng origin và credential còn hạn |
+| Databases | Database/schema đọc được; import/export/backup/Time Travel/Gateway có quyền và trạng thái riêng |
+| Mail | Zone đúng; Routing destination verified; Sending domain/DNS/plan đủ điều kiện; Routing và Sending là hai khả năng riêng |
+| Remote Access / SSH | Connector và private routes/VNET/target đúng; máy đích thực hoạt động; native client hoặc browser policy phù hợp |
+| Applications / Policies / DNS / Rules | Đúng zone/account, grant có read/write tương ứng, không ghi đè cấu hình dùng chung ngoài ý muốn |
+| MCP | Feature enabled, owner session còn hiệu lực, grant/tool groups đúng; module trên web không đồng nghĩa có MCP tool |
 
-Nếu mất Client Secret, dùng **Rotate secret** trong OAuth client rồi cập nhật `.env`. Không cần tạo client mới.
+Account không có zone vẫn dùng account-level Workers/R2/D1 nếu đủ quyền. Với Mail/domain/routes/DNS, phải có zone phù hợp. Chi phí, quota, product activation và eligibility do Cloudflare quản lý, không được suy ra từ login thành công.
 
-Account ID nằm trong URL Dashboard sau khi chọn account và trong trang Account Overview. OAuth client mới là private, chỉ thành viên account tạo client sử dụng được; nếu cho tài khoản Cloudflare bên ngoài dùng, cần hoàn tất xác minh domain rồi chuyển client sang public.
+## 6. Chẩn đoán lỗi
 
-### 2.2. Lấy scope ID
+### Instance, OAuth và assets
 
-Không tự đoán scope ID từ tên permission. Tạo một API token tạm thời tại **My Profile → API Tokens**, rồi chạy:
-
-```bash
-export API_TOKEN='<temporary-api-token>'
-curl -sS https://api.cloudflare.com/client/v4/oauth/scopes \
-  -H "Authorization: Bearer $API_TOKEN"
-unset API_TOKEN
-```
-
-Endpoint liệt kê scope chỉ cần một API token hợp lệ. Nếu muốn đọc lại chi tiết OAuth client bằng API, token cần quyền **OAuth Client Read**:
-
-```text
-GET /accounts/<account_id>/oauth_clients/<client_id>
-```
-
-Lấy mảng `scopes` trong phản hồi và đặt các quyền thông thường vào `CF_OAUTH_SCOPES`. Đặt `account-api-tokens.write` vào `CF_OAUTH_OPTIONAL_SCOPES` để đăng nhập thường không yêu cầu quyền nhạy cảm. `offline_access` được ứng dụng tự thêm.
-
-Chọn permission theo chức năng thực sự sử dụng:
-
-| Chức năng | Permission cần có |
+| Triệu chứng | Kiểm tra / xử lý |
 | --- | --- |
-| Zone | Zone Read |
-| Tunnel và connector | Cloudflare Tunnel Read / Write |
-| Private route, virtual network | Cloudflare One Networks Read / Write |
-| Access application và policy | Access: Apps and Policies Read / Write |
-| Access identity provider, group | Access: Organizations, Identity Providers, and Groups Read |
-| Access service token | Access: Service Tokens Read |
-| DNS | DNS Read / Write |
-| Single Redirects | Dynamic URL Redirects Read / Write |
-| Remote Access RDP/SSH/VNC | Tunnel Read / Write, Zone Read, DNS Read / Write và các quyền Access ở trên |
-| Browser RDP | Thêm Cloudflare One Networks Read / Write và Zero Trust Read / Write |
-| R2 Cloud: bucket và cấu hình | R2 Storage Read / Write |
-| R2 Cloud: truyền trực tiếp và API Access | `CF_OAUTH_OPTIONAL_SCOPES=account-api-tokens.write` và role cho phép tạo account-owned token |
+| OAuth callback lỗi hoặc vòng lặp login | Đối chiếu origin/callback chính xác, client secret, consent/scopes và HTTPS proxy; sau thay cấu hình restart/reconnect |
+| 403 hoặc thiếu chức năng | Đọc thông báo module, grant/role/account/product eligibility; không coi permission error là danh sách rỗng |
+| Mutation bị Origin/CSRF chặn | Public origin phải trùng `APP_ORIGIN`; tránh proxy rewrite Origin; không tắt validation |
+| CSS hoặc `/pkg/*` 404 trong Docker | Container phải dùng `/app/site`; kiểm tra Compose overrides và bộ site assets cùng binary |
+| `LinkError`, JS/WASM không khớp hoặc nút không phản hồi | Kiểm tra tải WASM/JS/CSP, deploy cùng bộ build, giữ hash assets; không chỉ thay một file |
+| UI/version cũ sau deploy | Kiểm tra container image và `/app/VERSION`, sau đó hard refresh; kiểm tra proxy cache HTML/asset URLs cũ và purge đúng URL nếu cần |
+| Live reload WebSocket lỗi | Chỉ liên quan dev; cấu hình proxy dev hoặc truy cập loopback, không dùng live reload làm health production |
+| Web Analytics bị CSP chặn | Phân biệt script analytics được proxy chèn với app assets; không bỏ CSP để xử lý một script ngoài |
+| Web SSH không kết nối | Allowlist account/host/port, known_hosts, firewall và đường mạng từ server; OAuth không phải SSH credential |
 
-Quyền thông thường thay đổi thì người dùng cần **Disconnect** rồi kết nối lại. Quyền tùy chọn R2 Cloud được xin riêng khi người dùng nhấn **Bật R2 Cloud**.
+HTML dùng `Cache-Control: private, no-store`. `/pkg/*` dùng tên hash; CSS/vendor/JS có content-version URL theo asset helper. Proxy/CDN cần giữ cơ chế này, không ép cache HTML/auth/API. Chỉ purge theo phạm vi lỗi đã xác định; không mặc định xóa cache toàn zone.
 
-Drive không cần biến môi trường riêng. `APP_ORIGIN` được dùng để tạo quy tắc CORS chính xác cho upload/download trực tiếp. R2 phải được bật trên tài khoản; credential S3 tạm của Drive chỉ tồn tại trong RAM và mất khi server restart. Credential tích hợp do người dùng chủ động tạo tiếp tục tồn tại tại Cloudflare đến khi hết hạn hoặc bị thu hồi.
+### Cloudflare resources và tác vụ dở dang
 
-### 2.3. Biến bắt buộc
-
-| Biến | Cách đặt |
+| Triệu chứng | Cách tiếp tục |
 | --- | --- |
-| `APP_ORIGIN` | Origin public, ví dụ `https://flarearc.example.com`; không có path hoặc dấu `/` cuối |
-| `CF_OAUTH_REDIRECT_URI` | Luôn bằng `${APP_ORIGIN}/auth/callback` |
-| `CF_OAUTH_CLIENT_ID` | Lấy từ OAuth client |
-| `CF_OAUTH_CLIENT_SECRET` | Lấy khi tạo hoặc rotate secret |
-| `CF_OAUTH_SCOPES` | Danh sách scope ID, cách nhau bằng dấu cách |
+| Pages tạo Worker/Git build bị chặn | Luồng tạo hiện hỗ trợ Pages; Worker Builds cần Worker tag/repo connection/build token theo preflight. Dùng Dashboard fallback, không tạo token trong form source |
+| Worker source read-only | Review Git/provenance, assets/complex bindings/config, active split và latest version; không strip cấu hình để ép upload |
+| Worker upload xong nhưng deploy/endpoint lỗi | Giữ version/script ID, đọc Deployments/Triggers; retry promote/config còn thiếu. Recover recent operations chỉ giữ journal RAM tối đa 30 phút |
+| Tail không có log hoặc không hỗ trợ protocol | Kiểm tra Start, traffic, quyền/expiry; dùng Dashboard Real-time logs khi relay không hỗ trợ. Không có event không chứng minh không có lỗi |
+| Analytics rỗng/chậm | Đối chiếu account/script/time range, scope, sampling/lag; không coi missing data là quota bằng 0 |
+| R2 upload/download lỗi | Kiểm tra origin/CORS, credential expiry, bucket/jurisdiction và network browser→R2. Restart mất transfer context; đọc object/multipart trước khi retry |
+| Không thấy R2 Trash | Trash chỉ cho managed Drive bucket có marker/metadata; ordinary bucket delete không tự có Trash |
+| D1 import/export/restore gián đoạn | Giữ operation/bookmark ID, đọc provider status trước khi tạo lại; đừng chạy import/restore trùng khi chưa rõ kết quả |
+| D1 app không kết nối được | D1 không phải TCP database/standard DATABASE_URL. Dùng hướng dẫn integration hoặc Gateway allowlist; kiểm tra key/backend policy và endpoint |
+| Mail Routing hoạt động nhưng không gửi được | Kiểm tra Sending domain/DNS/plan/credential riêng; Routing không tự bật Sending, API accepted chưa chứng minh delivered |
+| Mail credential creation bị từ chối | Kiểm tra optional consent, scope registry và account eligibility; dùng Dashboard nếu provider không cho OAuth client cấp token |
+| Browser RDP configured nhưng không vào máy được | Kiểm tra IPv4 máy Windows, connector, private route/VNET, Infrastructure Target và Gateway/Access; configured không phải E2E verified |
+| MCP bị từ chối hoặc grant mất | Kiểm tra `MCP_ENABLED`, owner session/expiry/account/zone/tool group; restart mất grants/approval, tạo lại qua UI |
 
-Production bắt buộc dùng HTTPS. HTTP chỉ được chấp nhận với `localhost` hoặc `127.0.0.1` khi phát triển.
+Remote Access có thể tham chiếu tài nguyên dùng chung. Khi xóa cấu hình, review ownership và tài nguyên giữ lại; không xóa route/policy chung chỉ để xử lý một endpoint lỗi. Logs/redaction của Studio là best-effort; đọc và làm sạch trước khi chia sẻ.
 
-### 2.4. Biến tùy chọn
+## 7. Version, CI và GitHub Release
 
-| Biến | Mặc định / cách đặt |
-| --- | --- |
-| `LEPTOS_SITE_ADDR` | `0.0.0.0:8080`; native local có thể dùng `127.0.0.1:3333` |
-| `SESSION_IDLE_HOURS` | `24`; số nguyên từ 1 đến 720 |
-| `SESSION_ABSOLUTE_HOURS` | `168`; số nguyên từ 1 đến 720 |
-| `MCP_ENABLED` | `false`; đặt `true` để bật MCP và khởi động lại app |
-| `SSH_ALLOWED_TARGETS` | `<account_id>@<host>:<port>`, nhiều đích cách nhau bằng `;`; để trống thì tắt Web SSH |
-| `SSH_KNOWN_HOSTS` | Đường dẫn file OpenSSH `known_hosts`; Docker cần mount file này read-only |
-| `RUST_LOG` | `info,flarearc=info` |
+Nguồn cấu hình duy nhất là khối `env` đầu [ci.yml](../.github/workflows/ci.yml):
 
-Các biến Leptos dưới đây giữ nguyên như `.env.example` khi chạy native. Docker image đã đặt giá trị phù hợp và `docker-compose.yml` ghi đè `LEPTOS_SITE_ROOT=/app/site`:
-
-```dotenv
-LEPTOS_OUTPUT_NAME=flarearc
-LEPTOS_SITE_ROOT=target/site
-LEPTOS_SITE_PKG_DIR=pkg
-LEPTOS_ENV=PROD
-LEPTOS_HASH_FILES=true
-LEPTOS_HASH_FILE_NAME=hash.txt
+```yaml
+env:
+  FLAREARC_VERSION: "1.0.0"
+  CI_BUILD_ENABLED: "true"
+  CI_TEST_ENABLED: "false"
+  CI_RELEASE_ENABLED: "false"
 ```
 
-### 2.5. Thông tin cần lưu để khôi phục
+Sửa **tay** `FLAREARC_VERSION` khi muốn đổi bản, ví dụ `1.0.1`; không tự tăng. Build bật thì publish image `:<version>` và `:latest`. Release bật thì đăng GitHub Release `v<version>` cùng archive/checksum. Hai output dùng chung một lần build SSR/WASM; có thể bật release và tắt Docker. Test được bật mà lỗi sẽ chặn publish.
 
-Lưu trong password manager hoặc secret manager, không ghi giá trị thật vào repository:
+Push `main` hoặc workflow_dispatch chạy CI theo các switch; push chỉ sửa Markdown bị `paths-ignore` bỏ qua. Pull request không publish. Docker Hub cần `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`; release dùng quyền `contents: write` của job. Không cần tạo tag trước. Tag đã thuộc commit khác bị từ chối; đổi version thủ công thay vì chuyển tag.
 
-- Domain public và `APP_ORIGIN`.
-- Cloudflare account ID.
-- OAuth client ID và client secret.
-- Danh sách scope ID đang dùng.
-- Vị trí file `known_hosts` nếu bật Web SSH.
-- Docker Hub account và nơi lưu GitHub Actions secrets.
+Runtime `.env` không đổi version binary/WASM. `/app/VERSION` và `VERSION` trong archive là artifact được sinh, không phải file cấu hình. Xem [BUILD.md](BUILD.md#ci-version-docker-và-github-release) để biết ma trận switch và build local.
 
-Sau khi tạo `.env`, liệt kê tên biến mà không in giá trị:
+## 8. Checklist sau deploy và thông tin hỗ trợ
 
-```bash
-sed -n 's/=.*$/=<set>/p' .env
-```
+1. Container healthy, HTTPS/callback đúng, login mới thành công.
+2. Sidebar/Settings và version image khớp bản dự định; assets JS/WASM/CSS tải đúng bộ build.
+3. Đọc account/zone và tài nguyên của các module đang dùng; kiểm tra missing-permission/product-setup thật.
+4. Nếu cần xác minh mutation, dùng tài nguyên thử được chọn chủ động, review tác động và kiểm tra lại provider; không coi HTTP health là E2E.
+5. Kết thúc tail, transfer hoặc phiên thử; review credential/grant nào phải revoke riêng.
 
-## 3. Cloudflare Tunnel
-
-Tunnel trỏ hostname về cổng host của app (`http://localhost:3333` khi chạy native, `http://localhost:3334` khi chạy Docker). Đổi cổng thì phải đổi cả ở tunnel.
-
-## 4. Chạy
-
-Dev (tự build lại khi lưu file):
-
-```bash
-export PATH=$HOME/.cargo/bin:$PATH
-cargo leptos watch
-```
-
-Native release:
-
-```bash
-npm run build:assets && cargo leptos build --release
-./target/release/flarearc
-```
-
-Docker (image từ Docker Hub):
-
-```bash
-docker compose pull && docker compose up -d
-```
-
-Compose map `3334:8080`. Mở cổng cho cả mạng, nên chỉ cho các máy tin cậy truy cập (firewall).
-
-## 5. CI/CD (GitHub Actions)
-
-### Build và test
-
-File `.github/workflows/ci.yml`:
-
-- Secrets cần có: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
-- Version image là `VERSION` trong khối `env:` của `ci.yml`. Mỗi lần ra bản mới, sửa tay số này, rồi sửa tag `image:` trong `docker-compose.yml` cho khớp, rồi push lên `main`.
-- Image được push với tag `<VERSION>`, `latest` và `sha-<commit>`.
-- `CI_BUILD_ENABLED="true"` bật build/push Docker image; `"false"` bỏ qua.
-- `CI_TEST_ENABLED="true"` bật fmt, unit test và kiểm tra WASM; `"false"` bỏ qua.
-- Backend build với `lto = "off"`, `codegen-units = 16` để nhanh hơn. WASM giữ `opt-level = "z"`, LTO đầy đủ.
-- Chạy local trước khi push để khỏi fail CI: `cargo fmt --all -- --check`.
-
-### GitHub Release
-
-File `.github/workflows/release.yml` tự chạy khi push tag dạng `v*`:
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-Workflow dùng tag làm version, build gói Linux AMD64, tạo checksum SHA-256 và đăng lên GitHub Releases. Tag có hậu tố như `v0.1.0-rc.1` được đánh dấu prerelease.
-
-## 6. Dùng cho dự án khác
-
-1. Copy `Dockerfile.ci`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `docker-compose.yml`, `.env.example`.
-2. Đổi `IMAGE`, `VERSION` trong `ci.yml` và `image:` trong compose.
-3. Đổi `LEPTOS_OUTPUT_NAME` cho đúng tên crate.
-4. Tạo OAuth client mới, redirect URL theo domain mới, điền `.env`.
-5. Tạo secrets Docker Hub trong repo mới.
-6. Trỏ Cloudflare Tunnel về cổng host mới.
-
-## 7. Lỗi đã gặp và cách xử lý
-
-| Triệu chứng | Nguyên nhân | Cách xử lý |
-| --- | --- | --- |
-| Console: `... is not a function` hoặc `LinkError ... function import requires a callable` | File JS và WASM thuộc hai bản build khác nhau (do cache) | Giữ `hash-files = true` và `LEPTOS_HASH_FILES=true`. Không tắt khi dev. Purge cache Cloudflare |
-| Bấm nút không phản hồi | WASM không khởi tạo được nên không có handler | Xem lỗi Console. Thường là lỗi ở dòng trên |
-| Trang hiện chữ trần, mất CSS, `/app.css` và `/pkg/*` trả 404 trong Docker | `env_file: .env` ghi đè `LEPTOS_SITE_ROOT` của image bằng `target/site` | Compose đặt `LEPTOS_SITE_ROOT: /app/site` trong `environment:` |
-| Nhấn Connect ra "Page not found" | Router client bắt link `/auth/login` | Link đó phải có `rel="external"` |
-| Console chặn `beacon.min.js` của cloudflareinsights | Cloudflare tự chèn Web Analytics, bị CSP chặn | Vô hại. Tắt Web Analytics auto-inject nếu muốn hết lỗi |
-| Console chặn `wss://...:3001/live_reload` | Live reload của `cargo leptos watch` không đi qua tunnel | Chỉ có khi dev. Test dev tại `localhost` |
-| `cargo fmt --check` fail trên CI | Chưa format | `cargo fmt --all` rồi commit |
-| Public không giống localhost | Cloudflare cache theo đuôi file, hoặc Rocket Loader | Purge Everything. Tắt Rocket Loader. Test bằng localhost trước |
-
-### Cache và deploy
-
-- File `/pkg/*` có hash trong tên, nên bản mới luôn có URL mới.
-- `app.css`, `/vendor`, `/js` gắn `?v=<hash nội dung>` (xem `src/assets.rs`), nên đổi nội dung thì URL đổi.
-- HTML trả `Cache-Control: private, no-store`.
-- Nếu vẫn thấy UI cũ sau khi deploy: Purge Everything trên Cloudflare, rồi Ctrl+Shift+R.
-
-## 8. Kiểm tra nhanh sau khi deploy
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3334/login
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3334/app.css
-curl -s http://localhost:3334/login | grep -o '/pkg/[^"]*' | sort -u
-```
-
-Hai lệnh đầu phải trả `200`; lệnh cuối phải liệt kê các file `/pkg/` có hash trong tên. Sau đó mở URL public, F12 → Console không được có lỗi đỏ ngoài hai lỗi vô hại ở mục 7.
+Khi báo lỗi, cung cấp version/image digest, module, thao tác, thời điểm, account/zone đã làm mờ, HTTP status/provider request ID và phase/resource ID của tác vụ. Không gửi `.env`, OAuth/cookie, signed URL, capability URL hoặc secret ứng dụng. Nếu secret đã lộ, rotate/revoke tại nơi cấp; restart FlareArc không thay thế thao tác đó.

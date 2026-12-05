@@ -58,6 +58,83 @@ impl Cf {
             .result)
     }
 
+    /// Studio uploads use the same credential, envelope and error handling as Deploy.
+    pub async fn multipart(
+        &self,
+        az: &Authz,
+        method: Method,
+        path: &str,
+        query: &[(&str, String)],
+        form: reqwest::multipart::Form,
+    ) -> Result<Value, AppError> {
+        Ok(self
+            .send_request(az, method, path, query, None, Some(form))
+            .await?
+            .result)
+    }
+
+    /// Content and GraphQL are not REST envelopes. Never buffer an unbounded response.
+    pub async fn raw(
+        &self,
+        az: &Authz,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+        limit: usize,
+    ) -> Result<(String, Vec<u8>, Option<String>), AppError> {
+        let mut request = self
+            .http
+            .request(method, format!("{}{}", self.base, path))
+            .bearer_auth(az.token.expose_secret());
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        let mut response = request.send().await.map_err(|_| {
+            AppError::Upstream(
+                "Cloudflare request failed; refresh state before retrying a mutation.".into(),
+            )
+        })?;
+        let status = response.status().as_u16();
+        let mime = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_string();
+        let entrypoint = response
+            .headers()
+            .get("cf-entrypoint")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        let ray = response
+            .headers()
+            .get("cf-ray")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("unavailable")
+            .to_string();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| AppError::Upstream("Cloudflare response interrupted.".into()))?
+        {
+            if bytes.len().saturating_add(chunk.len()) > limit {
+                return Err(AppError::Invalid(
+                    "Response exceeds Studio size limit.".into(),
+                ));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        if status >= 400 {
+            return Err(parse_envelope(status, None, &bytes)
+                .err()
+                .unwrap_or_else(|| {
+                    AppError::Upstream(format!("Cloudflare HTTP {status}; Ray {ray}"))
+                }));
+        }
+        Ok((mime, bytes, entrypoint))
+    }
+
     async fn send_request(
         &self,
         az: &Authz,
@@ -120,23 +197,26 @@ impl Cf {
             .get(reqwest::header::RETRY_AFTER)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.parse::<u64>().ok());
-        let bytes = resp.bytes().await.map_err(|_| {
-            tracing::error!(
-                provider = "cloudflare",
-                method = %method_name,
-                path,
-                status,
-                request_id,
-                latency_ms = started.elapsed().as_millis(),
-                "outbound API response body was cut off"
-            );
-            AppError::Upstream("Cloudflare response was cut off.".into())
-        })?;
+        let mut resp = resp;
+        let mut bounded = Vec::new();
+        while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|_| AppError::Upstream("Cloudflare response interrupted.".into()))?
+        {
+            if bounded.len().saturating_add(chunk.len()) > 8 * 1024 * 1024 {
+                return Err(AppError::Upstream(
+                    "Cloudflare JSON response exceeds 8 MiB.".into(),
+                ));
+            }
+            bounded.extend_from_slice(&chunk);
+        }
+        let bytes = bounded;
         let latency_ms = started.elapsed().as_millis();
         let result = parse_envelope(status, retry_after, &bytes);
         if let Err(error) = &result {
-            let cloudflare_error = if path.contains("/email/") {
-                "Email API request failed".to_owned()
+            let cloudflare_error = if path.contains("/email/") || path.contains("/workers/") {
+                "Provider request failed (body withheld)".to_owned()
             } else {
                 envelope::error_summary(&bytes).unwrap_or_else(|| {
                     match error {

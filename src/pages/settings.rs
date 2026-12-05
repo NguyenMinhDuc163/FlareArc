@@ -93,7 +93,7 @@ pub fn SettingsPage() -> impl IntoView {
                     <p class="about-meta">
                         <a class="link" href="https://github.com/NguyenMinhDuc163/FlareArc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">"MIT"</a>
                         <span class="sep">"·"</span>
-                        <span>"v0.1.0"</span>
+                        <span>{crate::version::label()}</span>
                         <span class="sep">"·"</span>
                         <a class="link" href="https://github.com/NguyenMinhDuc163/FlareArc/issues" target="_blank" rel="noopener noreferrer">{t("settings.report_issue")}</a>
                         <span class="sep">"·"</span>

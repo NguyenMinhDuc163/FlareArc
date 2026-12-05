@@ -8,6 +8,7 @@ WORKDIR /app
 COPY dist/flarearc /app/flarearc
 COPY dist/site /app/site
 COPY dist/hash.txt /app/hash.txt
+COPY dist/VERSION /app/VERSION
 ENV LEPTOS_OUTPUT_NAME=flarearc \
     LEPTOS_SITE_ROOT=/app/site \
     LEPTOS_SITE_PKG_DIR=pkg \

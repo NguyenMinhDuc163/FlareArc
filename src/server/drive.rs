@@ -362,20 +362,63 @@ async fn s3(g: &Guard, bucket: &BucketRef, write: bool) -> Result<aws_sdk_s3::Cl
 
 pub async fn list_buckets(g: &Guard) -> Result<Vec<BucketInfo>, AppError> {
     let path = format!("/accounts/{}/r2/buckets", g.account);
-    let result = g
-        .app
-        .cf
-        .get_value(g.az(), &path, &[("per_page", "1000".into())])
-        .await
-        .map_err(|e| g.map(e))?;
-    let values = result
-        .get("buckets")
-        .and_then(Value::as_array)
-        .ok_or_else(|| {
-            AppError::Upstream("Cloudflare returned an invalid R2 bucket list.".into())
-        })?;
+    let mut values = Vec::new();
+    let mut cursor = String::new();
+    let mut start_after = String::new();
+    for page in 0..20 {
+        let mut query = vec![("per_page", "1000".to_string())];
+        if !cursor.is_empty() {
+            query.push(("cursor", cursor.clone()));
+        } else if !start_after.is_empty() {
+            query.push(("start_after", start_after.clone()));
+        }
+        let response = g
+            .app
+            .cf
+            .send(g.az(), reqwest::Method::GET, &path, &query, None)
+            .await
+            .map_err(|e| g.map(e))?;
+        let rows = response
+            .result
+            .get("buckets")
+            .and_then(Value::as_array)
+            .ok_or_else(|| {
+                AppError::Upstream("Cloudflare returned an invalid R2 bucket list.".into())
+            })?;
+        let next = response
+            .result_info
+            .as_ref()
+            .and_then(|i| i.get("cursor"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let count = rows.len();
+        if count == 0 {
+            break;
+        }
+        let last = rows
+            .iter()
+            .filter_map(|r| r.get("name").and_then(Value::as_str))
+            .max()
+            .unwrap_or("")
+            .to_string();
+        values.extend(rows.iter().cloned());
+        if next.is_empty() && count < 1000 {
+            break;
+        }
+        if next == cursor && !next.is_empty() || next.is_empty() && last <= start_after {
+            return Err(AppError::Upstream(
+                "R2 pagination did not advance. Refresh or review buckets in Dashboard.".into(),
+            ));
+        }
+        cursor = next;
+        start_after = last;
+        if page == 19 {
+            return Err(AppError::Invalid("The account bucket list exceeds the bounded 20,000-bucket picker limit. Review it in Dashboard.".into()));
+        }
+    }
     let mut out = Vec::new();
-    for v in values {
+    for v in &values {
         let name = v.get("name").and_then(Value::as_str).unwrap_or_default();
         if name.is_empty() {
             continue;

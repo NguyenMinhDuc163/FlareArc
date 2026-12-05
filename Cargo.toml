@@ -49,6 +49,11 @@ aws-credential-types = { version = "1.3.1", optional = true }
 aws-sdk-s3 = { version = "1.163.0", default-features = false, features = ["rt-tokio", "rustls", "default-https-client"], optional = true }
 percent-encoding = { version = "2", optional = true }
 csv = { version = "1.3", optional = true }
+regex = { version = "1", optional = true }
+json5 = { version = "0.4.1", optional = true }
+multer = { version = "3.1.0", optional = true }
+toml = { version = "1.2.3", optional = true }
+tokio-tungstenite = { version = "0.29.0", features = ["rustls-tls-webpki-roots"], optional = true }
 
 # Browser only (feature `hydrate`)
 console_error_panic_hook = { version = "0.1", optional = true }
@@ -81,6 +86,7 @@ ssr = [
   "dep:rmcp", "dep:schemars",
   "dep:aws-config", "dep:aws-credential-types", "dep:aws-sdk-s3",
   "dep:percent-encoding", "dep:sqlparser", "dep:zip", "dep:csv",
+  "dep:json5", "dep:regex", "dep:multer", "dep:toml", "dep:tokio-tungstenite",
   "leptos/ssr", "leptos_meta/ssr", "leptos_router/ssr",
 ]
 

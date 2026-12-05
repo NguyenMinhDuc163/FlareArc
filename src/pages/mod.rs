@@ -14,3 +14,5 @@ pub mod rules;
 pub mod settings;
 pub mod ssh;
 pub mod tunnels;
+
+pub mod workers;

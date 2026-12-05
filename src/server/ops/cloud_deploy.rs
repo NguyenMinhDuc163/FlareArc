@@ -16,6 +16,19 @@ const MAX_LOG_LINES: usize = 2_000;
 const MAX_REPO_FILES: usize = 24;
 const MAX_REPO_FILE_BYTES: usize = 512 * 1024;
 
+/// Shared account-scoped Worker identity list for Deploy and Workers Studio.
+pub(crate) async fn worker_rows(g: &Guard) -> Result<Vec<Value>, AppError> {
+    g.app
+        .cf
+        .get_all(
+            g.az(),
+            &format!("/accounts/{}/workers/scripts", g.account),
+            &[],
+        )
+        .await
+        .map_err(|e| g.map(e))
+}
+
 fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key)
         .and_then(Value::as_str)
@@ -138,8 +151,7 @@ pub async fn projects(g: &Guard) -> Result<DeployProjectList, AppError> {
             message: e.to_string(),
         }),
     }
-    let workers_path = format!("/accounts/{}/workers/scripts", g.account);
-    match g.app.cf.get_all(g.az(), &workers_path, &[]).await {
+    match worker_rows(g).await {
         Ok(rows) => out.projects.extend(rows.iter().filter_map(worker_project)),
         Err(e) => out.issues.push(ProviderIssue {
             platform: DeployPlatform::Workers,
@@ -432,16 +444,8 @@ async fn worker_detail(g: &Guard, name: &str) -> Result<DeployProjectDetail, App
     let base = format!("/accounts/{}/workers/scripts/{name}", g.account);
     // The per-script endpoint downloads code (often multipart), so metadata must come from the
     // typed list endpoint. This also avoids ever pulling user source into FlareArc.
-    let raw = g
-        .app
-        .cf
-        .get_all(
-            g.az(),
-            &format!("/accounts/{}/workers/scripts", g.account),
-            &[],
-        )
-        .await
-        .map_err(|e| g.map(e))?
+    let raw = worker_rows(g)
+        .await?
         .into_iter()
         .find(|row| text(row, "id").as_deref() == Some(name))
         .ok_or_else(|| AppError::NotFound("Worker not found in the selected account.".into()))?;
@@ -453,6 +457,15 @@ async fn worker_detail(g: &Guard, name: &str) -> Result<DeployProjectDetail, App
         .get_all(g.az(), &format!("{base}/deployments"), &[])
         .await
         .unwrap_or_default();
+    let deploy_rows: Vec<Value> = deploy_rows
+        .into_iter()
+        .flat_map(|row| {
+            row.get("deployments")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_else(|| vec![row])
+        })
+        .collect();
     let worker_deployments: Vec<_> = deploy_rows
         .iter()
         .enumerate()
@@ -647,11 +660,8 @@ pub async fn deployment_action(
         ),
         (DeployPlatform::Workers, DeploymentAction::Rollback) => {
             let version = valid_uuid("Version", version_id.as_deref().unwrap_or_default())?;
-            (
-                Method::POST,
-                format!("/accounts/{}/workers/scripts/{name}/deployments", g.account),
-                json!({"strategy":"percentage","versions":[{"version_id":version,"percentage":100}],"annotations":{"workers/message":"Rollback from FlareArc"}}),
-            )
+            let deployed = crate::server::workers::rollback_from_deploy(g, &name, &version).await?;
+            return worker_deployment(&deployed,true).ok_or_else(||AppError::Upstream("Rollback was accepted but returned incomplete metadata. Refresh deployment history.".into()));
         }
         _ => {
             return Err(AppError::Invalid(

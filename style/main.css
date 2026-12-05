@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./workers.css";
 @import "./i18n/overview.css";
 @import "./i18n/tunnels.css";
 @import "./i18n/access.css";

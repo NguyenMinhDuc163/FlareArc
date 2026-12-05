@@ -31,3 +31,11 @@ node_modules/
 
 /public/fonts/
 /dist/
+
+# Workers Studio generated Monaco/ESM assets
+/public/js/workers-studio.js*
+/public/js/workers-editor.js*
+/public/js/workers-editor.css*
+/public/js/workers-studio.css*
+/public/js/workers-chunks/
+/public/js/monaco/

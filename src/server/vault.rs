@@ -68,6 +68,7 @@ pub struct Entry {
     req_window: Mutex<(Instant, u32)>,
     pub drive: crate::server::drive::DriveSession,
     pub d1: crate::server::d1::D1Session,
+    pub workers: crate::server::workers::StudioSession,
 }
 
 impl Entry {
@@ -87,6 +88,7 @@ impl Entry {
             req_window: Mutex::new((now, 0)),
             drive: crate::server::drive::DriveSession::default(),
             d1: crate::server::d1::D1Session::default(),
+            workers: crate::server::workers::StudioSession::default(),
         }
     }
 
@@ -145,6 +147,7 @@ impl Entry {
         }
         self.clear_zone_cache();
         self.drive.clear();
+        self.workers.clear();
         *self.auth.lock().await = None;
     }
 }

@@ -3,7 +3,6 @@ name: ci
 on:
   push:
     branches: ["main"]
-    tags: ["v*"]
     paths-ignore:
       - "**.md"
       - ".gitignore"
@@ -13,8 +12,10 @@ on:
   workflow_dispatch:
 
 env:
+  FLAREARC_VERSION: "1.0.0"
   CI_BUILD_ENABLED: "true"
   CI_TEST_ENABLED: "false"
+  CI_RELEASE_ENABLED: "false"
   IMAGE: nguyenduc1603/flarearc
   CARGO_TERM_COLOR: always
   CARGO_LEPTOS_VERSION: "0.3.12"
@@ -28,16 +29,26 @@ concurrency:
 
 jobs:
   build_switch:
-    name: read build switch
+    name: read CI configuration
     runs-on: ubuntu-24.04
     outputs:
       build_enabled: ${{ steps.config.outputs.build_enabled }}
       test_enabled: ${{ steps.config.outputs.test_enabled }}
+      release_enabled: ${{ steps.config.outputs.release_enabled }}
     steps:
+      - uses: actions/checkout@v4
       - id: config
         run: |
+          bash scripts/validate-version.sh
+          for switch in "$CI_BUILD_ENABLED" "$CI_TEST_ENABLED" "$CI_RELEASE_ENABLED"; do
+            if [[ "$switch" != "true" && "$switch" != "false" ]]; then
+              echo "CI switches must be either true or false." >&2
+              exit 1
+            fi
+          done
           echo "build_enabled=${CI_BUILD_ENABLED}" >> "$GITHUB_OUTPUT"
           echo "test_enabled=${CI_TEST_ENABLED}" >> "$GITHUB_OUTPUT"
+          echo "release_enabled=${CI_RELEASE_ENABLED}" >> "$GITHUB_OUTPUT"
 
   test:
     name: test
@@ -47,104 +58,108 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
           targets: wasm32-unknown-unknown
-
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test
-
       - name: Format
         run: cargo fmt --all -- --check
-
       - name: Unit tests (server)
         run: cargo test --locked --no-default-features --features ssr
-
       - name: Compile for the browser (WASM)
         run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features hydrate
 
-  image:
-    name: build and push image
-    needs: build_switch
-    if: ${{ needs.build_switch.outputs.build_enabled == 'true' && github.event_name != 'pull_request' }}
+  publish:
+    name: build and publish enabled outputs
+    needs: [build_switch, test]
+    if: >-
+      ${{ always() && !cancelled()
+          && needs.build_switch.result == 'success'
+          && (needs.test.result == 'success' || needs.test.result == 'skipped')
+          && (needs.build_switch.outputs.build_enabled == 'true' || needs.build_switch.outputs.release_enabled == 'true')
+          && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Read version from Cargo.toml
+      - name: Validate version and release target
         run: |
-          VERSION=$(awk -F'"' '/^version[[:space:]]*=/{print $2; exit}' Cargo.toml)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "Image will be tagged: $VERSION"
+          bash scripts/validate-version.sh
+          if [[ "$CI_RELEASE_ENABLED" == "true" ]]; then
+            tag="v${FLAREARC_VERSION}"
+            if tagged_commit="$(git rev-parse --verify "refs/tags/${tag}^{commit}" 2>/dev/null)"; then
+              if [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+                echo "${tag} already belongs to another commit. Set FLAREARC_VERSION manually to a new version in ci.yml." >&2
+                exit 1
+              fi
+            fi
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-
-      # Caches target/ and ~/.cargo/bin (cargo-leptos is compiled once, then reused).
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: release
           cache-bin: "true"
           save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      # wasm-bindgen and wasm-opt that cargo-leptos downloads.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/cargo-leptos
           key: cargo-leptos-tools-${{ hashFiles('Cargo.lock') }}
-
       - name: Install cargo-leptos
         run: |
           if ! cargo leptos --version 2>/dev/null | grep -q "${CARGO_LEPTOS_VERSION}"; then
             cargo install cargo-leptos --version "${CARGO_LEPTOS_VERSION}" --locked
           fi
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
       - name: Front-end assets
         run: |
           npm ci --no-audit --no-fund
           npm run build:assets
-
-      - name: Build server and WASM
+      - name: Build server and WASM once
         run: cargo leptos build --release
-
-      - name: Stage files for the image
+      - name: Stage shared build output
         run: |
           mkdir -p dist
           cp target/release/flarearc dist/flarearc
           cp -r target/site dist/site
           cp target/release/hash.txt dist/hash.txt
-          # Reuse the runner's CA bundle so image packaging needs no APT downloads.
+          printf '%s\n' "$FLAREARC_VERSION" > dist/VERSION
           test -s /etc/ssl/certs/ca-certificates.crt
           install -m 0644 /etc/ssl/certs/ca-certificates.crt dist/ca-certificates.crt
 
       - uses: docker/setup-buildx-action@v3
-
+        if: ${{ needs.build_switch.outputs.build_enabled == 'true' }}
       - uses: docker/login-action@v3
+        if: ${{ needs.build_switch.outputs.build_enabled == 'true' }}
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - id: meta
         uses: docker/metadata-action@v5
+        if: ${{ needs.build_switch.outputs.build_enabled == 'true' }}
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=${{ env.VERSION }},enable=${{ github.ref == 'refs/heads/main' }}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-            type=sha,format=short,prefix=sha-
-            type=ref,event=tag
-
+            type=raw,value=${{ env.FLAREARC_VERSION }}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.version=${{ env.FLAREARC_VERSION }}
       - uses: docker/build-push-action@v6
+        if: ${{ needs.build_switch.outputs.build_enabled == 'true' }}
         with:
           context: .
           file: Dockerfile.ci
@@ -152,3 +167,27 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - id: package
+        name: Package GitHub Release from the same build
+        if: ${{ needs.build_switch.outputs.release_enabled == 'true' }}
+        run: |
+          package="flarearc-v${FLAREARC_VERSION}-linux-amd64"
+          mkdir -p "dist/${package}/target"
+          cp dist/flarearc "dist/${package}/flarearc"
+          cp dist/hash.txt "dist/${package}/hash.txt"
+          cp -r dist/site "dist/${package}/target/site"
+          cp README.md LICENSE .env.example "dist/${package}/"
+          cp dist/VERSION "dist/${package}/VERSION"
+          tar -C dist -czf "dist/${package}.tar.gz" "$package"
+          (cd dist && sha256sum "${package}.tar.gz" > "${package}.tar.gz.sha256")
+          echo "archive=dist/${package}.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "checksum=dist/${package}.tar.gz.sha256" >> "$GITHUB_OUTPUT"
+      - name: Publish GitHub Release
+        if: ${{ needs.build_switch.outputs.release_enabled == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_ARCHIVE: ${{ steps.package.outputs.archive }}
+          RELEASE_CHECKSUM: ${{ steps.package.outputs.checksum }}
+        run: bash scripts/publish-release.sh
