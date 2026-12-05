@@ -50,7 +50,7 @@ impl std::ops::Deref for AppState {
 impl AppState {
     pub fn new(cfg: Config) -> Result<Self, String> {
         let http = reqwest::Client::builder()
-            .user_agent(concat!("FlareArc/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("FlareArc/{}", crate::version::current()))
             .timeout(std::time::Duration::from_secs(30))
             .connect_timeout(std::time::Duration::from_secs(10))
             .redirect(reqwest::redirect::Policy::none())

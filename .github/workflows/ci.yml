@@ -75,11 +75,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read version from Cargo.toml
+      # Manually bump the root VERSION file for each release; the UI embeds the same file.
+      - name: Read and validate image version
         run: |
-          VERSION=$(awk -F'"' '/^version[[:space:]]*=/{print $2; exit}' Cargo.toml)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "Image will be tagged: $VERSION"
+          version="$(bash scripts/read-version.sh)"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v${version}" ]]; then
+            echo "Git release tag must be v${version}, matching VERSION." >&2
+            exit 1
+          fi
+          echo "FLAREARC_VERSION=$version" >> "$GITHUB_ENV"
+          echo "Image tags: ${version}, latest"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -123,6 +128,7 @@ jobs:
           cp target/release/flarearc dist/flarearc
           cp -r target/site dist/site
           cp target/release/hash.txt dist/hash.txt
+          cp VERSION dist/VERSION
           # Reuse the runner's CA bundle so image packaging needs no APT downloads.
           test -s /etc/ssl/certs/ca-certificates.crt
           install -m 0644 /etc/ssl/certs/ca-certificates.crt dist/ca-certificates.crt
@@ -139,10 +145,10 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=${{ env.VERSION }},enable=${{ github.ref == 'refs/heads/main' }}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-            type=sha,format=short,prefix=sha-
-            type=ref,event=tag
+            type=raw,value=${{ env.FLAREARC_VERSION }}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.version=${{ env.FLAREARC_VERSION }}
 
       - uses: docker/build-push-action@v6
         with:

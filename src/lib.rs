@@ -18,6 +18,7 @@ pub mod logic;
 pub mod model;
 pub mod pages;
 pub mod util;
+pub mod version;
 
 #[cfg(feature = "ssr")]
 pub mod server;

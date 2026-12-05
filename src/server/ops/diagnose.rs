@@ -317,7 +317,7 @@ async fn https_probe(host: &str, ip: IpAddr) -> (DiagStatus, String, String) {
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(PROBE_TIMEOUT)
-        .user_agent(concat!("FlareArc-diagnose/", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("FlareArc-diagnose/{}", crate::version::current()))
         .build()
     {
         Ok(c) => c,

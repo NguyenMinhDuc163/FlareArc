@@ -178,7 +178,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/settings"><Icon name="settings"/>{t("nav.settings")}</A>
                 </nav>
                 <div class="rail__foot">
-                    <span class="rail__version">{concat!("v", env!("CARGO_PKG_VERSION"))}</span>
+                    <span class="rail__version">{crate::version::label()}</span>
                     <div class="rail__foot-row">
                         <button class="btn btn--ghost" type="button" aria-label=t("app.theme_toggle") on:click=move |_| {
                             let next = if theme.get_untracked() == "light" { "dark" } else { "light" };

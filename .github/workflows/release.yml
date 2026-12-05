@@ -29,8 +29,9 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "release_tag must use a version such as v0.1.0 or v0.1.0-rc.1" >&2
+          version="$(bash scripts/read-version.sh)"
+          if [[ "$RELEASE_TAG" != "v${version}" ]]; then
+            echo "Release tag must be v${version}, matching VERSION and the compiled UI." >&2
             exit 1
           fi
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
@@ -78,7 +79,7 @@ jobs:
           cp target/release/flarearc "dist/${package}/flarearc"
           cp target/release/hash.txt "dist/${package}/hash.txt"
           cp -r target/site "dist/${package}/target/site"
-          cp README.md LICENSE .env.example "dist/${package}/"
+          cp README.md LICENSE .env.example VERSION "dist/${package}/"
           tar -C dist -czf "dist/${package}.tar.gz" "$package"
           pushd dist
           sha256sum "${package}.tar.gz" > "${package}.tar.gz.sha256"

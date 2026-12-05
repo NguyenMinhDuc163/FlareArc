@@ -62,11 +62,20 @@ docker compose logs -f
 docker compose down
 ```
 
-Cổng `3334`. Compose lấy `nguyenduc1603/flarearc:1.0.0`.
+Cổng `3334`. Compose dùng `nguyenduc1603/flarearc:latest`.
 
 ## Build và push image (GitHub Actions)
 
-Workflow `.github/workflows/ci.yml` (job `test` rồi job `image`) tự chạy khi push lên `main` (bỏ qua thay đổi chỉ có file `.md`) và khi push tag `v*`. Mỗi lần push `:latest` và `:sha-<commit>`; tag `v*` thêm `:<tag>`. Chạy tay: tab Actions → ci → Run workflow.
+Version phát hành được cấu hình tại một chỗ: file [`VERSION`](../VERSION) ở thư mục gốc. Tự tăng giá trị trong file này trước mỗi bản phát hành, ví dụ `1.0.0` → `1.0.1`. Không thêm tiền tố `v`; có thể dùng prerelease như `1.1.0-rc.1`. Không cần đổi `Cargo.toml` hay cấu hình Compose.
+
+Workflow `.github/workflows/ci.yml` đọc và kiểm tra file này thành biến `FLAREARC_VERSION`. Ví dụ `VERSION` là `1.0.1`, cùng một image build được push với đúng hai tag:
+
+- `nguyenduc1603/flarearc:1.0.1`
+- `nguyenduc1603/flarearc:latest`
+
+Sidebar và Settings cùng hiển thị `v1.0.1`; OCI label `org.opencontainers.image.version` là `1.0.1`. Version được nhúng lúc biên dịch vào cả server và WASM; đổi `.env` hoặc runtime environment không thay version của image đã build. File `/app/VERSION` cũng được đóng gói trong image để đối chiếu. Build local và Docker từ source dùng cùng file `VERSION`.
+
+CI chạy khi push `main` (bỏ qua thay đổi chỉ có file `.md`), push tag `v*`, hoặc chạy tay ở Actions → ci → Run workflow. Bật/tắt build/test bằng các switch sẵn có ở đầu workflow. Nếu tạo Git tag, tên tag phải khớp file `VERSION`, ví dụ `v1.0.1`; workflow từ chối tag không khớp thay vì phát hành version khác UI. Version không tự tăng; mỗi build phát hành dùng giá trị anh đã đặt trong file.
 
 Cần secret `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN` trong Settings → Secrets and variables → Actions.
 
@@ -84,9 +93,10 @@ Job `image` build Rust ngay trên runner (có cache, lần sau chỉ biên dịc
 
 ## GitHub Release
 
-Workflow `.github/workflows/release.yml` tự chạy khi push tag dạng `v*`. Workflow dùng tên tag làm version, tạo GitHub Release, file `linux-amd64.tar.gz` và checksum SHA-256; tag có hậu tố như `v0.1.0-rc.1` được đánh dấu prerelease.
+Workflow `.github/workflows/release.yml` tự chạy khi push tag dạng `v*`. Workflow kiểm tra tên tag khớp `v` + nội dung file `VERSION`, rồi tạo GitHub Release, file `linux-amd64.tar.gz` và checksum SHA-256; tag có hậu tố như `v0.1.0-rc.1` được đánh dấu prerelease.
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+# Với VERSION đang là 1.0.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
