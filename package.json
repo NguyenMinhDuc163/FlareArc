@@ -11,7 +11,10 @@
     "build:d1": "esbuild js/d1-editor.js --bundle --format=esm --minify --sourcemap --outfile=public/js/d1-editor.js",
     "test:worker": "node --test worker/d1-gateway.test.mjs",
     "build:assets": "node scripts/copy-assets.mjs && npm run build:css && npm run build:term && npm run build:d1 && npm run build:workers",
-    "build:workers": "node scripts/build-workers.mjs"
+    "build:workers": "node scripts/build-workers.mjs",
+    "e2e": "playwright test",
+    "e2e:login": "node e2e/login.mjs",
+    "e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -29,6 +32,7 @@
     "@fontsource-variable/host-grotesk": "^5.3.0",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/cli": "^4.3.0",
     "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.0"

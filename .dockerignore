@@ -20,3 +20,9 @@ public/js/terminal.js
 public/js/terminal.js.map
 public/vendor/xterm.css
 public/fonts
+
+playwright/
+playwright-report/
+test-results/
+blob-report/
+e2e/

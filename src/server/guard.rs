@@ -104,7 +104,6 @@ impl Guard {
         })
     }
 
-    /// A 401 from Cloudflare means the grant no longer works: end the session.
     pub fn map(&self, e: AppError) -> AppError {
         if e == AppError::Unauthenticated {
             let entry = self.authed.entry.clone();
