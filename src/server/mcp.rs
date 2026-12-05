@@ -80,7 +80,13 @@ fn valid_redirect(raw: &str) -> bool {
         return false;
     }
     if u.scheme() == "https" {
-        return u.host_str().is_some();
+        return match u.host() {
+            Some(url::Host::Domain(host)) => host
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-')),
+            Some(url::Host::Ipv4(_)) | Some(url::Host::Ipv6(_)) => true,
+            None => false,
+        };
     }
     u.scheme() == "http" && matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "::1"))
 }
@@ -583,6 +589,30 @@ pub struct AuthorizeQuery {
     pub scope: Option<String>,
 }
 
+fn consent_response(mut response: Response, app_origin: &str, redirect_uri: &str) -> Response {
+    if !valid_redirect(redirect_uri) {
+        return (StatusCode::BAD_REQUEST, "Invalid redirect URI.").into_response();
+    }
+    let Ok(callback) = url::Url::parse(redirect_uri) else {
+        return (StatusCode::BAD_REQUEST, "Invalid redirect URI.").into_response();
+    };
+    let policy = super::routes::content_security_policy(
+        app_origin,
+        Some(&callback.origin().ascii_serialization()),
+    );
+    let Ok(policy) = HeaderValue::from_str(&policy) else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not prepare consent.",
+        )
+            .into_response();
+    };
+    response
+        .headers_mut()
+        .insert(header::CONTENT_SECURITY_POLICY, policy);
+    response
+}
+
 pub async fn authorize(
     State(app): State<AppState>,
     headers: HeaderMap,
@@ -629,6 +659,7 @@ pub async fn authorize(
         return (StatusCode::BAD_REQUEST, "Unsupported OAuth scope.").into_response();
     }
     let visible_scopes = requested_scopes.clone();
+    let redirect_uri = q.redirect_uri.clone();
     let sid = match session.id().map(|x| x.to_string()) {
         Some(s)
             if app
@@ -709,9 +740,10 @@ pub async fn authorize(
             )
         })
         .collect::<String>();
-    Html(format!(r#"<!doctype html><html lang="{lang_code}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{authorize} {title}</title><link rel="stylesheet" href="/app.css"><body><main class="mcp-consent"><form class="panel mcp-consent__card" method="post" action="/mcp/oauth/consent"><div class="panel__head"><div><h1>{authorize} {title}</h1><p>{body}</p></div></div><div class="panel__body stack"><input type="hidden" name="request_id" value="{id}"><input type="hidden" name="csrf" value="{csrf}"><label class="field"><span>{account}</span><select class="select" name="account">{options}</select></label><label class="field"><span>{zones}</span><input class="input" name="zones" maxlength="400" placeholder="{zones_hint}" value="*"></label><label class="field"><span>{mode}</span><select class="select" name="mode"><option value="read_only">{read_only}</option><option value="approval">{approval}</option></select></label><label class="field"><span>{lifetime}</span><select class="select" name="duration"><option value="1">{hour}</option><option value="8" selected>{hours8}</option><option value="24">{hours24}</option></select></label><fieldset class="mcp-scope"><legend>{groups}</legend><label><input type="checkbox" name="tools" value="infra:read" checked disabled> {view}</label><input type="hidden" name="tools" value="infra:read"><label><input type="checkbox" name="tools" value="infra:diagnose" {diagnose_attr}> {diagnose}</label><label><input type="checkbox" name="tools" value="deploy:write" {deploy_attr}> {deploy}</label><label><input type="checkbox" name="tools" value="remote:write" {remote_attr}> {remote}</label><label><input type="checkbox" name="tools" value="tunnel:write" {tunnels_attr}> {tunnels}</label><label><input type="checkbox" name="tools" value="dns:write" {dns_attr}> {dns}</label><label><input type="checkbox" name="tools" value="access:write" {access_attr}> {access}</label><label><input type="checkbox" name="tools" value="infra:delete" {delete_attr}> {delete}</label>{inventory_scopes}</fieldset></div><div class="panel__foot"><button class="btn btn--primary" name="decision" value="allow">{allow}</button><button class="btn btn--secondary" name="decision" value="deny">{deny}</button></div></form></main></body></html>"#,
+    let response = Html(format!(r#"<!doctype html><html lang="{lang_code}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{authorize} {title}</title><link rel="stylesheet" href="/app.css"><body><main class="mcp-consent"><form class="panel mcp-consent__card" method="post" action="/mcp/oauth/consent"><div class="panel__head"><div><h1>{authorize} {title}</h1><p>{body}</p></div></div><div class="panel__body stack"><input type="hidden" name="request_id" value="{id}"><input type="hidden" name="csrf" value="{csrf}"><label class="field"><span>{account}</span><select class="select" name="account">{options}</select></label><label class="field"><span>{zones}</span><input class="input" name="zones" maxlength="400" placeholder="{zones_hint}" value="*"></label><label class="field"><span>{mode}</span><select class="select" name="mode"><option value="read_only">{read_only}</option><option value="approval">{approval}</option></select></label><label class="field"><span>{lifetime}</span><select class="select" name="duration"><option value="1">{hour}</option><option value="8" selected>{hours8}</option><option value="24">{hours24}</option></select></label><fieldset class="mcp-scope"><legend>{groups}</legend><label><input type="checkbox" name="tools" value="infra:read" checked disabled> {view}</label><input type="hidden" name="tools" value="infra:read"><label><input type="checkbox" name="tools" value="infra:diagnose" {diagnose_attr}> {diagnose}</label><label><input type="checkbox" name="tools" value="deploy:write" {deploy_attr}> {deploy}</label><label><input type="checkbox" name="tools" value="remote:write" {remote_attr}> {remote}</label><label><input type="checkbox" name="tools" value="tunnel:write" {tunnels_attr}> {tunnels}</label><label><input type="checkbox" name="tools" value="dns:write" {dns_attr}> {dns}</label><label><input type="checkbox" name="tools" value="access:write" {access_attr}> {access}</label><label><input type="checkbox" name="tools" value="infra:delete" {delete_attr}> {delete}</label>{inventory_scopes}</fieldset></div><div class="panel__foot"><button class="btn btn--primary" name="decision" value="allow">{allow}</button><button class="btn btn--secondary" name="decision" value="deny">{deny}</button></div></form></main></body></html>"#,
         lang_code=lang.code(), authorize=l("mcp.consent.authorize"), body=l("mcp.consent.body"), account=l("mcp.consent.account"), zones=l("mcp.consent.zones"), zones_hint=l("mcp.consent.zones_hint"), mode=l("mcp.consent.mode"), read_only=l("mcp.consent.read_only"), approval=l("mcp.consent.approval"), lifetime=l("mcp.consent.lifetime"), hour=l("mcp.consent.hour"), hours8=l("mcp.consent.hours8"), hours24=l("mcp.consent.hours24"), groups=l("mcp.consent.groups"), view=l("mcp.consent.view"), diagnose=l("mcp.consent.diagnose"), deploy=l("mcp.consent.deploy"), remote=l("mcp.consent.remote"), tunnels=l("mcp.consent.tunnels"), dns=l("mcp.consent.dns"), access=l("mcp.consent.access"), delete=l("mcp.consent.delete"), allow=l("mcp.consent.allow"), deny=l("mcp.consent.deny"), diagnose_attr=scope_attr("infra:diagnose", true), deploy_attr=scope_attr("deploy:write", false), remote_attr=scope_attr("remote:write", false), tunnels_attr=scope_attr("tunnel:write", false), dns_attr=scope_attr("dns:write", false), access_attr=scope_attr("access:write", false), delete_attr=scope_attr("infra:delete", false)
-    )).into_response()
+    )).into_response();
+    consent_response(response, &app.cfg.app_origin, &redirect_uri)
 }
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -772,11 +804,15 @@ pub async fn consent(
         return (StatusCode::FORBIDDEN, "Authorization owner mismatch.").into_response();
     }
     if f.decision != "allow" {
-        return Redirect::to(&oauth_redirect(
+        return consent_response(
+            Redirect::to(&oauth_redirect(
+                &p.redirect_uri,
+                &[("error", "access_denied"), ("state", &p.state)],
+            ))
+            .into_response(),
+            &app.cfg.app_origin,
             &p.redirect_uri,
-            &[("error", "access_denied"), ("state", &p.state)],
-        ))
-        .into_response();
+        );
     }
     let authed = match auth::authorize_sid(&app, &sid, true).await {
         Ok(a) => a,
@@ -845,11 +881,15 @@ pub async fn consent(
             expires: Instant::now() + CODE_TTL,
         },
     );
-    Redirect::to(&oauth_redirect(
+    consent_response(
+        Redirect::to(&oauth_redirect(
+            &p.redirect_uri,
+            &[("code", &code), ("state", &p.state)],
+        ))
+        .into_response(),
+        &app.cfg.app_origin,
         &p.redirect_uri,
-        &[("code", &code), ("state", &p.state)],
-    ))
-    .into_response()
+    )
 }
 fn oauth_redirect(base: &str, pairs: &[(&str, &str)]) -> String {
     let mut u = url::Url::parse(base).expect("validated redirect");
