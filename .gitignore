@@ -39,3 +39,9 @@ node_modules/
 /public/js/workers-studio.css*
 /public/js/workers-chunks/
 /public/js/monaco/
+
+/playwright/.auth/
+/playwright-report/
+/test-results/
+/blob-report/
+/playwright/.cache/
