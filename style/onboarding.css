@@ -109,3 +109,33 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
 .fa-setup-inline .fa-setup-row { padding-inline:var(--s-3); border:0; }
 @media(max-width:700px) { .fa-setup-row { align-items:stretch; flex-direction:column; gap:var(--s-3); } .fa-setup-row > .actions { max-width:100%; } .fa-setup-inline > summary > span { display:block; margin-inline-start:var(--s-4); } }
 @media(pointer:coarse) { .fa-setup-toggle,.fa-setup-inline > summary { min-height:44px; } }
+
+/* One visual owner: a quiet, nonmodal coachmark beside the real control. */
+.fa-guide-target { outline:2px solid color-mix(in srgb,var(--accent) 80%,transparent) !important; outline-offset:5px; border-radius:var(--r-sm,6px); }
+.fa-guide-coachmark { position:fixed; inset:auto; margin:0; z-index:10002; box-sizing:border-box; width:332px; padding:16px; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 14px 42px #0003; overflow:auto; overscroll-behavior:contain; animation:fa-guide-enter 180ms ease-out; font-family:inherit; }
+.fa-guide-coachmark::backdrop { background:transparent; pointer-events:none; }
+.fa-guide-coachmark__top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; }
+.fa-guide-coachmark__progress { font-size:11px; font-variant-numeric:tabular-nums; color:var(--muted); letter-spacing:.03em; }
+.fa-guide-coachmark__close { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:0; background:transparent; color:var(--muted); border-radius:var(--r-sm); font:inherit; font-size:22px; cursor:pointer; }
+.fa-guide-coachmark__close:hover { color:var(--ink); background:var(--surface-2,var(--bg)); }
+.fa-guide-coachmark h3 { margin:0 0 7px; font-size:15px; font-weight:600; line-height:1.4; letter-spacing:-.012em; }
+.fa-guide-coachmark p { margin:0; font-size:13px; line-height:1.65; color:var(--muted); text-wrap:pretty; }
+.fa-guide-coachmark__actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
+.fa-guide-coachmark__status { display:block; margin-top:10px; font-size:11px; line-height:1.5; color:var(--muted); }
+.fa-guide-coachmark button:focus-visible,.fa-guide-picker summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.fa-guide-picker { position:relative; }
+.fa-guide-picker > summary { list-style:none; cursor:pointer; }
+.fa-guide-picker > summary::-webkit-details-marker { display:none; }
+.fa-guide-picker__menu { position:absolute; inset-inline-end:0; top:calc(100% + 8px); z-index:45; width:min(300px,calc(100vw - 32px)); max-height:min(420px,65dvh); overflow:auto; padding:7px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 10px 32px #0002; }
+.fa-guide-picker__menu .btn { width:100%; justify-content:flex-start; text-align:start; min-height:40px; border:0; background:transparent; font-size:13px; font-weight:500; white-space:normal; }
+.fa-guide-picker__menu .btn:hover { background:var(--surface-2,var(--bg)); }
+.fa-onboarding-invite .fa-guide-picker__menu { inset-inline-start:0; inset-inline-end:auto; }
+.fa-onboarding-resume { padding:5px; width:auto; max-width:calc(100vw - 32px); border-radius:var(--r-lg); bottom:12px; right:12px; gap:4px; box-shadow:0 4px 18px #0002; }
+.fa-guide-fallback { max-width:300px; padding:14px; }
+.fa-setup-details { font-size:12px; margin-top:8px; }
+.fa-setup-details summary { cursor:pointer; color:var(--muted); }
+.fa-setup-details p { margin-top:8px; line-height:1.6; }
+@keyframes fa-guide-enter { from {opacity:0;transform:translateY(4px)} to {opacity:1;transform:translateY(0)} }
+@media(max-width:700px) { .fa-guide-coachmark { width:300px; padding:14px; } .fa-guide-picker__menu { position:fixed; inset-inline:16px; top:auto; bottom:max(16px,env(safe-area-inset-bottom)); width:auto; max-height:55dvh; } .fa-guide-coachmark__actions .btn,.fa-guide-picker__menu .btn { min-height:44px; } }
+@media(pointer:coarse) { .fa-guide-coachmark__close { width:44px;height:44px; } .fa-guide-coachmark__actions .btn { min-height:44px; } }
+@media(prefers-reduced-motion:reduce) { .fa-guide-coachmark { animation:none; } }

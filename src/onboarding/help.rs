@@ -95,7 +95,7 @@ pub fn ManualIndex(query: RwSignal<String>, route: Signal<String>) -> impl IntoV
         <div class="fa-manual-index-list">{move || {
             let query=super::views::normalized(&query.get());let route=route.get();
             let mut guides:Vec<_>=manual::MANUALS.iter().filter(|guide| {
-                if query.is_empty(){return true;}
+                if query.is_empty(){return guide.route==registry::canonical(&route);}
                 let mut text=format!("{} {} {}",guide.id,guide.route,guide.anchor);
                 for lang in [crate::i18n::Lang::En,crate::i18n::Lang::Vi] {
                     for key in [guide.title,guide.prerequisites,guide.limit].into_iter().chain(guide.steps.iter().copied()) {text.push(' ');text.push_str(crate::i18n::lookup(lang,key));}

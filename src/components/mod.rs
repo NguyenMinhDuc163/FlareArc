@@ -171,7 +171,7 @@ pub fn PageHead(
                 <h1>{move || title.get()}</h1>
                 <p>{move || sub.get()}</p>
             </div>
-            <div class="actions">{children.map(|c|c())}<crate::onboarding::ManualAction/><crate::onboarding::GuideButton/></div>
+            <div class="actions">{children.map(|c|c())}<crate::onboarding::GuideButton/></div>
         </header>
     }
 }
@@ -332,6 +332,7 @@ pub fn Confirm(
     #[prop(optional)] danger: bool,
     #[prop(into)] pending: Signal<bool>,
     on_confirm: Callback<()>,
+    #[prop(optional)] tour: &'static str,
     children: ChildrenFn,
 ) -> impl IntoView {
     Effect::new(move |_| {
@@ -354,8 +355,8 @@ pub fn Confirm(
                     <h2>{move || title.get()}</h2>
                     <div class="stack">{children.with_value(|c| c())}</div>
                     <div class="modal__foot">
-                        <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
-                        <button type="button" class=if danger { "btn btn--danger" } else { "btn btn--primary" } disabled=move || pending.get() class:is-busy=move || pending.get() on:click=move |_| on_confirm.run(())>{move || confirm.get()}</button>
+                        <button data-guide-cancel="" type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
+                        <button data-tour=tour type="button" class=if danger { "btn btn--danger" } else { "btn btn--primary" } disabled=move || pending.get() class:is-busy=move || pending.get() on:click=move |_| on_confirm.run(())>{move || confirm.get()}</button>
                     </div>
                 </div>
             </div>
@@ -372,7 +373,15 @@ pub fn Field(
     #[prop(optional)] help: &'static str,
     children: Children,
 ) -> impl IntoView {
-    let topic = if help.is_empty() { tour } else { help };
+    let topic = if help.is_empty() {
+        if tour.ends_with(".name") {
+            ""
+        } else {
+            tour
+        }
+    } else {
+        help
+    };
     view! {
         <div class=format!("field {class}") data-tour=(!tour.is_empty()).then_some(tour)>
             <div class="fa-field-label"><span class="label">{move || label.get()}</span><crate::onboarding::HelpTrigger topic=topic/></div>
@@ -523,12 +532,24 @@ pub fn ZoneHint(
     #[prop(optional)] quiet: bool,
 ) -> impl IntoView {
     let app = use_ap();
+    let guidance = crate::onboarding::Tracker::new(app);
+    let revision = RwSignal::new(0u32);
+    #[cfg(feature = "hydrate")]
+    {
+        let refresh = window_event_listener(
+            leptos::ev::Custom::<web_sys::Event>::new("flarearc-zones-changed"),
+            move |_| revision.update(|n| *n += 1),
+        );
+        on_cleanup(move || refresh.remove());
+    }
     let state = RwSignal::new(Hint::Idle);
     let latest = StoredValue::new(Latest::default());
     Effect::new(move |_| {
+        let _ = revision.get();
         let h = hostname.get();
         // Reading the context subscribes to the account, so switching account restarts the lookup.
         let c = app.ctx();
+        let proof = guidance.capture_action_for(&c.account);
         let id = latest.try_update_value(|l| l.next()).unwrap_or(0);
         if h.trim().is_empty() {
             state.set(Hint::Idle);
@@ -536,12 +557,12 @@ pub fn ZoneHint(
         }
         state.set(Hint::Searching);
         later(300, move || {
-            if !latest.with_value(|l| l.is_current(id)) {
+            if !latest.try_with_value(|l| l.is_current(id)).unwrap_or(false) {
                 return;
             }
             leptos::task::spawn_local(async move {
                 let r = detect_zone(c, h, allow_url).await;
-                if !latest.with_value(|l| l.is_current(id)) {
+                if !latest.try_with_value(|l| l.is_current(id)).unwrap_or(false) {
                     return;
                 }
                 match r {
@@ -557,6 +578,15 @@ pub fn ZoneHint(
                                 }
                             }
                         }
+                        proof.set(
+                            "zone.match",
+                            crate::onboarding::confirmed(
+                                d.state == DetectState::Found
+                                    && d.candidates.iter().any(|z| {
+                                        z.id == selected.get_untracked() && z.status == "active"
+                                    }),
+                            ),
+                        );
                         state.set(Hint::Done(d));
                     }
                     Err(e) => {
@@ -570,7 +600,7 @@ pub fn ZoneHint(
         });
     });
     view! {
-        <div class="zone-hint" aria-live="polite">
+        <div data-tour="zone.match" class="zone-hint" aria-live="polite">
             {move || match state.get() {
                 Hint::Idle => ().into_any(),
                 Hint::Searching => view! { <p class="muted"><span class="spinner" aria-hidden="true"></span>{t("zone.searching")}</p> }.into_any(),
@@ -596,7 +626,7 @@ pub fn ZoneHint(
                     }
                     // `quiet` forms (DNS names, Access destinations) may hold relative or private names, so a miss is not an error there.
                     _ if quiet => ().into_any(),
-                    _ => view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{srv(&d.message)}</div></div> }.into_any(),
+                    _ => view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{srv(&d.message)}<Show when=move||d.state==DetectState::NotFound><div class="actions"><button data-tour="zone.recheck" type="button" class="btn btn--ghost btn--sm" on:click=move |_|revision.update(|n|*n+=1)>{t("common.refresh")}</button>{crate::onboarding::registry::guide("setup.domain-hostname").map(|guide|view!{<crate::onboarding::GuideLaunch guide label="onboarding.guide_setup"/>})}</div><crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::Domains/></Show></div></div> }.into_any(),
                 },
             }}
         </div>

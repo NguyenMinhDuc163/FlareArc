@@ -54,7 +54,7 @@ pub fn TunnelsPage() -> impl IntoView {
 
         <div class="tabs" role="tablist" aria-label=t("tunnels.tabs_aria")>
             <button role="tab" aria-selected=move || (tab.get() == "tunnels").to_string() on:click=move |_| tab.set("tunnels")>{t("tunnels.title")}</button>
-            <button role="tab" aria-selected=move || (tab.get() == "routes").to_string() on:click=move |_| tab.set("routes")>{t("tunnels.tab_private")}</button>
+            <button data-tour="tunnels.page.private" role="tab" aria-selected=move || (tab.get() == "routes").to_string() on:click=move |_| tab.set("routes")>{t("tunnels.tab_private")}</button>
         </div>
 
         <Show when=move || tab.get() == "tunnels" fallback=move || view! { <PrivateRoutes tunnels/> }>
@@ -70,7 +70,7 @@ pub fn TunnelsPage() -> impl IntoView {
                     } else if shown.is_empty() {
                         view! { <EmptyState icon="search" title=t("tunnels.nomatch.title") body=t("tunnels.nomatch.body")/> }.into_any()
                     } else {
-                        view! { <div class="table-wrap"><table class="table">
+                        view! { <div class="table-wrap" data-tour-list="tunnels"><table class="table">
                             <thead><tr><th>{t("common.name")}</th><th>{t("common.status")}</th><th>{t("tunnels.th.managed")}</th><th>{t("tunnels.th.since")}</th><th></th></tr></thead>
                             <tbody>
                                 {shown.into_iter().map(|t| {
@@ -79,7 +79,7 @@ pub fn TunnelsPage() -> impl IntoView {
                                     let at = t.conns_active_at.clone();
                                     let st = t.status.clone();
                                     view! { <tr>
-                                    <td><button class="row-link" on:click=move |_| open_detail(t2.clone())>{t.name.clone()}</button><div class="cell-sub">{t.id.clone()}</div></td>
+                                    <td><button data-tour="tunnels.select" data-tour-choice="" class="row-link" on:click=move |_| open_detail(t2.clone())>{t.name.clone()}</button><div class="cell-sub">{t.id.clone()}</div></td>
                                     <td><Badge tone=status_tone(&t.status) text=move || td("status", &st) live={t.status == "healthy"}/></td>
                                     <td>{move || if remote { ts("tunnels.managed.remote") } else { ts("tunnels.managed.local") }}</td>
                                     <td class="muted">{move || at.as_deref().map(short_time).unwrap_or_else(|| ts("tunnels.never_connected"))}</td>
@@ -124,7 +124,7 @@ fn NewTunnel(
             busy,
             async move {
                 guidance
-                    .capture_for(&c.account)
+                    .capture_action_for(&c.account)
                     .observe("tunnels.exists", create_tunnel(c, n), |_value| {
                         crate::onboarding::state::TaskState::Satisfied
                     })
@@ -149,7 +149,7 @@ fn NewTunnel(
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&err.get())}</p>
                 <div class="drawer__foot" style="margin:auto calc(-1 * var(--s-5)) calc(-1 * var(--s-5))">
                     <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
-                    <button type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("tunnels.new.submit")}</button>
+                    <button data-tour="tunnels.submit" type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("tunnels.new.submit")}</button>
                 </div>
             </form>
         </Drawer>
@@ -174,8 +174,8 @@ fn TunnelDetail(
             </div>
             <div class="tabs" role="tablist" aria-label=tt("tunnels.detail.aria")>
                 <button role="tab" aria-selected=move || (tab.get() == "install").to_string() on:click=move |_| tab.set("install")>{tt("tunnels.tab.install")}</button>
-                <button role="tab" aria-selected=move || (tab.get() == "routes").to_string() on:click=move |_| tab.set("routes")>{tt("tunnels.tab.published")}</button>
-                <button role="tab" aria-selected=move || (tab.get() == "connectors").to_string() on:click=move |_| tab.set("connectors")>{tt("tunnels.tab.connectors")}</button>
+                <button data-tour="tunnels.tab.routes" role="tab" aria-selected=move || (tab.get() == "routes").to_string() on:click=move |_| tab.set("routes")>{tt("tunnels.tab.published")}</button>
+                <button data-tour="tunnels.tab.connectors" role="tab" aria-selected=move || (tab.get() == "connectors").to_string() on:click=move |_| tab.set("connectors")>{tt("tunnels.tab.connectors")}</button>
                 <button role="tab" aria-selected=move || (tab.get() == "diagnose").to_string() on:click=move |_| tab.set("diagnose")>{tt("tunnels.tab.diagnose")}</button>
                 <button role="tab" aria-selected=move || (tab.get() == "manage").to_string() on:click=move |_| tab.set("manage")>{tt("tunnels.manage")}</button>
             </div>
@@ -326,7 +326,7 @@ fn ConnectorsPanel(id: String) -> impl IntoView {
     let res = Resource::new(
         move || app.ctx(),
         move |c| {
-            guidance.capture_for(&c.account).observe(
+            guidance.capture_action_for(&c.account).observe(
                 "tunnels.connected",
                 tunnel_connectors(c, id.get_value()),
                 |value| crate::onboarding::confirmed(value.iter().any(|c| !c.conns.is_empty())),
@@ -338,7 +338,7 @@ fn ConnectorsPanel(id: String) -> impl IntoView {
     });
     view! {
         <div data-tour="tunnels.connectors" class="stack">
-            <div class="row between"><span class="muted">{t("tunnels.conn.intro")}</span><button class="btn btn--ghost btn--sm" on:click=move |_| res.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button></div>
+            <div class="row between"><span class="muted">{t("tunnels.conn.intro")}</span><button data-tour="tunnels.connectors.refresh" class="btn btn--ghost btn--sm" on:click=move |_| res.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button></div>
             <div class="panel">
                 {load(res, 3, |list| if list.is_empty() {
                     view! { <EmptyState icon="server" title=t("tunnels.conn.empty.title") body=t("tunnels.conn.empty.body")/> }.into_any()
@@ -636,7 +636,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
         busy.set(true);
         leptos::task::spawn_local(async move {
             match guidance
-                .capture_for(&c.account)
+                .capture_action_for(&c.account)
                 .observe(
                     "tunnels.route",
                     save_ingress(c, i, v, op, publish),
@@ -679,7 +679,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
             busy,
             async move {
                 guidance
-                    .capture_for(&c.account)
+                    .capture_action_for(&c.account)
                     .observe(
                         "tunnels.route",
                         save_ingress(c, i, v, IngressOp::Move { key, to }, None),
@@ -706,7 +706,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
             busy,
             async move {
                 guidance
-                    .capture_for(&c.account)
+                    .capture_action_for(&c.account)
                     .observe(
                         "tunnels.route",
                         save_ingress(c, i, v, IngressOp::Delete(key), None),
@@ -730,7 +730,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
         <div data-tour="tunnels.routes" class="stack">
             <div class="row between">
                 <span class="muted">{t("tunnels.routes.intro")}</span>
-                <button class="btn btn--primary btn--sm" on:click=new_rule><Icon name="plus" small=true/>{t("tunnels.routes.add")}</button>
+                <button data-tour="tunnels.route.add" class="btn btn--primary btn--sm" on:click=new_rule><Icon name="plus" small=true/>{t("tunnels.routes.add")}</button>
             </div>
 
             <Show when=move || form_open.get()>
@@ -766,7 +766,7 @@ fn RoutesPanel(id: String) -> impl IntoView {
                     </div>
                     <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&status.get())}</p>
                     <div class="actions">
-                        <button class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("tunnels.routes.save")}</button>
+                        <button data-tour="tunnels.route.save" class="btn btn--primary" type="submit" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("tunnels.routes.save")}</button>
                         <button class="btn btn--secondary" type="button" on:click=move |_| form_open.set(false)>{t("common.cancel")}</button>
                     </div>
                 </form>
@@ -901,7 +901,7 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
             let r = match id {
                 Some(id) => {
                     guidance
-                        .capture_for(&c.account)
+                        .capture_action_for(&c.account)
                         .observe(
                             "tunnels.private",
                             update_private_route(c, id, i),
@@ -911,7 +911,7 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
                 }
                 None => {
                     guidance
-                        .capture_for(&c.account)
+                        .capture_action_for(&c.account)
                         .observe("tunnels.private", create_private_route(c, i), |_value| {
                             crate::onboarding::state::TaskState::Satisfied
                         })
@@ -948,7 +948,7 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
     view! {
         <div data-tour="tunnels.private" class="row between">
             <span class="muted">{t("tunnels.priv.intro")}</span>
-            <button class="btn btn--primary" on:click=add><Icon name="plus" small=true/>{t("tunnels.routes.add")}</button>
+            <button data-tour="tunnels.private.add" class="btn btn--primary" on:click=add><Icon name="plus" small=true/>{t("tunnels.routes.add")}</button>
         </div>
         <section class="panel" aria-label=t("tunnels.tab_private")>
             {load(routes, 4, move |list| if list.is_empty() {
@@ -992,7 +992,7 @@ fn PrivateRoutes(tunnels: Resource<Result<Vec<Tunnel>, AppError>>) -> impl IntoV
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&err.get())}</p>
                 <div class="drawer__foot" style="margin:auto calc(-1 * var(--s-5)) calc(-1 * var(--s-5))">
                     <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
-                    <button type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("tunnels.routes.save")}</button>
+                    <button data-tour="tunnels.private.save" type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("tunnels.routes.save")}</button>
                 </div>
             </form>
         </Drawer>

@@ -6,107 +6,100 @@ use crate::{
 use leptos::prelude::*;
 use leptos_router::{components::A, hooks::use_location};
 
+/// Real navigation anchors retain router and workspace dirty-navigation guards.
 #[component]
-pub fn GuideButton() -> impl IntoView {
+pub fn GuideLaunch(
+    guide: &'static registry::GuideDef,
+    #[prop(optional)] label: &'static str,
+) -> impl IntoView {
     let ctx = use_context::<OnboardingCtx>();
-    ctx.map(|ctx| view! { <button type="button" class="btn btn--secondary fa-onboarding-guide" on:click=move |_| ctx.open_help(false)><Icon name="info" small=true/>{t("onboarding.guide")}</button> })
+    let pathname = use_location().pathname;
+    view! {<A href=move||if guide.route=="*"{pathname.get()}else{guide.route.into()} attr:class="btn btn--secondary btn--sm" attr:data-guide-launch=guide.id on:click=move|event:leptos::ev::MouseEvent|{
+        if event.default_prevented(){return;}
+        if let Some(ctx)=ctx {
+            if guide.route=="*"||registry::canonical(&pathname.get_untracked())==guide.route {event.prevent_default();if guide.id.starts_with("setup."){ctx.start_setup(guide.id,&pathname.get_untracked());}else{ctx.start(guide.id,false);}}
+            else {ctx.queue_launch(guide.id,pathname.get_untracked());}
+        }
+    }>{move||if label.is_empty(){let title=ts(guide.title);if ctx.is_some_and(|c|c.preferences.with(|p|p.resume.contains_key(guide.id))){format!("{} · {}",title,ts("onboarding.resume"))}else{title}}else{ts(label)}}</A>}
+}
+#[component]
+pub fn GuideButton(#[prop(optional)] goals: bool) -> impl IntoView {
+    let Some(ctx) = use_context::<OnboardingCtx>() else {
+        return ().into_any();
+    };
+    let pathname = use_location().pathname;
+    let more = RwSignal::new(false);
+    let header = !goals;
+    view!{{move||{
+        let route=pathname.get();let goals=goals||registry::canonical(&route)=="/";
+        let guides:Vec<_>=registry::GUIDES.iter().filter(|g|goals||g.route==registry::canonical(&route)).filter(|g|g.id!="account.switch"||ctx.account_count>1).collect();
+        if guides.len()==1 {return view!{<GuideLaunch guide=guides[0] label="onboarding.show_me"/>}.into_any();}
+        view!{<details class="fa-guide-picker" data-guide-picker=""><summary data-tour=if header&&route=="/"{"overview.task-launcher"}else{""} class="btn btn--secondary"><Icon name="info" small=true/>{t("onboarding.show_me")}</summary><div class="fa-guide-picker__menu" role="group" aria-label=t("onboarding.choose_task") data-tour="overview.task-choices">
+            {move||guides.iter().copied().filter(|g|!goals||more.get()||["pages.first-site","workers.first-api","remote.first-device","d1.first-query","drive.first-file"].contains(&g.id)).map(|g|view!{<GuideLaunch guide=g/>}).collect_view()}
+            <Show when=move||goals&&!more.get()><button type="button" class="btn btn--ghost btn--sm" on:click=move |_|more.set(true)>{t("onboarding.more_tasks")}</button></Show>
+        </div></details>}.into_any()
+    }}}.into_any()
 }
 #[component]
 pub fn HelpLauncher() -> impl IntoView {
     let ctx = use_context::<OnboardingCtx>();
-    ctx.map(|ctx| view! { <button type="button" class="btn btn--ghost fa-onboarding-launcher" data-tour="shell.help" aria-haspopup="dialog" on:click=move |_| ctx.open_help(false)><Icon name="search" small=true/>{t("onboarding.help")}</button> })
+    ctx.map(|ctx|view!{<button type="button" class="btn btn--ghost fa-onboarding-launcher" data-tour="shell.help" aria-haspopup="dialog" on:click=move |_|ctx.open_help(false)><Icon name="search" small=true/>{t("onboarding.reference")}</button>})
 }
 #[component]
 pub fn GettingStarted() -> impl IntoView {
     let Some(ctx) = use_context::<OnboardingCtx>() else {
         return ().into_any();
     };
-    view! {
-        <Show when=move || ctx.ready.get() && ctx.preferences.with(|p| p.enabled && !p.dismissed)>
-            <section class="panel fa-onboarding-invite" class:fa-onboarding-invite--existing=move||ctx.evidence.with(|e|e.values().any(|v|*v==TaskState::Satisfied)) data-tour="overview.getting-started" aria-label=t("onboarding.invite_title")>
-                <div><h2>{t("onboarding.invite_title")}</h2><p>{move || if ctx.evidence.with(|e| e.values().any(|v| *v == TaskState::Satisfied)) { ts("onboarding.existing") } else { ts("onboarding.invite_body") }}</p></div>
-                <div class="actions"><a class="btn btn--ghost" href="/settings#workspace-setup">{t("setup.title")}</a><button class="btn btn--secondary" type="button" on:click=move |_| ctx.open_help(true)>{t("onboarding.goals")}</button><button class="btn btn--ghost" type="button" on:click=move |_| ctx.save(|p| p.dismissed=true)>{t("onboarding.later")}</button></div>
-            </section>
-        </Show>
-        <Show when=move || ctx.ready.get() && ctx.preferences.with(|p| p.enabled && !p.checklist_hidden && !p.goals.is_empty())>
-            <section class="panel fa-onboarding-checklist" data-tour="overview.tasks">
-                <div class="panel__head"><h2>{t("onboarding.checklist")}</h2><button class="btn btn--ghost btn--sm" type="button" on:click=move |_| ctx.save(|p| p.checklist_hidden=true)>{t("onboarding.hide")}</button></div>
-                <div class="panel__body stack">
-                    {move || ctx.preferences.get().goals.into_iter().take(3).filter_map(|id| registry::guide(&id)).map(move |g| view! { <TaskRow ctx guide=g/> }).collect_view()}
-                    <button type="button" class="btn btn--ghost" on:click=move |_|ctx.open_help(true)>{t("onboarding.change_goals")}</button>
-                </div>
-            </section>
-        </Show>
-    }.into_any()
+    view!{<Show when=move||ctx.ready.get()&&ctx.preferences.with(|p|p.enabled&&!p.dismissed)>
+        <section class="panel fa-onboarding-invite" data-tour="overview.getting-started" aria-label=t("onboarding.invite_title")>
+            <div><h2>{t("onboarding.invite_title")}</h2><p>{t("onboarding.choose_task")}</p></div>
+            <div class="actions"><GuideButton goals=true/><button class="btn btn--ghost btn--sm" type="button" on:click=move |_|ctx.save(|p|p.dismissed=true)>{t("onboarding.later")}</button></div>
+        </section>
+    </Show><Show when=move||ctx.ready.get()&&ctx.preferences.with(|p|p.enabled&&!p.checklist_hidden&&!p.goals.is_empty())>
+        <section class="panel fa-onboarding-checklist" data-tour="overview.tasks"><div class="panel__head"><h2>{t("onboarding.your_tasks")}</h2><button class="btn btn--ghost btn--sm" type="button" on:click=move |_|ctx.save(|p|p.checklist_hidden=true)>{t("onboarding.hide")}</button></div><div class="panel__body stack">
+            {move||ctx.preferences.get().goals.into_iter().rev().take(3).filter_map(|id|registry::guide(&id)).map(move|guide|view!{<TaskRow ctx guide/>}).collect_view()}
+        </div></section>
+    </Show>}.into_any()
 }
 #[component]
 fn TaskRow(ctx: OnboardingCtx, guide: &'static registry::GuideDef) -> impl IntoView {
-    let g = guide;
-    let status = move || {
-        let data = ctx.evidence.get();
-        let keys: Vec<_> = g.steps.iter().filter_map(|s| s.event).collect();
-        let done = keys
-            .iter()
-            .filter(|k| data.get(**k) == Some(&TaskState::Satisfied))
-            .count();
-        if g.zone && data.get("zones.available") == Some(&TaskState::Domain) {
-            return ts("onboarding.state.domain");
-        }
-        if let Some(state) = keys.iter().filter_map(|k| data.get(*k)).find(|v| {
-            !matches!(
-                v,
-                TaskState::Satisfied | TaskState::Pending | TaskState::Unknown
-            )
-        }) {
-            return ts(state.key());
-        }
-        if keys.is_empty() || keys.iter().any(|k| !data.contains_key(*k)) {
-            format!("{} · {}", done, ts("onboarding.state.unknown"))
-        } else {
-            format!("{done}/{}", keys.len())
-        }
-    };
-    view! { <div class="fa-onboarding-task"><div><b>{t(g.title)}</b><p>{status}</p></div><A href=g.route attr:class="btn btn--secondary btn--sm">{t("onboarding.open")}</A></div> }
+    view! {<div class="fa-onboarding-task"><div><b>{t(guide.title)}</b><p>{move||{
+        let p=ctx.preferences.get(); if p.finished.iter().any(|id|id==guide.id) {ts("onboarding.guide_viewed")} else if let Some(step)=p.resume.get(guide.id) {format!("{} · {}/{}",ts("onboarding.guide_progress"),step+1,guide.steps.len())} else {ts("onboarding.not_started")}
+    }}</p></div><GuideLaunch guide label="onboarding.resume"/></div>}
 }
 #[component]
 pub fn GuidancePreferences() -> impl IntoView {
     let Some(ctx) = use_context::<OnboardingCtx>() else {
         return ().into_any();
     };
-    view! { <section class="panel fa-onboarding-preferences" data-tour="settings.guidance">
-        <div class="panel__head"><h2>{t("onboarding.preferences")}</h2></div>
-        <div class="panel__body stack"><label class="row"><input type="checkbox" prop:checked=move ||ctx.preferences.get().enabled on:change=move |ev| { let enabled=event_target_checked(&ev);ctx.save(|p|p.enabled=enabled); }/>{t("onboarding.enabled")}</label>
-            <p class="muted">{t("onboarding.privacy")}</p><div class="actions"><button type="button" class="btn btn--secondary" on:click=move |_| ctx.open_help(true)>{t("onboarding.change_goals")}</button><button type="button" class="btn btn--ghost" on:click=move |_|ctx.reset()>{t("onboarding.reset")}</button></div>
-        </div></section> }.into_any()
+    view!{<section class="panel fa-onboarding-preferences" data-tour="settings.guidance"><div class="panel__head"><h2>{t("onboarding.preferences")}</h2></div><div class="panel__body stack">
+        <label class="row"><input type="checkbox" prop:checked=move||ctx.preferences.get().enabled on:change=move|ev|{let enabled=event_target_checked(&ev);ctx.save(|p|p.enabled=enabled);if !enabled{ctx.pause();}}/>{t("onboarding.enabled")}</label>
+        <p class="hint muted">{t("onboarding.privacy")}</p><div class="actions"><GuideButton goals=true/><button type="button" data-tour="settings.guidance.reset" class="btn btn--ghost" on:click=move |_|ctx.reset()>{t("onboarding.reset")}</button></div>
+    </div></section>}.into_any()
 }
-/// Field help uses a trusted guide step; no user/provider strings become tooltip HTML.
 #[component]
 pub fn FieldHelp(guide: &'static str, #[prop(default = 0)] step: usize) -> impl IntoView {
     registry::guide(guide)
         .and_then(|g| g.steps.get(step))
-        .map(|s| {
-            view! {
-                <super::help::HelpTrigger topic=s.anchor/>
-            }
-        })
+        .map(|s| view! {<super::help::HelpTrigger topic=s.anchor/>})
 }
 #[component]
 pub fn GuidanceRoot() -> impl IntoView {
     let Some(ctx) = use_context::<OnboardingCtx>() else {
         return ().into_any();
     };
-    let location = use_location();
-    let pathname = location.pathname;
+    let readiness = use_context::<super::readiness::ReadinessCtx>();
+    let pathname = use_location().pathname;
     let query = RwSignal::new(String::new());
+    let manual_index = RwSignal::new(false);
+    let manuals = NodeRef::<leptos::html::Details>::new();
     Effect::new(move |_| {
         let _locale = crate::i18n::current();
         bridge::configure_help(super::help::presentation());
     });
     Effect::new(move |_| {
-        if {
-            let _manual = ctx.manual.get();
-            ctx.help.get_untracked()
-        } {
+        let _ = ctx.manual.get();
+        if ctx.help.get_untracked() {
             bridge::focus_manual();
         }
     });
@@ -116,27 +109,48 @@ pub fn GuidanceRoot() -> impl IntoView {
         }
     });
     Effect::new(move |_| {
-        let route = pathname.get();
+        let path = pathname.get();
+        let launch = ctx.launch.get();
         bridge::close_help();
         ctx.help.set(false);
         ctx.manual.set(None);
+        if let Some(launch) = launch {
+            if launch.generation != ctx.generation.get_untracked() {
+                ctx.launch.set(None);
+                return;
+            }
+            if let Some(g) = registry::guide(launch.guide) {
+                if g.route == registry::canonical(&path) {
+                    ctx.launch.set(None);
+                    ctx.start(g.id, false);
+                    return;
+                }
+                if path != launch.from {
+                    ctx.launch.set(None);
+                }
+            }
+        }
         if let Some(run) = ctx.run.get_untracked().filter(|r| !r.paused) {
-            if registry::guide(run.guide).is_none_or(|g| g.route != registry::canonical(&route)) {
+            if run.route != registry::canonical(&path) {
                 ctx.pause();
             }
         }
     });
     Effect::new(move |_| {
         let _locale = crate::i18n::current();
+        let path = pathname.get();
         match ctx.run.get() {
             Some(run) if !run.paused => {
                 if let Some((g, s)) =
                     registry::guide(run.guide).and_then(|g| g.steps.get(run.step).map(|s| (g, s)))
                 {
+                    if run.route != registry::canonical(&path) {
+                        bridge::stop();
+                        return;
+                    }
                     bridge::show(
-                        serde_json::json!({"run":run.id,"anchor":s.anchor,"title":ts(s.title),"body":ts(s.body),
-                        "inline":s.inline||s.event.is_some(),"next":ts("onboarding.next"),"back":ts("onboarding.back"),
-                        "close":ts("onboarding.close"),"skip":ts("onboarding.skip"),"index":run.step,"count":g.steps.len()}),
+                        serde_json::json!({"run":run.id,"epoch":run.epoch,"generation":ctx.generation.get(),"step":s.id,"guide":g.id,"anchor":s.anchor,"fallback":s.fallback,"title":ts(s.title),"body":ts(s.body),"presentation":s.presentation,"advance":s.advance,"pending":ctx.pending.get(),"skipIf":s.skip_if,"guideSetup":ts("onboarding.guide_setup"),"openExternal":ts("setup.dashboard"),"externalHref":if matches!(s.advance,registry::Advance::External)&&g.id.starts_with("setup.")&&g.id!="setup.r2-grant" {Some("https://dash.cloudflare.com/")}else{None},"setup":s.requires.and_then(|id|readiness.and_then(|r|r.hint(id))),"contextAnchor":ctx.return_to.get().and_then(|parent|registry::guide(parent.guide).and_then(|g|g.steps.get(parent.step)).map(|s|s.anchor)),
+                    "next":ts("onboarding.next"),"back":ts("onboarding.back"),"close":ts("onboarding.close"),"skip":ts("onboarding.skip"),"useSelection":ts("onboarding.use_selection"),"waiting":ts("onboarding.wait_result"),"actHere":ts("onboarding.act_here"),"openNeeded":ts("onboarding.open_needed"),"openHint":ts("onboarding.open_hint"),"index":run.step,"count":g.steps.len()}),
                     );
                 }
             }
@@ -149,30 +163,39 @@ pub fn GuidanceRoot() -> impl IntoView {
         let ui = window_event_listener(
             leptos::ev::Custom::<web_sys::Event>::new("flarearc-guidance"),
             move |ev| {
-                let Some(value) =
+                let Some(v) =
                     js_sys::Reflect::get(&JsValue::from(ev), &JsValue::from_str("detail"))
                         .ok()
                         .and_then(|v| v.as_string())
-                        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                        .and_then(|v| serde_json::from_str::<serde_json::Value>(&v).ok())
                 else {
                     return;
                 };
-                if value["action"] == "help_close" {
+                if v["action"] == "help_close" {
                     ctx.help.set(false);
                     return;
                 }
-                let Some(run) = ctx.run.get_untracked() else {
-                    return;
-                };
-                if value["run"].as_u64() != Some(u64::from(run.id)) || run.paused {
+                if v["generation"].as_u64() != Some(u64::from(ctx.generation.get_untracked())) {
                     return;
                 }
-                match value["action"].as_str() {
-                    Some("next") => ctx.advance(false),
-                    Some("back") => ctx.back(),
-                    Some("close") => ctx.pause(),
-                    Some("missing") => ctx.fallback.set(true),
-                    _ => {}
+                let (Some(run), Some(epoch), Some(action)) = (
+                    v["run"].as_u64().and_then(|v| u32::try_from(v).ok()),
+                    v["epoch"].as_u64().and_then(|v| u32::try_from(v).ok()),
+                    v["action"].as_str(),
+                ) else {
+                    return;
+                };
+                if let Some(id) = action.strip_prefix("setup:") {
+                    if ctx
+                        .run
+                        .get_untracked()
+                        .is_some_and(|r| !r.paused && r.id == run && r.epoch == epoch)
+                        && registry::SETUP_GUIDES.iter().any(|g| g.id == id)
+                    {
+                        ctx.start_setup(id, &pathname.get_untracked());
+                    }
+                } else {
+                    ctx.ui(run, epoch, action);
                 }
             },
         );
@@ -182,120 +205,102 @@ pub fn GuidanceRoot() -> impl IntoView {
                 if registry::canonical(&pathname.get_untracked()) != "/workers" {
                     return;
                 }
-                let Some(value) =
+                let Some(v) =
                     js_sys::Reflect::get(&JsValue::from(ev), &JsValue::from_str("detail"))
                         .ok()
                         .and_then(|v| v.as_string())
-                        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                        .and_then(|v| serde_json::from_str::<serde_json::Value>(&v).ok())
                 else {
                     return;
                 };
-                if value["generation"].as_u64() != Some(u64::from(ctx.generation.get_untracked())) {
+                if v["generation"].as_u64() != Some(u64::from(ctx.generation.get_untracked())) {
                     return;
                 }
-                if let Some(key) = value["event"].as_str().and_then(registry::event_key) {
+                if let Some(key) = v["event"].as_str().and_then(registry::event_key) {
                     ctx.record(key, TaskState::Satisfied);
+                    let token = v["receipt"]["run"]
+                        .as_u64()
+                        .and_then(|id| u32::try_from(id).ok())
+                        .zip(
+                            v["receipt"]["epoch"]
+                                .as_u64()
+                                .and_then(|e| u32::try_from(e).ok()),
+                        );
+                    ctx.outcome(key, TaskState::Satisfied, token);
                 }
             },
         );
         let contextual = window_event_listener(
             leptos::ev::Custom::<web_sys::Event>::new("flarearc-contextual"),
-            move |event| {
-                let Some(value) =
-                    js_sys::Reflect::get(&JsValue::from(event), &JsValue::from_str("detail"))
+            move |ev| {
+                let Some(v) =
+                    js_sys::Reflect::get(&JsValue::from(ev), &JsValue::from_str("detail"))
                         .ok()
-                        .and_then(|value| value.as_string())
-                        .and_then(|value| serde_json::from_str::<serde_json::Value>(&value).ok())
+                        .and_then(|v| v.as_string())
+                        .and_then(|v| serde_json::from_str::<serde_json::Value>(&v).ok())
                 else {
                     return;
                 };
-                match value["action"].as_str() {
-                    Some("pause") => {
-                        if ctx.run.get_untracked().is_some_and(|run| !run.paused) {
-                            ctx.pause();
-                        }
+                // Rich contextual help temporarily hides the visual in the renderer; it does not change epochs or drafts.
+                if v["action"] == "manual" {
+                    if let Some(id) = v["id"].as_str() {
+                        ctx.open_manual(id);
                     }
-                    Some("manual") => {
-                        if let Some(id) = value["id"].as_str() {
-                            ctx.open_manual(id);
-                        }
-                    }
-                    _ => {}
                 }
             },
         );
-        let escape = window_event_listener(leptos::ev::keydown, move |event| {
-            if event.key() == "Escape"
-                && !bridge::dialog_busy()
-                && ctx.run.get_untracked().is_some_and(|r| !r.paused)
-            {
-                ctx.pause();
-            }
-        });
+        let task = window_event_listener(
+            leptos::ev::Custom::<web_sys::Event>::new("flarearc-guide-task"),
+            move |ev| {
+                let Some(v) =
+                    js_sys::Reflect::get(&JsValue::from(ev), &JsValue::from_str("detail"))
+                        .ok()
+                        .and_then(|v| v.as_string())
+                        .and_then(|v| serde_json::from_str::<serde_json::Value>(&v).ok())
+                else {
+                    return;
+                };
+                if v["generation"].as_u64() != Some(u64::from(ctx.generation.get_untracked())) {
+                    return;
+                }
+                if let Some(id) = v["guide"].as_str() {
+                    if registry::SETUP_GUIDES.iter().any(|g| {
+                        g.id == id
+                            && (g.route == "*"
+                                || g.route == registry::canonical(&pathname.get_untracked()))
+                    }) {
+                        ctx.start_setup(id, &pathname.get_untracked());
+                    }
+                }
+            },
+        );
         on_cleanup(move || {
             ui.remove();
             worker.remove();
-            escape.remove();
             contextual.remove();
+            task.remove();
             bridge::stop();
         });
     }
-    view! {
-        <Drawer open=ctx.help title=t("onboarding.help")>
-            <div class="drawer__body fa-onboarding-help">
-                {move || ctx.manual.get().and_then(super::manual::manual).map(|guide|view!{<super::help::ManualDetail guide=guide/>})}
-                <Show when=move||ctx.manual.get().is_none()>
-                <label class="field"><span>{t("onboarding.search")}</span><input class="input" type="search" prop:value=move||query.get() on:input=move|e|query.set(event_target_value(&e))/></label>
-                <p class="muted">{t("onboarding.page_first")}</p>
-                <Show when=move||ctx.goals_open.get()><h3 data-tour="overview.goals">{t("onboarding.goals")}</h3></Show>
-                <Show when=move||!ctx.goals_open.get()>
-                    <div class="fa-onboarding-topics">{move|| {
-                        let q=normalized(&query.get());let route=pathname.get();
-                        registry::HELP.iter().filter(|h| {
-                            if q.is_empty(){return h.route==registry::canonical(&route);}
-                            normalized(&format!("{} {} {} {} {}",crate::i18n::lookup(crate::i18n::Lang::En,h.title),crate::i18n::lookup(crate::i18n::Lang::Vi,h.title),crate::i18n::lookup(crate::i18n::Lang::En,h.body),crate::i18n::lookup(crate::i18n::Lang::Vi,h.body),h.id)).contains(&q)
-                        }).map(|h|view!{<details class="fa-onboarding-field"><summary>{t(h.title)}</summary><p>{t(h.body)}</p><super::help::ManualAction guide=h.manual recovery=true/><a class="link" href=h.docs target="_blank" rel="noopener noreferrer">{t("onboarding.docs")}</a></details>}).collect_view()
-                    }}</div>
-                </Show>
-                <Show when=move||!ctx.goals_open.get()><super::help::ManualIndex query=query route=Signal::derive(move||pathname.get())/></Show>
-                <div class="fa-onboarding-results">
-                    {move || {
-                        let q=normalized(&query.get());let route=pathname.get();let goals=ctx.goals_open.get();
-                        let mut guides:Vec<_>=registry::GUIDES.iter().filter(|g|!goals||g.goal).filter(|g|normalized(&format!("{} {} {} {} {} {}",crate::i18n::lookup(crate::i18n::Lang::En,g.title),crate::i18n::lookup(crate::i18n::Lang::Vi,g.title),crate::i18n::lookup(crate::i18n::Lang::En,g.body),crate::i18n::lookup(crate::i18n::Lang::Vi,g.body),g.route,g.keywords)).contains(&q)).collect();
-                        guides.sort_by_key(|g|g.route!=registry::canonical(&route));
-                        if guides.is_empty(){return view!{<p>{t("onboarding.no_results")}</p>}.into_any();}
-                        guides.into_iter().map(move|g| {
-                            let id=g.id;
-                            view!{<article class="fa-onboarding-help-item">
-                                <h3>{t(g.title)}</h3><p>{t(g.body)}</p>
-                                <Show when=move||ctx.goals_open.get()&&g.goal><label class="row"><input type="checkbox" prop:checked=move||ctx.preferences.with(|p|p.goals.iter().any(|s|s==id)) on:change=move|ev|{let selected=event_target_checked(&ev);ctx.save(|p|{p.goals.retain(|s|s!=id);if selected{p.goals.push(id.into());}p.enabled=true;p.checklist_hidden=false;});}/>{t("onboarding.checklist")}</label></Show>
-                                <div class="actions"><a href=g.route class="btn btn--secondary btn--sm" on:click=move |_|ctx.help.set(false)>{t("onboarding.open")}</a>
-                                    <button type="button" class="btn btn--ghost btn--sm" disabled=move||registry::canonical(&pathname.get())!=g.route on:click=move |_|ctx.start(id,false)>{t("onboarding.start")}</button>
-                                    <button type="button" class="btn btn--ghost btn--sm" disabled=move||registry::canonical(&pathname.get())!=g.route on:click=move |_|ctx.start(id,true)>{t("onboarding.replay")}</button></div>
-                            </article>}
-                        }).collect_view().into_any()
-                    }}
-                </div>
-                <details class="fa-onboarding-field"><summary>{t("onboarding.whats_new")}</summary><p>{t("onboarding.whats_new_body")}</p></details>
-                <p class="muted">{t("onboarding.finished_note")}</p>
-                <a class="link" href="https://developers.cloudflare.com/" target="_blank" rel="noopener noreferrer">{t("onboarding.docs")}</a>
-                <GuidancePreferences/>
-                </Show>
-            </div>
-        </Drawer>
-        {move || ctx.run.get().and_then(|run|registry::guide(run.guide).map(|g|(run,g))).map(move |(run,g)| {
+    view!{
+        <span class="sr-only" aria-live="polite" aria-atomic="true">{move||ctx.run.get().filter(|r|!r.paused).and_then(|r|registry::guide(r.guide).and_then(|g|g.steps.get(r.step))).map(|s|format!("{} · {}",ts(s.title),ts(s.body))).unwrap_or_default()}</span>
+        <Drawer open=ctx.help title=t("onboarding.reference")><div class="drawer__body fa-onboarding-help">
+            {move||ctx.manual.get().and_then(super::manual::manual).map(|guide|view!{<super::help::ManualDetail guide/>})}
+            <Show when=move||ctx.manual.get().is_none()>
+                <label class="field"><span>{t("onboarding.search")}</span><input class="input" type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
+                <div class="fa-onboarding-topics">{move||{
+                    let q=normalized(&query.get());let path=pathname.get();
+                    registry::HELP.iter().filter(|h|if q.is_empty(){h.route==registry::canonical(&path)}else{normalized(&format!("{} {} {} {}",crate::i18n::lookup(crate::i18n::Lang::En,h.title),crate::i18n::lookup(crate::i18n::Lang::Vi,h.title),h.id,crate::i18n::lookup(crate::i18n::current(),h.body))).contains(&q)}).take(if q.is_empty(){5}else{72}).map(|h|view!{<details class="fa-onboarding-field"><summary>{t(h.title)}</summary><p>{t(h.body)}</p><super::help::ManualAction guide=h.manual recovery=true/></details>}).collect_view()
+                }}</div>
+                <details class="fa-onboarding-field" node_ref=manuals on:toggle=move |_|{#[cfg(feature="hydrate")] if let Some(node)=manuals.get_untracked(){manual_index.set(node.has_attribute("open"));}}><summary>{t("onboarding.manuals")}</summary><Show when=move||manual_index.get()><super::help::ManualIndex query route=Signal::derive(move||pathname.get())/></Show></details>
+                <a class="link" href="/settings#workspace-setup">{t("setup.title")}</a>
+            </Show>
+        </div></Drawer>
+        {move||ctx.run.get().and_then(|run|registry::guide(run.guide).map(|g|(run,g))).map(move|(run,g)|{
+            if run.paused{return view!{<aside class="fa-onboarding-resume" aria-label=t("onboarding.resume")><GuideLaunch guide=g label="onboarding.resume"/><button type="button" class="btn btn--icon" aria-label=t("onboarding.close") on:click=move |_|ctx.run.set(None)><Icon name="x"/></button></aside>}.into_any();}
+            if !ctx.fallback.get(){return ().into_any();}
             let step=&g.steps[run.step];
-            if run.paused {
-                return view!{<aside class="fa-onboarding-resume"><button class="btn btn--secondary" type="button" disabled=move||registry::canonical(&pathname.get())!=g.route on:click=move |_|ctx.start(g.id,false)>{t("onboarding.resume")}</button><button class="btn btn--ghost" type="button" on:click=move |_|ctx.run.set(None)>{t("onboarding.close")}</button></aside>}.into_any();
-            }
-            view!{<aside class="fa-onboarding-inline" aria-label=t(g.title)>
-                <div class="fa-onboarding-inline-head"><span>{t(g.title)}" · "{run.step+1}"/"{g.steps.len()}</span><button type="button" class="btn btn--icon" aria-label=t("onboarding.close") on:click=move |_|ctx.pause()><Icon name="x"/></button></div>
-                <h3>{t(step.title)}</h3><p>{t(step.body)}</p>
-                <Show when=move||ctx.fallback.get()><p class="muted" role="status">{t("onboarding.fallback")}</p><Show when=move||!step.inline&&step.event.is_none()><button type="button" class="btn btn--ghost btn--sm" on:click=move |_|ctx.retry_spotlight()>{t("onboarding.spotlight")}</button></Show></Show>
-                <Show when=move||g.zone&&ctx.evidence.get().get("zones.available")==Some(&TaskState::Domain)><p class="fa-onboarding-prerequisite">{t("onboarding.domain")}</p><a class="link" href="https://dash.cloudflare.com/?to=/:account/add-site" target="_blank" rel="noopener noreferrer">{t("onboarding.domain_link")}</a></Show>
-                <Show when=move||step.event.is_some()><p class="muted" role="status" aria-live="polite">{move||ts(step.event.and_then(|key|ctx.evidence.get().get(key).copied()).unwrap_or(TaskState::Unknown).key())}</p><p class="muted">{t("onboarding.waiting")}</p></Show>
-                <div class="actions"><button type="button" class="btn btn--secondary btn--sm" disabled=run.step==0 on:click=move |_|ctx.back()>{t("onboarding.back")}</button><button type="button" class="btn btn--secondary btn--sm" disabled=move||step.event.is_some_and(|key|ctx.evidence.get().get(key)!=Some(&TaskState::Satisfied)) on:click=move |_|ctx.advance(false)>{t("onboarding.next")}</button><button type="button" class="btn btn--ghost btn--sm" on:click=move |_|ctx.advance(true)>{t("onboarding.skip")}</button><button type="button" class="btn btn--ghost btn--sm" on:click=move |_|ctx.pause()>{t("onboarding.pause")}</button></div>
-            </aside>}.into_any()
+            view!{<aside class="fa-onboarding-inline fa-guide-fallback" aria-label=t(g.title)><div class="fa-onboarding-inline-head"><span>{run.step+1}"/"{g.steps.len()}</span><button type="button" class="btn btn--icon" aria-label=t("onboarding.close") on:click=move |_|ctx.pause()><Icon name="x"/></button></div><h3>{t(step.title)}</h3><p>{t("onboarding.target_unavailable")}</p><div class="actions"><button type="button" class="btn btn--secondary btn--sm" on:click=move |_|ctx.retry_spotlight()>{t("onboarding.retry_target")}</button><button type="button" class="btn btn--ghost btn--sm" on:click=move |_|ctx.advance(true)>{t("onboarding.skip")}</button><super::help::ManualAction recovery=true/></div></aside>}.into_any()
         })}
     }.into_any()
 }

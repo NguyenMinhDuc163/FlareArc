@@ -202,7 +202,15 @@ pub fn QuickDeployPage() -> impl IntoView {
         checking.set(true);
         let (c, i) = (app.ctx(), input());
         leptos::task::spawn_local(async move {
-            match preflight_deploy(c.clone(), i.clone()).await {
+            match guidance
+                .capture_action_for(&c.account)
+                .observe(
+                    "publish.checked",
+                    preflight_deploy(c.clone(), i.clone()),
+                    |v| crate::onboarding::confirmed(v.can_continue),
+                )
+                .await
+            {
                 Ok(p) => {
                     let go = p.can_continue;
                     pre.set(Some(p));
@@ -214,7 +222,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                                 busy,
                                 async move {
                                     guidance
-                                        .capture_for(&c.account)
+                                        .capture_action_for(&c.account)
                                         .observe(
                                             "publish.configured",
                                             quick_deploy(c, i),
@@ -280,11 +288,11 @@ pub fn QuickDeployPage() -> impl IntoView {
                 </div>
 
                 <div class="stack">
-                    <label class="check"><input type="checkbox" prop:checked=move || protect.get() on:change=move |e| protect.set(event_target_checked(&e))/><b style="font-weight:500">{t("deploy.protect")}</b></label>
+                    <label data-tour="publish.access" class="check"><input type="checkbox" prop:checked=move || protect.get() on:change=move |e| protect.set(event_target_checked(&e))/><b style="font-weight:500">{t("deploy.protect")}</b></label>
                     <Show when=move||protect.get()><crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::ZeroTrust/></Show>
                     <Show when=move || protect.get() fallback=|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{t("deploy.public_warn")}</div></div> }>
                         <div class="form-grid">
-                            <Field tour="publish.access" label=t("deploy.emails") hint=t("deploy.emails_hint")><textarea class="textarea" rows="3" prop:value=move || emails.get() on:input=move |e| emails.set(event_target_value(&e))></textarea></Field>
+                            <Field label=t("deploy.emails") hint=t("deploy.emails_hint")><textarea class="textarea" rows="3" prop:value=move || emails.get() on:input=move |e| emails.set(event_target_value(&e))></textarea></Field>
                             <Field help="publish.access" label=t("deploy.domains") hint=t("deploy.domains_hint")><textarea class="textarea" rows="3" prop:value=move || domains.get() on:input=move |e| domains.set(event_target_value(&e))></textarea></Field>
                             <Field help="publish.access" label=t("deploy.policies") class="span-2">
                                 <Suspense>{move || lookups.get().map(|r| match r.unwrap_or_default().policies {
@@ -301,7 +309,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                 <label class="check"><input type="checkbox" prop:checked=move || replace_dns.get() on:change=move |e| replace_dns.set(event_target_checked(&e))/>{t("deploy.replace_dns")}</label>
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&status.get())}</p>
                 <div class="actions">
-                    <button class="btn btn--primary btn--xl" type="submit" class:is-busy=move || busy.get() || checking.get() disabled=move || busy.get() || checking.get()><Icon name="rocket"/>{t("deploy.deploy")}</button>
+                    <button data-tour="publish.deploy" class="btn btn--primary btn--xl" type="submit" class:is-busy=move || busy.get() || checking.get() disabled=move || busy.get() || checking.get()><Icon name="rocket"/>{t("deploy.deploy")}</button>
                     <button data-tour="publish.preflight" class="btn btn--secondary btn--xl" type="button" disabled=move || busy.get() || checking.get() on:click=move |_| run_checks(false)><Icon name="shield" small=true/>{t("deploy.run_checks")}</button>
                 </div>
             </form>
@@ -310,7 +318,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                 <section class="panel" aria-labelledby="dp-plan"><div class="panel__head"><h2 id="dp-plan">{t("deploy.plan")}</h2></div>
                     <div class="panel__body"><ul class="preview-list">{move || preview().into_iter().map(|(t, s)| view! { <li><span class="tag">{t}</span><span style="overflow-wrap:anywhere">{s}</span></li> }).collect_view()}</ul>
                     {move || problem().map(|p| view! { <p class="muted" style="margin-top:var(--s-4);font-size:14px">{srv(&p)}</p> })}</div></section>
-                {move || pre.get().map(|p| view! { <section data-tour="publish.preflight" class="panel panel__body" aria-label=t("deploy.preflight_aria")><PreflightView result=p/></section> })}
+                {move || pre.get().map(|p| view! { <section data-tour="publish.preflight.result" class="panel panel__body" aria-label=t("deploy.preflight_aria")><PreflightView result=p/></section> })}
                 {move || report.get().map(|r| view! { <ReportView r/> })}
             </aside>
         </div>

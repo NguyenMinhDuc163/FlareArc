@@ -133,6 +133,14 @@ pub fn RulesPage() -> impl IntoView {
                 })
         },
     );
+    #[cfg(feature = "hydrate")]
+    {
+        let refresh_zones = window_event_listener(
+            leptos::ev::Custom::<web_sys::Event>::new("flarearc-zones-changed"),
+            move |_| zones.refetch(),
+        );
+        on_cleanup(move || refresh_zones.remove());
+    }
     crate::guidance_snapshot!(guidance, zones, "zones.available", |value| if value
         .iter()
         .any(|v| v.status == "active")
@@ -228,17 +236,17 @@ pub fn RulesPage() -> impl IntoView {
             let r = match id {
                 Some(id) => {
                     guidance
-                        .capture_for(&c.account)
-                        .observe("rules.enabled", redirect_update(c, z, id, input), |value| {
-                            crate::onboarding::confirmed(value.rules.iter().any(|r| r.enabled))
+                        .capture_action_for(&c.account)
+                        .observe("rules.saved", redirect_update(c, z, id, input), |_| {
+                            crate::onboarding::state::TaskState::Satisfied
                         })
                         .await
                 }
                 None => {
                     guidance
-                        .capture_for(&c.account)
-                        .observe("rules.enabled", redirect_create(c, z, input), |value| {
-                            crate::onboarding::confirmed(value.rules.iter().any(|r| r.enabled))
+                        .capture_action_for(&c.account)
+                        .observe("rules.saved", redirect_create(c, z, input), |_| {
+                            crate::onboarding::state::TaskState::Satisfied
                         })
                         .await
                 }
@@ -359,7 +367,7 @@ pub fn RulesPage() -> impl IntoView {
                 <Show when=move || !draft.with(|d| d.advanced) fallback=move || view! {
                     <div class="stack" style="gap:var(--s-4)">
                         <div class="inline-note"><Icon name="info"/><div>{t("rules.adv_note")}</div></div>
-                        <Field label=t("rules.f_name")><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.adv_name.clone()) on:input=move |e| draft.update(|d| d.adv_name = event_target_value(&e))/></Field>
+                        <Field tour="rules.name" label=t("rules.f_name")><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.adv_name.clone()) on:input=move |e| draft.update(|d| d.adv_name = event_target_value(&e))/></Field>
                         <Field tour="rules.source" label=t("rules.f_when") hint=t("rules.f_when_hint")><textarea class="textarea input--mono" rows="4" prop:value=move || draft.with(|d| d.expression.clone()) on:input=move |e| draft.update(|d| d.expression = event_target_value(&e))></textarea></Field>
                         <div class="form-grid">
                             <Field label=t("rules.f_dest_type")><select class="select" prop:value=move || if draft.with(|d| d.dynamic) { "dynamic" } else { "static" } on:change=move |e| draft.update(|d| d.dynamic = event_target_value(&e) == "dynamic")>
@@ -373,7 +381,7 @@ pub fn RulesPage() -> impl IntoView {
                     </div>
                 }>
                     <div class="form-grid">
-                        <Field label=t("rules.f_name") class="span-2"><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.simple.description.clone()) on:input=move |e| draft.update(|d| d.simple.description = event_target_value(&e))/></Field>
+                        <Field tour="rules.name" label=t("rules.f_name") class="span-2"><input class="input" maxlength="120" prop:value=move || draft.with(|d| d.simple.description.clone()) on:input=move |e| draft.update(|d| d.simple.description = event_target_value(&e))/></Field>
                         <Field tour="rules.source" label=t("rules.f_host") hint=t("rules.f_host_hint")><input class="input" placeholder="old.example.com" prop:value=move || draft.with(|d| d.simple.host.clone()) on:input=move |e| draft.update(|d| d.simple.host = event_target_value(&e)) on:blur=move |_| check_dns() autocomplete="off"/>
                             <ZoneHint hostname=Signal::derive(move || draft.with(|d| if d.advanced { String::new() } else { d.simple.host.clone() })) selected=zone/></Field>
                         <Field label=t("rules.f_path")>
@@ -402,7 +410,7 @@ pub fn RulesPage() -> impl IntoView {
                 <p class="form-status" role="status" style="color:var(--bad)">{move || srv(&status.get())}</p>
                 <div class="drawer__foot" style="margin:auto calc(-1 * var(--s-5)) calc(-1 * var(--s-5))">
                     <button type="button" class="btn btn--secondary" on:click=move |_| open.set(false)>{t("common.cancel")}</button>
-                    <button type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("rules.save")}</button>
+                    <button data-tour="rules.save" type="submit" class="btn btn--primary" class:is-busy=move || busy.get() disabled=move || busy.get()>{t("rules.save")}</button>
                 </div>
             </form>
         </Drawer>

@@ -15,10 +15,12 @@ export function mountStudio(host, context, generation) {
     for (const node of host.querySelectorAll('[data-help]')) help.enhanceHelp(node);
   }).catch(() => {});
   import(`/js/workers-studio.js?v=${encodeURIComponent(version)}`).then(({ Studio }) => {
-    if (!token.disposed && host.isConnected) token.studio = new Studio(host, JSON.parse(context), event => {
-      if (!token.disposed && mounts.get(host) === token && host.isConnected) host.dispatchEvent(new CustomEvent('flarearc-worker-evidence', {bubbles:true,detail:JSON.stringify({generation,event})}));
+    if (!token.disposed && host.isConnected) token.studio = new Studio(host, JSON.parse(context), (event,receipt) => {
+      if (!token.disposed && mounts.get(host) === token && host.isConnected) host.dispatchEvent(new CustomEvent('flarearc-worker-evidence', {bubbles:true,detail:JSON.stringify({generation,event,receipt})}));
     }, helpFactory, status => {
       if (!token.disposed && mounts.get(host) === token && host.isConnected) host.dispatchEvent(new CustomEvent('flarearc-worker-readiness', {bubbles:true,detail:JSON.stringify({generation,status})}));
+    }, () => {const request=new CustomEvent('flarearc-guide-receipt',{detail:{receipt:null}});window.dispatchEvent(request);return request.detail.receipt;}, guide => {
+      if (!token.disposed && host.isConnected) host.dispatchEvent(new CustomEvent('flarearc-guide-task',{bubbles:true,detail:JSON.stringify({generation,guide})}));
     });
   }).catch(() => {
     if (token.disposed) return;

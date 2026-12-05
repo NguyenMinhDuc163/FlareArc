@@ -24,6 +24,12 @@ The existing Overview and DNS zone reads feed the same adapter without extra req
 
 The model supports billing-required and unsupported states but does not emit them without reliable evidence. No generic error is labeled a billing requirement. A successful account-level read never claims that all product operations are available.
 
+## Guided setup handoff
+
+The same onboarding engine now runs finite setup subtasks (workers.dev, R2 activation/grant/bucket/CORS, domain account/hostname, Zero Trust and Pages Git). They are not another wizard or discovery service. Known missing requirements offer one primary **Guide me** action; Check, external authorization and detailed reference stay secondary. Unknown/role/operator failures do not advertise activation as a fix. Setup can return to the parent step without remounting the form or Monaco. A skipped setup instruction never marks a prerequisite satisfied.
+
+Bucket CORS uses the currently selected bucket/origin capability read; ordinary empty buckets are distinct from inactive R2. Specific hostname verification uses the existing `detect_zone` lookup, debounced latest-result guard and explicit refresh; account-level zone presence alone cannot confirm that hostname. External OAuth returns offer explicit resume using allowlisted guide/step hints, never an automatically opened tour.
+
 ## Integrated flows
 
 - Settings and existing Overview Getting Started entry.

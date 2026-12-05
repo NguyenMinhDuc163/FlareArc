@@ -12,10 +12,11 @@ use crate::{
 };
 pub use help::{HelpTrigger, ManualAction};
 use leptos::prelude::*;
-use state::{GuideRun, Preferences, TaskState};
+use state::{GuideRun, Launch, Preferences, TaskState};
 use std::collections::BTreeMap;
 pub use views::{
-    FieldHelp, GettingStarted, GuidancePreferences, GuidanceRoot, GuideButton, HelpLauncher,
+    FieldHelp, GettingStarted, GuidancePreferences, GuidanceRoot, GuideButton, GuideLaunch,
+    HelpLauncher,
 };
 
 #[derive(Clone, Copy)]
@@ -32,6 +33,11 @@ pub struct OnboardingCtx {
     pub goals_open: RwSignal<bool>,
     pub fallback: RwSignal<bool>,
     pub serial: RwSignal<u32>,
+    pub pending: RwSignal<bool>,
+    pub launch: RwSignal<Option<Launch>>,
+    pub return_to: RwSignal<Option<GuideRun>>,
+    pub suspended: RwSignal<bool>,
+    pub awaited: RwSignal<Option<(u32, u32, &'static str)>>,
 }
 pub fn provide(account: RwSignal<String>, account_count: usize) {
     let ctx = OnboardingCtx {
@@ -47,6 +53,11 @@ pub fn provide(account: RwSignal<String>, account_count: usize) {
         goals_open: RwSignal::new(false),
         fallback: RwSignal::new(false),
         serial: RwSignal::new(0),
+        pending: RwSignal::new(false),
+        launch: RwSignal::new(None),
+        return_to: RwSignal::new(None),
+        suspended: RwSignal::new(false),
+        awaited: RwSignal::new(None),
     };
     provide_context(ctx);
     let previous = StoredValue::new(account.get_untracked());
@@ -54,6 +65,11 @@ pub fn provide(account: RwSignal<String>, account_count: usize) {
         let account = ctx.account.get();
         bridge::stop();
         ctx.run.set(None);
+        ctx.launch.set(None);
+        ctx.return_to.set(None);
+        ctx.suspended.set(false);
+        ctx.awaited.set(None);
+        ctx.pending.set(false);
         ctx.evidence.set(BTreeMap::new());
         ctx.help.set(false);
         ctx.manual.set(None);
@@ -110,49 +126,101 @@ impl OnboardingCtx {
         let Some(g) = registry::guide(id) else {
             return;
         };
+        if !g.id.starts_with("setup.") {
+            self.return_to.set(None);
+        }
         self.serial.update(|n| *n = n.wrapping_add(1));
-        let mut step = if replay {
+        let preferences = self.preferences.get_untracked();
+        let step = if replay {
             0
         } else {
-            self.preferences
-                .get_untracked()
-                .resume
+            preferences
+                .step_hint
                 .get(g.id)
-                .copied()
+                .and_then(|hint| g.steps.iter().position(|s| s.id == hint.as_str()))
+                .or_else(|| preferences.resume.get(g.id).copied())
                 .unwrap_or(0)
-        };
+        }
+        .min(g.steps.len().saturating_sub(1));
         if g.id == "account.switch" && self.account_count <= 1 {
-            step = step.max(1);
+            return;
         }
         self.help.set(false);
         self.fallback.set(false);
+        self.pending.set(false);
+        self.suspended.set(false);
+        self.awaited.set(None);
         self.run.set(Some(GuideRun {
             id: self.serial.get_untracked(),
             guide: g.id,
             step,
             paused: false,
+            epoch: 0,
+            route: g.route.into(),
         }));
         self.save(|p| {
+            p.resume.insert(g.id.into(), step);
+            if let Some(s) = g.steps.get(step) {
+                p.step_hint.insert(g.id.into(), s.id.into());
+            }
+            if g.goal && !p.goals.iter().any(|id| id == g.id) {
+                p.goals.push(g.id.into());
+            }
             if !p.seen.iter().any(|s| s == g.id) {
                 p.seen.push(g.id.into());
             }
         });
     }
+    pub fn start_setup(self, id: &str, route: &str) {
+        let Some(g) = registry::SETUP_GUIDES.iter().find(|g| g.id == id) else {
+            return;
+        };
+        if self
+            .run
+            .get_untracked()
+            .is_some_and(|r| r.guide == g.id && !r.paused)
+        {
+            return;
+        }
+        if let Some(parent) = self
+            .run
+            .get_untracked()
+            .filter(|r| !r.guide.starts_with("setup."))
+        {
+            self.save(|p| {
+                p.resume.insert(parent.guide.into(), parent.step);
+            });
+            self.return_to.set(Some(parent));
+        }
+        self.start(g.id, false);
+        if g.route == "*" {
+            self.run.update(|r| {
+                if let Some(r) = r {
+                    r.route = registry::canonical(route).into();
+                }
+            });
+        }
+    }
     pub fn pause(self) {
         bridge::stop();
+        self.pending.set(false);
         if let Some(r) = self.run.get_untracked() {
             self.save(|p| {
                 p.resume.insert(r.guide.into(), r.step);
+                if let Some(s) = registry::guide(r.guide).and_then(|g| g.steps.get(r.step)) {
+                    p.step_hint.insert(r.guide.into(), s.id.into());
+                }
             });
             self.run.update(|r| {
                 if let Some(r) = r {
                     r.paused = true;
+                    r.epoch = r.epoch.wrapping_add(1);
                 }
             });
         }
     }
     pub fn advance(self, skip: bool) {
-        let Some(mut r) = self.run.get_untracked().filter(|r| !r.paused) else {
+        let Some(r) = self.run.get_untracked().filter(|r| !r.paused) else {
             return;
         };
         let Some(g) = registry::guide(r.guide) else {
@@ -162,34 +230,61 @@ impl OnboardingCtx {
             return;
         };
         if !skip
-            && s.event.is_some_and(|e| {
-                self.evidence.get_untracked().get(e) != Some(&TaskState::Satisfied)
-            })
+            && !matches!(
+                s.advance,
+                registry::Advance::Next | registry::Advance::External
+            )
         {
             return;
         }
+        self.move_next(r, g);
+    }
+    fn move_next(self, mut r: GuideRun, g: &'static registry::GuideDef) {
+        bridge::stop();
+        self.pending.set(false);
+        self.fallback.set(false);
+        self.suspended.set(false);
+        self.awaited.set(None);
+        r.epoch = r.epoch.wrapping_add(1);
         r.step += 1;
         if r.step >= g.steps.len() {
             self.save(|p| {
                 p.resume.remove(g.id);
+                p.step_hint.remove(g.id);
                 if !p.finished.iter().any(|s| s == g.id) {
                     p.finished.push(g.id.into());
                 }
             });
             self.run.set(None);
             bridge::stop();
+            if let Some(mut parent) = self.return_to.get_untracked() {
+                self.return_to.set(None);
+                parent.paused = false;
+                parent.epoch = parent.epoch.wrapping_add(1);
+                self.run.set(Some(parent));
+            }
         } else {
             self.save(|p| {
                 p.resume.insert(g.id.into(), r.step);
+                if let Some(s) = g.steps.get(r.step) {
+                    p.step_hint.insert(g.id.into(), s.id.into());
+                }
             });
             self.run.set(Some(r));
         }
     }
     pub fn back(self) {
         if let Some(mut run) = self.run.get_untracked().filter(|r| !r.paused) {
+            bridge::stop();
+            self.pending.set(false);
+            self.fallback.set(false);
             run.step = run.step.saturating_sub(1);
+            run.epoch = run.epoch.wrapping_add(1);
             self.save(|p| {
                 p.resume.insert(run.guide.into(), run.step);
+                if let Some(s) = registry::guide(run.guide).and_then(|g| g.steps.get(run.step)) {
+                    p.step_hint.insert(run.guide.into(), s.id.into());
+                }
             });
             self.run.set(Some(run));
         }
@@ -198,22 +293,129 @@ impl OnboardingCtx {
         if !registry::known_event(key) {
             return;
         }
-        // The same provider state can be observed repeatedly without advancing twice.
-        if self.evidence.get_untracked().get(key) == Some(&value) {
-            return;
-        }
         self.evidence.update(|s| {
             s.insert(key, value);
         });
-        if value == TaskState::Satisfied {
-            if let Some(r) = self.run.get_untracked().filter(|r| !r.paused) {
-                if registry::guide(r.guide)
-                    .and_then(|g| g.steps.get(r.step))
-                    .is_some_and(|s| s.event == Some(key))
+    }
+    pub fn queue_launch(self, id: &str, from: String) {
+        let Some(guide) = registry::guide(id) else {
+            return;
+        };
+        self.pause();
+        self.help.set(false);
+        self.manual.set(None);
+        let launch = Launch {
+            guide: guide.id,
+            generation: self.generation.get_untracked(),
+            from,
+        };
+        self.launch.set(Some(launch));
+        self.save(|p| {
+            p.resume.entry(guide.id.into()).or_insert(0);
+        });
+        let generation = self.generation.get_untracked();
+        crate::util::later(3000, move || {
+            if self.generation.try_get_untracked() == Some(generation)
+                && self
+                    .launch
+                    .try_get_untracked()
+                    .flatten()
+                    .is_some_and(|l| l.guide == guide.id)
+            {
+                self.launch.set(None);
+            }
+        });
+    }
+    /// UI progress accepts only the currently rendered step, never arbitrary event names.
+    pub fn ui(self, run: u32, epoch: u32, action: &str) {
+        let Some(r) = self
+            .run
+            .get_untracked()
+            .filter(|r| !r.paused && r.id == run && r.epoch == epoch)
+        else {
+            return;
+        };
+        let Some(g) = registry::guide(r.guide) else {
+            return;
+        };
+        let Some(s) = g.steps.get(r.step) else { return };
+        match action {
+            "shown" | "resolving" | "missing" => {
+                self.suspended.set(false);
+                self.fallback.set(action == "missing");
+                if let Some((id, epoch, key)) = self
+                    .awaited
+                    .get_untracked()
+                    .filter(|(id, epoch, _)| *id == r.id && *epoch == r.epoch)
                 {
-                    self.advance(false);
+                    self.awaited.set(None);
+                    self.outcome(key, TaskState::Satisfied, Some((id, epoch)));
                 }
             }
+            "suspended" => self.suspended.set(true),
+            "cancelled" if matches!(s.advance, registry::Advance::Outcome(_)) => {
+                self.pending.set(false);
+                self.awaited.set(None);
+                self.run.update(|r| {
+                    if let Some(r) = r {
+                        r.epoch = r.epoch.wrapping_add(1);
+                    }
+                });
+            }
+            "target_changed" => {
+                self.pending.set(false);
+                self.run.update(|r| {
+                    if let Some(r) = r {
+                        r.epoch = r.epoch.wrapping_add(1);
+                    }
+                });
+            }
+            "satisfied" if !s.skip_if.is_empty() => self.move_next(r, g),
+            "pending" if matches!(s.advance, registry::Advance::Outcome(_)) => {
+                self.pending.set(true)
+            }
+            "ui" if matches!(
+                s.advance,
+                registry::Advance::Open(_)
+                    | registry::Advance::Select(_)
+                    | registry::Advance::Commit
+            ) =>
+            {
+                self.move_next(r, g)
+            }
+            "next" => self.advance(false),
+            "skip" => self.advance(true),
+            "back" => self.back(),
+            "close" => self.pause(),
+            _ => {}
+        }
+    }
+    fn outcome(self, key: &'static str, value: TaskState, token: Option<(u32, u32)>) {
+        if !self.pending.get_untracked() {
+            return;
+        }
+        let Some(r) = self
+            .run
+            .get_untracked()
+            .filter(|r| !r.paused && Some((r.id, r.epoch)) == token)
+        else {
+            return;
+        };
+        let Some(g) = registry::guide(r.guide) else {
+            return;
+        };
+        if g.steps.get(r.step).and_then(|s| s.event()) != Some(key) {
+            return;
+        }
+        if value == TaskState::Satisfied && self.suspended.get_untracked() {
+            self.awaited.set(Some((r.id, r.epoch, key)));
+            return;
+        }
+        if value == TaskState::Satisfied {
+            self.move_next(r, g);
+        } else {
+            self.pending.set(false);
+            self.awaited.set(None);
         }
     }
     pub fn retry_spotlight(self) {
@@ -221,6 +423,7 @@ impl OnboardingCtx {
             bridge::retry();
             self.serial.update(|n| *n = n.wrapping_add(1));
             run.id = self.serial.get_untracked();
+            run.epoch = run.epoch.wrapping_add(1);
             self.fallback.set(false);
             self.run.set(Some(run));
         }
@@ -228,6 +431,8 @@ impl OnboardingCtx {
     pub fn reset(self) {
         self.pause();
         self.run.set(None);
+        self.launch.set(None);
+        self.return_to.set(None);
         self.save(|p| *p = Preferences::default());
     }
 }
@@ -243,6 +448,8 @@ pub struct Receipt {
     ctx: Option<OnboardingCtx>,
     account: String,
     generation: u32,
+    token: Option<(u32, u32)>,
+    operation: bool,
 }
 impl Tracker {
     pub fn new(app: Ap) -> Self {
@@ -256,7 +463,34 @@ impl Tracker {
             ctx: self.ctx,
             account: self.account.get_untracked(),
             generation: self.ctx.map(|c| c.generation.get_untracked()).unwrap_or(0),
+            operation: false,
+            token: self
+                .ctx
+                .and_then(|c| c.run.get_untracked())
+                .filter(|r| !r.paused)
+                .map(|r| (r.id, r.epoch)),
         }
+    }
+    pub fn capture_action(self) -> Receipt {
+        let mut r = self.capture();
+        r.operation = true;
+        r
+    }
+    pub fn action<T, F>(
+        self,
+        key: &'static str,
+        future: F,
+        classify: impl FnOnce(&T) -> TaskState,
+    ) -> impl std::future::Future<Output = Result<T, AppError>>
+    where
+        F: std::future::Future<Output = Result<T, AppError>>,
+    {
+        self.capture_action().observe(key, future, classify)
+    }
+    pub fn capture_action_for(self, account: &str) -> Receipt {
+        let mut r = self.capture_action();
+        r.account = account.into();
+        r
     }
     pub fn watch<T, F>(
         self,
@@ -325,6 +559,9 @@ impl Receipt {
                 && c.account.get_untracked() == self.account
             {
                 c.record(key, state);
+                if self.operation {
+                    c.outcome(key, state, self.token);
+                }
             }
         }
     }

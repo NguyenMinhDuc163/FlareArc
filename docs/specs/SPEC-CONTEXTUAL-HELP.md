@@ -1,5 +1,7 @@
 # SPEC-CONTEXTUAL-HELP — FlareArc Contextual Help & Manual Setup
 
+> **UX update:** [SPEC-INTERACTIVE-ONBOARDING.md](SPEC-INTERACTIVE-ONBOARDING.md) takes precedence for interactive presentation, direct task launch and action-driven progression. Security, consent, real evidence and capability requirements below remain in force.
+
 **Status:** Implementation specification · **Baseline:** `feat/guided-onboarding` (reviewed 2026-12-05) · **Scope:** extension to Guided Experience, not a replacement.
 
 **Product principle:** Invisible until needed. Help users understand, configure and recover without leaving their work unnecessarily. A first-time user can follow concrete instructions; an experienced user can ignore help completely. UX quality is a release requirement, not optional polish.

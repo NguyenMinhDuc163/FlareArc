@@ -4,11 +4,15 @@ Baseline: `feat/guided-onboarding`, `7eb1ea6`. Documentation reviewed against of
 
 [English manual](MANUAL-SETUP.md) · [Hướng dẫn tiếng Việt](MANUAL-SETUP.vi.md)
 
+## Interactive separation
+
+[SPEC-INTERACTIVE-ONBOARDING.md](specs/SPEC-INTERACTIVE-ONBOARDING.md) takes precedence over the earlier text-first tour UX. Service headers start task guides directly. This drawer is now **Help & documentation**, with current-service topics and an opt-in manual index, without a tour catalogue or preferences mixed into reference search. Preferences stay in Settings. Plain Name fields no longer inherit an information icon solely from a tour marker.
+
 ## Components and behavior
 
 `HelpTrigger` progressively enhances a native reference disclosure into an explicit `type=button` information trigger. `Field help` accepts a topic independently of its stable `tour` anchor. `FieldHelp` retains its public API and uses the same renderer. Useful hints, field values, errors and validation remain in their original flow.
 
-The small same-origin `public/js/contextual-help.js` controller owns one tooltip/popover across Rust forms and Workers Studio. Deliberate fine-pointer hover waits 350ms, with a leave grace period; keyboard focus offers the same non-interactive tip. Click pins the richer panel. Escape/outside click, route/account changes, logout, unmount, tour start and a new blocking dialog dismiss help without clearing inputs. Active tours pause only on an explicit rich-help action; they never advance through reference help.
+The small same-origin `public/js/contextual-help.js` controller owns one tooltip/popover across Rust forms and Workers Studio. Deliberate fine-pointer hover waits 350ms, with a leave grace period; keyboard focus offers the same non-interactive tip. Click pins the richer panel. Escape/outside click, route/account changes, logout, unmount, tour start and a new blocking dialog dismiss help without clearing inputs. An active coachmark suspends while contextual help is open and resumes after it closes. A matching operation outcome can wait for the visual to resume; reference help never completes a task. Explicit manual navigation pauses the guide.
 
 Native top-layer popovers preserve dialog ancestry; a positioned fallback supports older browsers. Positioning uses the viewport/visual viewport and nearby field bounds, preferring adjacent space or the area outside the field. Geometry listeners and ResizeObserver exist only while open; no polling or broad DOM observer is added. Descriptions merge with existing IDs. Source disclosures and official links remain when the enhancement fails. The controller receives static translated reference text, never provider context, identifiers, credentials, code models or user values.
 
