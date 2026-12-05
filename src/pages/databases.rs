@@ -1550,11 +1550,11 @@ fn GatewayManager(app: Ap, database_id: String) -> impl IntoView {
             move |value| {
                 reveal.set(Some(value));
                 reload.update(|value| *value += 1);
-                app.ok(if disabled {
-                    &ts("d1.gw.disabled")
+                app.ok(&ts(if disabled {
+                    "d1.gw.disabled"
                 } else {
-                    &ts("d1.gw.enabled")
-                })
+                    "d1.gw.enabled"
+                }))
             },
         );
     };

@@ -230,7 +230,7 @@ pub fn MailPage() -> impl IntoView {
             };
             match result {
                 Ok(()) => {
-                    app.ok(ts("mail.toast.change_ok"));
+                    app.ok(&ts("mail.toast.change_ok"));
                     match kind {
                         "destination" => new_dest.set(String::new()),
                         "rule" => {
@@ -918,7 +918,7 @@ fn MailDestinationRemove(
         leptos::task::spawn_local(async move {
             match mail_remove_destination(c, id).await {
                 Ok(()) => {
-                    app.ok(ts("mail.toast.dest_removed"));
+                    app.ok(&ts("mail.toast.dest_removed"));
                     dests.refetch();
                 }
                 Err(error) => message.set(error.text()),
@@ -948,7 +948,7 @@ fn MailRoutingDeactivate(
         leptos::task::spawn_local(async move {
             match mail_deactivate_routing(c, z, true).await {
                 Ok(_) => {
-                    app.ok(ts("mail.toast.routing_disabled"));
+                    app.ok(&ts("mail.toast.routing_disabled"));
                     confirm.set(false);
                     state.refetch();
                 }
@@ -980,7 +980,7 @@ fn MailSendingRemove(
         leptos::task::spawn_local(async move {
             match mail_remove_sending(c, z, tag).await {
                 Ok(()) => {
-                    app.ok(ts("mail.toast.sending_removed"));
+                    app.ok(&ts("mail.toast.sending_removed"));
                     state.refetch();
                 }
                 Err(error) => message.set(error.text()),

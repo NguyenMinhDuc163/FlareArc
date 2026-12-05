@@ -60,3 +60,9 @@ Chủ dự án thực hiện:
 - [ ] Delete confirmation/dependencies, không force/cascade D1/KV/R2; dark/light, keyboard và responsive UI.
 
 Nguồn contract: [Upload](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/methods/update/), [Version strict inherit](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/versions/methods/create/), [SDK version metadata](https://github.com/cloudflare/cloudflare-typescript/blob/main/src/resources/workers/scripts/versions.ts), [Wrangler download](https://github.com/cloudflare/workers-sdk/blob/main/packages/wrangler/src/cfetch/internal.ts), [Wrangler tail](https://github.com/cloudflare/workers-sdk/blob/main/packages/wrangler/src/tail/createTail.ts), [Analytics](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/), [OAuth](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/), [Monaco ESM 0.55.1](https://github.com/microsoft/monaco-editor/blob/v0.55.1/docs/integrate-esm.md).
+
+## Xác minh build sau merge — 05/12/2026
+
+Theo yêu cầu mới của chủ dự án, đã chạy `npm ci --no-audit --no-fund`, `npm run build:assets` và `cargo leptos build --release`. Lượt đầu phát hiện 11 lỗi biên dịch ở bản dịch D1/Mail, toast borrowing/lifetime, Signal của Remote Access và import trait Workers. Đã sửa và build lại SSR/hydrate release thành công (exit 0).
+
+Đã kiểm tra binary ELF, WASM, `target/release/hash.txt` và các asset Studio/Monaco trong `target/site` theo đầu vào đóng gói CD hiện có. Còn compiler warnings không chặn build; cargo-leptos cũng báo không phân tích được tag Binaryen mới nhất `134.a`, nhưng bước wasm-bindgen vẫn hoàn tất. Không chạy unit test/UI/E2E, không khởi động server, không gọi Cloudflare production hoặc kích hoạt CD trong lượt này.

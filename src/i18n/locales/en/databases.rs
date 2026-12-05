@@ -298,7 +298,7 @@ pub const ENTRIES: Entries = &[
     ("d1.gw.confirm_review", "Confirm the write-side-effect review before deployment."),
     ("d1.gw.need_policy", "Add at least one table policy."),
     ("d1.gw.delete_title", "Delete this Gateway Worker?"),
-    ("d1.gw.delete_confirm", "Delete Worker only"),,
+    ("d1.gw.delete_confirm", "Delete Worker only"),
     // Keys added after initial pass
     ("d1.token.scope", "Account scoped"),
     ("d1.gw.recommended", "Recommended"),

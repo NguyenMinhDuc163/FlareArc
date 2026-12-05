@@ -1,5 +1,5 @@
 use crate::components::PageHead;
-use crate::util::use_ap;
+use crate::util::{use_ap, ApExt};
 use leptos::prelude::*;
 use leptos_meta::Title;
 

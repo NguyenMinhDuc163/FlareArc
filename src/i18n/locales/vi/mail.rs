@@ -409,5 +409,5 @@ pub const ENTRIES: Entries = &[
     ("mail.activity.item_rule", "Quy tắc {rule}"),
     ("mail.activity.item_final", "Sự kiện cuối: {is_last} · người nhận đã xác minh: {verified}"),
 
-    ("mail.routing.h2_addresses", "Đ\u1ecba chỉ thư"),
+    ("mail.routing.h2_addresses", "Địa chỉ thư"),
 ];

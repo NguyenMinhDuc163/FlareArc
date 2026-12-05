@@ -298,7 +298,7 @@ pub const ENTRIES: Entries = &[
     ("d1.gw.confirm_review", "Xác nhận xem xét tác dụng phụ ghi trước khi triển khai."),
     ("d1.gw.need_policy", "Thêm ít nhất một chính sách bảng."),
     ("d1.gw.delete_title", "Xóa Gateway Worker này?"),
-    ("d1.gw.delete_confirm", "Chỉ xóa Worker"),,
+    ("d1.gw.delete_confirm", "Chỉ xóa Worker"),
     ("d1.token.scope", "Phạm vi: toàn tài khoản"),
     ("d1.gw.recommended", "Khuyến nghị"),
     ("d1.struct.flag_strict", "STRICT"),
