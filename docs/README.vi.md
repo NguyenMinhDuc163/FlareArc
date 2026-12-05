@@ -65,7 +65,7 @@ Bảng dưới mô tả nhóm quyền cần đối chiếu, không phải chuỗ
 | `CF_OAUTH_OPTIONAL_SCOPES` | Scope tùy chọn đăng ký trên client; không xin trong đăng nhập thường |
 | `CF_OAUTH_WORKERS_SCOPES` | Subset đăng ký trong base/optional scopes, chỉ thêm khi dùng luồng Grant permissions của Studio |
 
-`.env.example` hiện dùng `account_api_tokens:create` làm ví dụ scope cấp account-owned credential trên client đủ điều kiện. Đối chiếu registry/client trước khi dùng; không dùng tên cũ `account-api-tokens.write` như một giá trị mặc định. Workers upload không cần quyền quản trị token; không đưa scope cấp token vào subset Studio chỉ để deploy JavaScript.
+`.env.example` hiện dùng `account_api_tokens:create` làm ví dụ scope cấp account-owned credential trên client đủ điều kiện. Dùng đúng ID đã đăng ký trên client; không tự đổi qua lại với `account-api-tokens.write`. Workers upload không cần quyền quản trị token; không đưa scope cấp token vào subset Studio chỉ để deploy JavaScript.
 
 Các scope Mail cần đối chiếu với client trước khi cấu hình `CF_OAUTH_SCOPES`:
 
@@ -74,11 +74,14 @@ email-routing-address.read email-routing-address.write
 email-routing-rule.read email-routing-rule.write
 email-sending.read email-sending.write
 zone-settings.read zone-settings.write
+analytics.read
 ```
 
 Các ID này được đối chiếu với danh sách scope trong gói [Wrangler 4.171.0 chính thức](https://www.npmjs.com/package/wrangler/v/4.171.0); vẫn phải được đăng ký trên OAuth client cụ thể và được user/account cấp quyền. Cập nhật `.env` không tự cập nhật container đang chạy hoặc grant đã cấp. Không thay client ID/secret hay xóa scope đang hoạt động để thêm Mail.
 
 Workers Admin không tự bảo đảm quyền KV. Chỉ thêm `workers-kv-storage.read`/`workers-kv-storage.write` khi OAuth client đã đăng ký nhóm quyền đó. Resource picker yêu cầu quyền tương ứng với tài nguyên được chọn.
+
+Mail Activity dùng Analytics Read theo zone (`analytics.read`); Account Analytics Read (`account-analytics.read`) dùng cho analytics theo account. Giữ cả hai nếu dùng các chức năng tương ứng. Các ID Analytics/KV có trong [danh sách scope chính thức của Cloudflare](https://github.com/cloudflare/mcp/blob/main/src/auth/derived-oauth-scopes.json).
 
 Luồng cấp quyền R2 Cloud/Mail hiện dùng nhóm optional đã cấu hình; Studio dùng subset riêng. Nếu quyền Workers đã nằm trong base scopes, để `CF_OAUTH_WORKERS_SCOPES` trống. Khi thay đăng ký client/base scopes, người dùng cần disconnect/reconnect; nếu có nút Grant permissions thì dùng đúng luồng của module. API 403 không được coi là tài nguyên không tồn tại.
 

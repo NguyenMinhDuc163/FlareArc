@@ -512,6 +512,33 @@ pub async fn create_bucket(
     })
 }
 
+fn direct_cors_ready(rule: &Value, origin: &str) -> bool {
+    let contains = |path: &str, value: &str| {
+        rule.pointer(path)
+            .and_then(Value::as_array)
+            .is_some_and(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .any(|item| item == "*" || item.eq_ignore_ascii_case(value))
+            })
+    };
+    contains("/allowed/origins", origin)
+        && ["GET", "HEAD", "PUT"]
+            .iter()
+            .all(|method| contains("/allowed/methods", method))
+        && [
+            "content-type",
+            "if-match",
+            "if-none-match",
+            "x-amz-meta-write-id",
+            "x-amz-checksum-crc32",
+        ]
+        .iter()
+        .all(|header| contains("/allowed/headers", header))
+        && contains("/exposeHeaders", "ETag")
+}
+
 pub async fn capabilities(g: &Guard, bucket: &BucketRef) -> Result<DriveCapabilities, AppError> {
     validate_bucket_name(&bucket.name).map_err(AppError::Invalid)?;
     let path = bucket_path(&g.account, bucket);
@@ -536,11 +563,9 @@ pub async fn capabilities(g: &Guard, bucket: &BucketRef) -> Result<DriveCapabili
         .and_then(|v| v.get("rules"))
         .and_then(Value::as_array)
         .is_some_and(|rules| {
-            rules.iter().any(|r| {
-                r.pointer("/allowed/origins")
-                    .and_then(Value::as_array)
-                    .is_some_and(|a| a.iter().any(|o| o.as_str() == Some(&g.app.cfg.app_origin)))
-            })
+            rules
+                .iter()
+                .any(|rule| direct_cors_ready(rule, &g.app.cfg.app_origin))
         });
     let public = g
         .app
@@ -579,25 +604,23 @@ pub async fn capabilities(g: &Guard, bucket: &BucketRef) -> Result<DriveCapabili
 }
 
 pub async fn enable_cors(g: &Guard, bucket: &BucketRef) -> Result<(), AppError> {
+    validate_bucket_name(&bucket.name).map_err(AppError::Invalid)?;
     let path = format!("{}/cors", bucket_path(&g.account, bucket));
-    let existing = g
-        .app
-        .cf
-        .get_value(g.az(), &path, &[])
-        .await
-        .unwrap_or_else(|_| json!({"rules":[]}));
+    let existing = match g.app.cf.get_value(g.az(), &path, &[]).await {
+        Ok(value) => value,
+        Err(AppError::NotFound(_)) => json!({"rules": []}),
+        Err(error) => return Err(g.map(error)),
+    };
     let mut rules = existing
         .get("rules")
         .and_then(Value::as_array)
         .cloned()
-        .unwrap_or_default();
-    let ready = rules.iter().any(|r| {
-        r.pointer("/allowed/origins")
-            .and_then(Value::as_array)
-            .is_some_and(|a| a.iter().any(|o| o.as_str() == Some(&g.app.cfg.app_origin)))
-    });
+        .ok_or_else(|| AppError::Upstream("Cloudflare returned an unfamiliar CORS configuration. Existing rules were not changed.".into()))?;
+    let ready = rules
+        .iter()
+        .any(|rule| direct_cors_ready(rule, &g.app.cfg.app_origin));
     if !ready {
-        rules.push(json!({"id":"flarearc-drive","allowed":{"origins":[g.app.cfg.app_origin],"methods":["GET","HEAD","PUT","DELETE"],"headers":["content-type","if-match","if-none-match","x-amz-meta-write-id","x-amz-checksum-crc32"]},"exposeHeaders":["ETag","Content-Length","Content-Range","Accept-Ranges"],"maxAgeSeconds":3600}));
+        rules.insert(0, json!({"allowed":{"origins":[g.app.cfg.app_origin],"methods":["GET","HEAD","PUT","DELETE"],"headers":["*"]},"exposeHeaders":["ETag","Content-Length","Content-Range","Accept-Ranges"],"maxAgeSeconds":3600}));
         g.app
             .cf
             .put(g.az(), &path, &json!({"rules":rules}))

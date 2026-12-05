@@ -16,7 +16,7 @@ export default class MarkdownReport implements Reporter {
     const status = result.status === 'passed' ? 'PASS' : result.status === 'skipped' ? 'BLOCKED' : 'FAIL';
     const reason = test.annotations.filter(a => a.type === 'skip').map(a => a.description).filter(Boolean).join('; ');
     this.rows.push({ title: safe(test.titlePath().slice(2).join(' › ')), status,
-      note: safe((status === 'PASS' ? 'Assertions của ca test đã đạt.' : reason || result.error?.message || result.status) + test.annotations.filter(a => a.type === 'resource').map(a => ' ' + a.description).join('')) });
+      note: safe((status === 'PASS' ? 'Assertions của ca test đã đạt.' : reason || result.error?.message || result.status) + test.annotations.filter(a => a.type === 'resource' || a.type === 'coverage').map(a => ' ' + a.description).join('')) });
   }
   onEnd(result: FullResult) {
     const total = (status: string) => this.rows.filter(r => r.status === status).length;
@@ -45,5 +45,7 @@ export default class MarkdownReport implements Reporter {
     ];
     mkdirSync('docs/reports', { recursive: true });
     writeFileSync('docs/reports/E2E-REPORT.md', lines.join('\n'));
+    mkdirSync('docs/reports/runs', { recursive: true });
+    writeFileSync(`docs/reports/runs/${this.started.toISOString().replace(/[:.]/g, '-')}.json`, JSON.stringify({ started: this.started.toISOString(), target, status: result.status, rows: this.rows }, null, 2));
   }
 }

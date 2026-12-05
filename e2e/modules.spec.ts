@@ -115,22 +115,53 @@ test('UI | Settings: theme đổi và giữ sau reload', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', next);
 });
 
-test('FORM | Workers: chọn từng template, chưa upload/deploy', async ({ page }) => {
-  await openModule(page, '/workers');
-  await page.getByRole('button', { name: 'Create Worker', exact: true }).first().click();
-  await expect(page.getByLabel('Worker name', { exact: true })).toBeVisible();
-  const cards = page.locator('.ws-template');
-  await expect(cards).toHaveCount(13);
-  const ids = await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-template')));
-  for (const id of ids) {
-    const card = page.locator(`.ws-template[data-template="${id}"]`);
-    const clicked = card.click();
-    const confirm = page.getByRole('dialog', { name: 'Leave this draft?', exact: true });
-    await Promise.race([expect(card).toHaveAttribute('aria-pressed', 'true'), confirm.waitFor({ state: 'visible' })]);
-    if (await confirm.isVisible()) await confirm.getByRole('button', { name: 'Confirm change' }).click();
-    await clicked;
-    await expect(card).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.ws-configure h3').first()).toBeVisible();
-    await settled(page);
-  }
+test('UI | R2 Cloud: mở trực tiếp và reload vẫn giữ phiên, tải được bucket', async ({ page }) => {
+  await page.goto('/drive');
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', '1');
+  await expect(page.locator('#acct-select')).toBeVisible();
+  const picker = page.getByRole('combobox', { name: 'Bucket', exact: true });
+  test.skip(await page.getByRole('link', { name: 'Enable R2 Cloud', exact: true }).count() > 0, 'BLOCKED: chưa cấp quyền tùy chọn R2.');
+  await expect(picker).toBeEnabled();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', '1');
+  await expect(page.locator('#acct-select')).toBeVisible();
+  await expect(picker).toBeEnabled();
+  await settled(page);
 });
+
+const workerTemplates = [
+  ['hello', 'Hello World', ''], ['blank', 'Blank Worker', ''], ['rest', 'REST API', ''],
+  ['d1', 'D1 CRUD', 'd1'], ['r2', 'R2 File API', 'r2'], ['kv', 'KV Cache API', 'kv'],
+  ['webhook', 'Webhook Handler', ''], ['shortener', 'URL Shortener', 'kv'],
+  ['cron', 'Scheduled Job', ''], ['health', 'Health Check', ''], ['email', 'Email Sender', 'email'],
+  ['gateway', 'API Gateway', 'service'], ['auth', 'Authenticated API', ''],
+];
+
+for (const [id, title, kind] of workerTemplates) {
+  test(`FORM | Workers: ${title}, resource capability và phiên sau lỗi quyền`, async ({ page, context }) => {
+    await openModule(page, '/workers');
+    await page.getByRole('button', { name: 'Create Worker', exact: true }).first().click();
+    await expect(page.getByLabel('Worker name', { exact: true })).toBeVisible();
+    await expect(page.locator('.ws-template')).toHaveCount(13);
+    const response = kind ? page.waitForResponse(response => {
+      if (!response.url().endsWith('/api/workers/studio')) return false;
+      try { const body = response.request().postDataJSON(); return body.action === 'resources' && body.input.kind === kind; } catch { return false; }
+    }) : null;
+    const card = page.locator(`.ws-template[data-template="${id}"]`);
+    await card.click();
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.ws-configure h3').first()).toHaveText(`Configure ${title}`);
+    if (response) {
+      const result = await response;
+      const check = await context.newPage();
+      try {
+        await check.goto('/settings');
+        await expect(check.locator('#acct-select'), 'Một resource lỗi quyền không làm mất toàn bộ phiên').toBeVisible();
+      } finally { await check.close(); }
+      test.info().annotations.push({ type: 'coverage', description: `Resource ${kind}: HTTP ${result.status()}, browser session vẫn hợp lệ.` });
+      test.skip([401, 403].includes(result.status()), `BLOCKED: thiếu quyền/capability resource ${kind}; đã kiểm tra phiên vẫn hợp lệ.`);
+      expect(result.status(), `${kind} resource picker`).toBe(200);
+    }
+    await settled(page);
+  });
+}

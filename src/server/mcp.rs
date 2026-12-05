@@ -734,8 +734,21 @@ pub struct ConsentForm {
 pub async fn consent(
     State(app): State<AppState>,
     session: Session,
-    Form(f): Form<ConsentForm>,
+    Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
+    let mut values = serde_json::Map::new();
+    let mut tools = Vec::new();
+    for (key, value) in fields {
+        if key == "tools" {
+            tools.push(value);
+        } else if values.insert(key, Value::String(value)).is_some() {
+            return (StatusCode::BAD_REQUEST, "Duplicate consent field.").into_response();
+        }
+    }
+    values.insert("tools".into(), json!(tools));
+    let Ok(f) = serde_json::from_value::<ConsentForm>(Value::Object(values)) else {
+        return (StatusCode::BAD_REQUEST, "Invalid consent form.").into_response();
+    };
     let Some(sid) = session.id().map(|x| x.to_string()) else {
         return (StatusCode::UNAUTHORIZED, "Session ended.").into_response();
     };
