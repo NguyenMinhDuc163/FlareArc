@@ -4,6 +4,12 @@
 Đặc tả triển khai MCP Server và AI Agent Integrations  
 Phiên bản đặc tả: 1.0 · 30/11/2026
 
+### Cập nhật triển khai 05/12/2026
+
+Mở rộng catalog lên 39 tool với các quyền `workers:read`, `pages:read`, `r2:read`, `d1:read`, `mail:read`. Đây là quyền đọc metadata được consent riêng, không mở mutation hoặc data-plane access cho các module mới. Phạm vi và giới hạn thực tế được ghi trong [Features — MCP Server](../FEATURES.md#mcp-server).
+
+Apply bổ sung đối chiếu trạng thái với preview, atomic claim trong RAM và trả lại kết quả/lỗi đã lưu khi retry cùng plan. Chưa có durable operation journal, tự thực thi giới hạn hoặc phục hồi sau restart; các yêu cầu tương ứng ở phần dưới vẫn là đặc tả, không phải tuyên bố đã triển khai.
+
 ## 1. Mục tiêu và phạm vi
 
 Xây dựng **MCP Server** thành một chức năng độc lập của FlareArc. Người dùng có thể kết nối Claude Code, Cursor, OpenCode, Codex, VS Code/GitHub Copilot, Claude Desktop và các MCP client tương thích để quản trị hạ tầng Cloudflare bằng ngôn ngữ tự nhiên. FlareArc cung cấp công cụ thực thi có kiểu dữ liệu rõ ràng, không chạy AI model và không xử lý suy luận của agent.

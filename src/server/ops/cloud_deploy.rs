@@ -136,6 +136,23 @@ fn worker_project(v: &Value) -> Option<DeployProject> {
     })
 }
 
+/// Pages-only inventory for scoped clients. Does not read Workers or environment values.
+pub async fn pages_projects(g: &Guard) -> Result<Vec<DeployProject>, AppError> {
+    let rows = g
+        .app
+        .cf
+        .get_all(
+            g.az(),
+            &format!("/accounts/{}/pages/projects", g.account),
+            &[],
+        )
+        .await
+        .map_err(|e| g.map(e))?;
+    let mut projects: Vec<_> = rows.iter().filter_map(page_project).collect();
+    projects.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(projects)
+}
+
 pub async fn projects(g: &Guard) -> Result<DeployProjectList, AppError> {
     let mut out = DeployProjectList::default();
     let pages_path = format!("/accounts/{}/pages/projects", g.account);

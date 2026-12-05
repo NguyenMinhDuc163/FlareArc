@@ -141,7 +141,21 @@ Nhận diện zone chỉ là thao tác đọc khi nhập hostname; server kiểm
 
 Operator bật `MCP_ENABLED=true` và restart. Sau đó vào **MCP Server**, tạo grant với account/zone/tool groups/thời hạn cần thiết, rồi dùng tab Integrations để lấy cấu hình client hiện có.
 
-Read-only là mặc định. Với mutation được hỗ trợ: client tạo plan → người dùng duyệt trên web → client apply một lần. Grant/plan có TTL và có thể thu hồi. Tool coverage tập trung vào networking, DNS, Access, redirects, Publish và Remote Access; không suy ra D1/R2/Mail/Studio đã có MCP tool chỉ vì có màn hình web.
+Read-only là mặc định. Với mutation được hỗ trợ: client tạo plan → người dùng duyệt trên web → client apply một lần. Grant/plan có TTL và có thể thu hồi. Networking, DNS, Access, redirects, Publish qua tunnel và Remote Access có các tool đọc và mutation theo quyền được cấp.
+
+MCP có tổng cộng 39 tool; client chỉ thấy những tool phù hợp với grant. Năm nhóm đọc bổ sung phải được người dùng chọn riêng khi cấp quyền; grant cũ không tự nhận quyền mới:
+
+| Quyền | Tool | Phạm vi |
+| --- | --- | --- |
+| `workers:read` | `workers_list`, `worker_inspect` | Worker, nguồn quản lý, compatibility và tên/loại binding; không có source hoặc giá trị binding |
+| `pages:read` | `pages_list`, `pages_inspect` | Project, trạng thái deployment/domain; không có biến môi trường, verification TXT hoặc build log |
+| `r2:read` | `r2_list_buckets`, `r2_bucket_inspect` | Bucket, jurisdiction, khả năng đọc control plane, managed public endpoint; không tạo credential S3 hoặc đọc object |
+| `d1:read` | `d1_list_databases`, `d1_inspect_database`, `d1_database_schema` | Database và schema; không đọc row, chạy SQL tùy ý hoặc trả SQL definition/default |
+| `mail:read` | `mail_status`, `mail_list_rules`, `mail_diagnose` | Routing/Sending readiness, tên/trạng thái/loại action của rule; không trả địa chỉ đích, DNS verification value hoặc nội dung mail |
+
+`mail_diagnose` cần thêm `infra:diagnose`. Các tool list có `offset` và `limit` (mặc định 50, tối đa 100); `mail_list_rules` giới hạn 100 rule và báo `total`/`truncated`. Kết quả được giới hạn 128 KiB. Inspect Pages trả tối đa 20 deployment và 100 domain. Quyền ghi Cloudflare không được suy ra từ việc đọc thành công. Tắt managed endpoint R2 không chứng minh bucket private vì custom domain chưa được kiểm tra. Chưa có mutation cho năm nhóm mới này.
+
+Plan kiểm tra lại trạng thái trước apply; khi khác snapshot đã duyệt, tạo preview mới. So sánh snapshot có thể từ chối cả khi tài nguyên liên quan trong cùng inventory thay đổi; đây là kiểm tra best-effort, không phải transaction với Cloudflare. Retry cùng plan đang chạy trả `pending`; sau khi kết thúc trả lại kết quả/lỗi đã lưu, không thực thi lần hai. Kết quả chỉ giữ trong RAM đến khi plan hết hạn (10 phút), grant bị thu hồi/hết hạn hoặc server restart. Nếu request bị ngắt và plan còn `pending`, đọc lại Cloudflare trước khi tạo plan mới. Workflow trả report chưa hoàn tất được đánh dấu `partial_success` thay vì `ok`.
 
 ## Đọc trạng thái và khôi phục
 
