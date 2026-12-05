@@ -1318,6 +1318,11 @@ pub async fn mail_tokens(ctx: Ctx) -> Result<Vec<serde_json::Value>, AppError> {
     crate::server::ops::mail::mail_tokens(&g).await
 }
 #[server(input = Json)]
+pub async fn mail_token_inventory(ctx: Ctx) -> Result<MailTokenInventoryState, AppError> {
+    let g = guarded!(ctx);
+    crate::server::ops::mail::token_inventory(&g).await
+}
+#[server(input = Json)]
 pub async fn mail_revoke_token(ctx: Ctx, id: String) -> Result<(), AppError> {
     let g = guarded!(ctx);
     crate::server::ops::mail::revoke_mail_token(&g, &id).await

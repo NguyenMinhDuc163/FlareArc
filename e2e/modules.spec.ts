@@ -81,6 +81,20 @@ for (const tab of ['OVERVIEW', 'ROUTING', 'SENDING', 'ACTIVITY', 'INTEGRATIONS',
     await button.click();
     await expect(button).toHaveAttribute('aria-selected', 'true');
     await settled(page);
+    if (tab === 'INTEGRATIONS') {
+      const unavailable = page.locator('[data-mail-token-state="unavailable"]');
+      const reconnect = page.getByRole('link', { name: 'Reconnect to grant token creation', exact: true });
+      const create = page.getByRole('button', { name: 'Create token', exact: true });
+      await expect.poll(async () => await unavailable.isVisible() || await reconnect.isVisible() || await create.isVisible()).toBe(true);
+      if (await unavailable.isVisible()) {
+        await expect(unavailable.getByRole('link', { name: 'Manage tokens in Cloudflare', exact: true })).toBeVisible();
+        await expect(create).toHaveCount(0);
+      } else if (await reconnect.isVisible()) {
+        await expect(create).toHaveCount(0);
+      } else {
+        await expect(create).toBeDisabled();
+      }
+    }
   });
 }
 

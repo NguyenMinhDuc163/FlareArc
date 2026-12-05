@@ -838,6 +838,13 @@ pub struct MailSendInput {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MailTokenInventoryState {
+    pub available: bool,
+    pub reason: Option<String>,
+    pub items: Vec<Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MailTokenSecret {
     pub id: String,
     pub name: String,

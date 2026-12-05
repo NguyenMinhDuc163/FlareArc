@@ -1316,6 +1316,22 @@ pub async fn mail_tokens(g: &Guard) -> Result<Vec<Value>, AppError> {
         .collect())
 }
 
+pub async fn token_inventory(g: &Guard) -> Result<crate::model::MailTokenInventoryState, AppError> {
+    match mail_tokens(g).await {
+        Ok(items) => Ok(crate::model::MailTokenInventoryState {
+            available: true,
+            reason: None,
+            items,
+        }),
+        Err(AppError::Forbidden(reason)) => Ok(crate::model::MailTokenInventoryState {
+            available: false,
+            reason: Some(reason),
+            items: vec![],
+        }),
+        Err(error) => Err(error),
+    }
+}
+
 pub async fn revoke_mail_token(g: &Guard, id: &str) -> Result<(), AppError> {
     let id = id_arg("Token", id)?;
     if !mail_tokens(g)

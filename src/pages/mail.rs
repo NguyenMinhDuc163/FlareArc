@@ -648,12 +648,21 @@ fn MailCredentials(app: Ap) -> impl IntoView {
         move || (app.ctx(), token_scope),
         |(c, enabled)| async move {
             if enabled {
-                mail_tokens(c).await
+                mail_token_inventory(c).await
             } else {
-                Ok(Vec::<Value>::new())
+                Ok(MailTokenInventoryState {
+                    available: false,
+                    reason: None,
+                    items: vec![],
+                })
             }
         },
     );
+    let can_provision = move || {
+        tokens
+            .get()
+            .is_some_and(|result| result.is_ok_and(|inventory| inventory.available))
+    };
     let name = RwSignal::new(String::new());
     let days = RwSignal::new(30u32);
     let consent = RwSignal::new(false);
@@ -669,7 +678,11 @@ fn MailCredentials(app: Ap) -> impl IntoView {
     });
     let create = move |e: leptos::ev::SubmitEvent| {
         e.prevent_default();
-        if busy.get_untracked() {
+        if busy.get_untracked()
+            || !tokens
+                .get_untracked()
+                .is_some_and(|result| result.is_ok_and(|inventory| inventory.available))
+        {
             return;
         }
         busy.set(true);
@@ -717,9 +730,12 @@ fn MailCredentials(app: Ap) -> impl IntoView {
     view! {<section class="panel"><div class="panel__body"><span class="mail-kicker">{ts("mail.creds.kicker")}</span><h2>{t("mail.creds.h2")}</h2><p>{t("mail.creds.p")}</p>
         <Show when=move ||!token_scope><div class="mail-notice"><b>{t("mail.creds.notice_title")}</b><p>{t("mail.creds.notice_body")}</p><a class="btn btn--secondary" href="/auth/login?access=mail" rel="external">{t("mail.creds.btn_reconnect")}</a></div></Show>
         <Show when=move ||token_scope>
+        <Suspense fallback=||view!{<SkeletonRows n=2/>}>
+        <Show when=can_provision>
         <form class="mail-compose" on:submit=create><label for="mail-token-name">{t("mail.creds.label_name")}</label><input id="mail-token-name" class="input" required maxlength="80" prop:value=move ||name.get() on:input=move |e|name.set(event_target_value(&e))/><label for="mail-token-days">{t("mail.creds.label_expires")}</label><select id="mail-token-days" class="select" prop:value=move ||days.get().to_string() on:change=move |e|days.set(event_target_value(&e).parse().unwrap_or(30))><option value="1">{ts("mail.creds.expire_1d")}</option><option value="7">{ts("mail.creds.expire_7d")}</option><option value="30" selected>{ts("mail.creds.expire_30d")}</option><option value="90">{ts("mail.creds.expire_90d")}</option><option value="365">{ts("mail.creds.expire_1y")}</option></select><label class="check"><input type="checkbox" prop:checked=move ||consent.get() on:change=move |e|consent.set(event_target_checked(&e))/>{t("mail.creds.check_consent")}</label><button class="btn btn--primary" disabled=move ||busy.get() || !consent.get()>{t("mail.creds.btn_create")}</button></form>
+        </Show>
         <Show when=move ||secret.get().is_some()><div class="mail-secret" role="region" aria-label=ts("mail.creds.region_aria")><h3>{t("mail.creds.secret_h3")}</h3><p>{t("mail.creds.secret_p")}</p><input class="input" aria-label=ts("mail.creds.secret_aria") readonly type=move ||if reveal.get(){"text"}else{"password"} prop:value=move ||secret.get().map(|s|s.value).unwrap_or_default()/><div class="mail-inline"><button type="button" class="btn btn--secondary" on:click=move |_|reveal.set(!reveal.get_untracked())>{move ||if reveal.get(){ts("mail.creds.btn_hide")}else{ts("mail.creds.btn_reveal")}}</button><button type="button" class="btn btn--secondary" on:click=move |_|{if let Some(s)=secret.get_untracked(){crate::util::copy_text(s.value);}}>{t("mail.creds.btn_copy")}</button><button type="button" class="btn btn--secondary" on:click=move |_|{secret.set(None);reveal.set(false);}>{t("mail.creds.btn_close")}</button></div></div></Show>
-        <Suspense fallback=||view!{<SkeletonRows n=2/>}>{move ||tokens.get().map(|r|match r{Ok(items)=>view!{<ul class="mail-list">{items.into_iter().map(|item|{let id=field(&item,"id");let token_managed=item["managed"]==true;let id_check=StoredValue::new(id.clone());let id_other=StoredValue::new(id.clone());let id_set=StoredValue::new(id.clone());let revoke_id=StoredValue::new(id.clone());let do_revoke=StoredValue::new(move |_:leptos::ev::MouseEvent|{if busy.get_untracked(){return;}busy.set(true);message.set(String::new());let c=app.ctx();let token_id=revoke_id.get_value();leptos::task::spawn_local(async move{match mail_revoke_token(c,token_id).await{Ok(())=>{tokens.refetch();message.set(ts("mail.toast.token_revoked"));pending_revoke.set(String::new());}Err(e)=>{message.set(e.text());}}busy.set(false);});});view!{<li><span><b>{field(&item,"name")}</b><small>{tx!("mail.creds.token_summary", status = field(&item,"status"), expires = field(&item,"expires_on"))}</small></span><Show when=move ||token_managed && pending_revoke.get()==id_check.get_value()><button class="btn btn--danger btn--sm" on:click=move |e| do_revoke.with_value(|f| f(e))>{ts("mail.creds.btn_confirm_revoke")}</button></Show><Show when=move ||token_managed && pending_revoke.get()!=id_other.get_value()><button class="btn btn--ghost btn--sm" on:click=move |_|pending_revoke.set(id_set.get_value())>{ts("mail.creds.btn_revoke")}</button></Show></li>}}).collect_view()}</ul>}.into_any(),Err(e)=>view!{<p role="alert">{e.text()}<a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">{t("mail.creds.btn_manage")}</a></p>}.into_any()})}</Suspense>
+        {move ||tokens.get().map(|r|match r{Ok(inventory) if !inventory.available=>view!{<div class="mail-notice" role="status" data-mail-token-state="unavailable"><b>{t("mail.creds.unavailable_title")}</b><p>{t("mail.creds.unavailable_body")}</p>{inventory.reason.map(|reason|view!{<details><summary>{t("mail.creds.unavailable_details")}</summary><p>{reason}</p></details>})}<div class="mail-inline"><a class="btn btn--secondary" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">{t("mail.creds.btn_manage")}</a><button type="button" class="btn btn--ghost" on:click=move |_|tokens.refetch()>{t("common.refresh")}</button></div></div>}.into_any(),Ok(inventory)=>view!{<ul class="mail-list">{inventory.items.into_iter().map(|item|{let id=field(&item,"id");let token_managed=item["managed"]==true;let id_check=StoredValue::new(id.clone());let id_other=StoredValue::new(id.clone());let id_set=StoredValue::new(id.clone());let revoke_id=StoredValue::new(id.clone());let do_revoke=StoredValue::new(move |_:leptos::ev::MouseEvent|{if busy.get_untracked(){return;}busy.set(true);message.set(String::new());let c=app.ctx();let token_id=revoke_id.get_value();leptos::task::spawn_local(async move{match mail_revoke_token(c,token_id).await{Ok(())=>{tokens.refetch();message.set(ts("mail.toast.token_revoked"));pending_revoke.set(String::new());}Err(e)=>{message.set(e.text());}}busy.set(false);});});view!{<li><span><b>{field(&item,"name")}</b><small>{tx!("mail.creds.token_summary", status = field(&item,"status"), expires = field(&item,"expires_on"))}</small></span><Show when=move ||token_managed && pending_revoke.get()==id_check.get_value()><button class="btn btn--danger btn--sm" on:click=move |e| do_revoke.with_value(|f| f(e))>{ts("mail.creds.btn_confirm_revoke")}</button></Show><Show when=move ||token_managed && pending_revoke.get()!=id_other.get_value()><button class="btn btn--ghost btn--sm" on:click=move |_|pending_revoke.set(id_set.get_value())>{ts("mail.creds.btn_revoke")}</button></Show></li>}}).collect_view()}</ul>}.into_any(),Err(e)=>view!{<p role="alert">{e.text()}<a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">{t("mail.creds.btn_manage")}</a></p>}.into_any()})}</Suspense>
         </Show>
         <Show when=move ||!message.get().is_empty()><p role="status">{move ||message.get()}</p></Show>
     </div></section>}

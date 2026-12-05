@@ -57,7 +57,13 @@ test('MCP | OAuth consent, PKCE, inventory tools, refresh và revoke', async ({ 
     return data;
   };
   try {
-    await page.goto(authorization.href);
+    const authorizationResponse = await page.goto(authorization.href);
+    expect(authorizationResponse?.status()).toBe(200);
+    const formPolicy = authorizationResponse?.headers()['content-security-policy']
+      ?.split(';').find(directive => directive.trim().startsWith('form-action '))?.trim().split(/\s+/) || [];
+    expect(formPolicy).toContain("'self'");
+    expect(formPolicy).toContain(new URL(callback).origin);
+    expect(formPolicy).not.toContain('*');
     await expect(page.locator('form[action="/mcp/oauth/consent"]')).toBeVisible();
     await page.locator('select[name="account"]').selectOption(account);
     await page.locator('select[name="mode"]').selectOption('read_only');
@@ -115,7 +121,8 @@ test('MCP | OAuth consent, PKCE, inventory tools, refresh và revoke', async ({ 
     if (access) await context.request.post(`${origin}/mcp/oauth/revoke`, { form: { token: access } });
     if (refresh) await context.request.post(`${origin}/mcp/oauth/revoke`, { form: { token: refresh } });
     await context.unroute(`${callback}**`);
-    await page.goto('/settings');
+    const settingsResponse = await page.goto('/settings');
+    expect(settingsResponse?.headers()['content-security-policy']).not.toContain(new URL(callback).origin);
     await expect(page.locator('#acct-select'), 'Browser owner vẫn đăng nhập sau khi revoke client thử').toBeVisible();
   }
 });

@@ -65,6 +65,9 @@ fn chosen(
     selected: RwSignal<String>,
 ) -> Option<BucketRef> {
     let name = selected.get();
+    if name.is_empty() {
+        return None;
+    }
     buckets
         .get()
         .and_then(Result::ok)
@@ -279,10 +282,8 @@ pub fn DrivePage() -> impl IntoView {
     let share_ttl = RwSignal::new(3600u64);
     let share_link = RwSignal::new(String::new());
     let file_input = NodeRef::<leptos::html::Input>::new();
-    let buckets = Resource::new(
-        move || app.account().get(),
-        move |_| drive_buckets(app.ctx()),
-    );
+    let buckets = Resource::new(move || app.ctx(), |ctx| drive_buckets(ctx));
+    let selected_bucket = Memo::new(move |_| chosen(buckets, bucket));
     Effect::new(move |_| {
         if let Some(Ok(list)) = buckets.get() {
             let current = bucket.get_untracked();
@@ -302,15 +303,15 @@ pub fn DrivePage() -> impl IntoView {
     let objects = Resource::new(
         move || {
             (
-                app.account().get(),
-                bucket.get(),
+                app.ctx(),
+                selected_bucket.get(),
                 prefix.get(),
                 refresh.get(),
             )
         },
-        move |_| async move {
-            match chosen(buckets, bucket) {
-                Some(value) => drive_objects(app.ctx(), value, prefix.get_untracked(), None).await,
+        |(ctx, bucket, prefix, _)| async move {
+            match bucket {
+                Some(value) => drive_objects(ctx, value, prefix, None).await,
                 None => Ok(ObjectPage {
                     items: vec![],
                     cursor: None,
@@ -320,8 +321,8 @@ pub fn DrivePage() -> impl IntoView {
         },
     );
     let capabilities = Resource::new(
-        move || (app.account().get(), bucket.get(), refresh.get(), tab.get()),
-        move |(_, _, _, active)| async move {
+        move || (app.ctx(), selected_bucket.get(), refresh.get(), tab.get()),
+        |(ctx, bucket, _, active)| async move {
             if active != "storage" {
                 return Ok(DriveCapabilities {
                     can_read: false,
@@ -333,14 +334,13 @@ pub fn DrivePage() -> impl IntoView {
                     reason: None,
                 });
             }
-            let value = chosen(buckets, bucket)
-                .ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
-            drive_get_capabilities(app.ctx(), value).await
+            let value = bucket.ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
+            drive_get_capabilities(ctx, value).await
         },
     );
     let metrics = Resource::new(
-        move || (app.account().get(), bucket.get(), refresh.get(), tab.get()),
-        move |(_, _, _, active)| async move {
+        move || (app.ctx(), selected_bucket.get(), refresh.get(), tab.get()),
+        |(ctx, bucket, _, active)| async move {
             if active != "storage" {
                 return Ok(StorageMetrics {
                     bytes: None,
@@ -350,28 +350,27 @@ pub fn DrivePage() -> impl IntoView {
                     scope: "inactive".into(),
                 });
             }
-            let value = chosen(buckets, bucket)
-                .ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
-            drive_metrics(app.ctx(), value).await
+            let value = bucket.ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
+            drive_metrics(ctx, value).await
         },
     );
     let trash = Resource::new(
-        move || (app.account().get(), bucket.get(), refresh.get(), tab.get()),
-        move |(_, _, _, active)| async move {
+        move || (app.ctx(), selected_bucket.get(), refresh.get(), tab.get()),
+        |(ctx, bucket, _, active)| async move {
             if active != "trash" {
                 return Ok(vec![]);
             }
-            match chosen(buckets, bucket) {
-                Some(value) => drive_trash(app.ctx(), value).await,
+            match bucket {
+                Some(value) => drive_trash(ctx, value).await,
                 None => Ok(vec![]),
             }
         },
     );
     let credentials = Resource::new(
-        move || (app.account().get(), refresh.get(), tab.get()),
-        move |(_, _, active)| async move {
+        move || (app.ctx(), refresh.get(), tab.get()),
+        |(ctx, _, active)| async move {
             if active == "api" {
-                drive_credentials(app.ctx()).await
+                drive_credentials(ctx).await
             } else {
                 Ok(vec![])
             }

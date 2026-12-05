@@ -139,25 +139,35 @@ async fn server_fn_handler(State(s): State<RouterState>, req: Request<Body>) -> 
     .await
 }
 
-fn security_headers(app: Router<RouterState>, origin: &str) -> Router<RouterState> {
+pub(super) fn content_security_policy(origin: &str, form_target: Option<&str>) -> String {
     let ws = origin.replacen("http", "ws", 1);
+    let form_target = form_target
+        .map(|target| format!(" {target}"))
+        .unwrap_or_default();
+    format!("frame-ancestors 'none'; base-uri 'self'; form-action 'self' {origin}{form_target}; object-src 'none'; connect-src 'self' {ws} https:")
+}
+
+fn security_headers(app: Router<RouterState>, origin: &str) -> Router<RouterState> {
     // Per-request script nonce is added by the page itself (see app::shell); these cover the rest.
-    let csp = format!("frame-ancestors 'none'; base-uri 'self'; form-action 'self' {origin}; object-src 'none'; connect-src 'self' {ws} https:");
+    let csp = content_security_policy(origin, None);
     let set = |n: &'static str, v: String| {
         SetResponseHeaderLayer::overriding(
             HeaderName::from_static(n),
             HeaderValue::from_str(&v).expect("static header"),
         )
     };
-    app.layer(set("content-security-policy", csp))
-        .layer(set("x-content-type-options", "nosniff".into()))
-        .layer(set("x-frame-options", "DENY".into()))
-        .layer(set("referrer-policy", "same-origin".into()))
-        .layer(set(
-            "permissions-policy",
-            "camera=(), microphone=(), geolocation=(), payment=()".into(),
-        ))
-        .layer(set("cross-origin-opener-policy", "same-origin".into()))
+    app.layer(SetResponseHeaderLayer::if_not_present(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_str(&csp).expect("static header"),
+    ))
+    .layer(set("x-content-type-options", "nosniff".into()))
+    .layer(set("x-frame-options", "DENY".into()))
+    .layer(set("referrer-policy", "same-origin".into()))
+    .layer(set(
+        "permissions-policy",
+        "camera=(), microphone=(), geolocation=(), payment=()".into(),
+    ))
+    .layer(set("cross-origin-opener-policy", "same-origin".into()))
 }
 
 pub fn build(app: AppState, leptos: LeptosOptions) -> Router {
