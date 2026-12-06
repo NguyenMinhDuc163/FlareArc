@@ -195,7 +195,7 @@ pub fn DatabasesPage() -> impl IntoView {
         <Show when=move || selected.get().is_empty() fallback=move || view! {
             <DatabaseWorkspace app=app database_id=selected refresh=refresh on_back=Callback::new(move |_| selected.set(String::new()))/>
         }>
-            <PageHead title=t("d1.title") sub=t("d1.sub")>
+            <PageHead title=t("d1.title") sub=t("d1.sub") tooltip="tip.databases">
                 <button data-tour="d1.create" class="btn btn--primary" on:click=move |_| create_open.set(true)>
                     <Icon name="plus"/>{t("d1.new")}
                 </button>

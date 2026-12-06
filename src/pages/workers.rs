@@ -43,7 +43,7 @@ pub fn WorkersPage() -> impl IntoView {
     view! {
         <Title text="Workers Studio · FlareArc"/>
         <div class="ws-page">
-            <PageHead title=t("workers.title") sub=t("workers.sub")/>
+            <PageHead title=t("workers.title") sub=t("workers.sub") tooltip="tip.workers"/>
             <div node_ref=host class="ws-studio" aria-label=t("workers.workspace")>
                 <div class="ws-loading" role="status">{t("workers.loading")}</div>
             </div>

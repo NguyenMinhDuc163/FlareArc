@@ -302,7 +302,7 @@ pub fn RemoteAccessPage() -> impl IntoView {
     });
     view! {
         <Title text=move||format!("{} | FlareArc",ts("remote.title"))/>
-        <PageHead title=t("remote.title") sub=t("remote.sub")>
+        <PageHead title=t("remote.title") sub=t("remote.sub") tooltip="tip.remote_access">
             <button class="btn btn--secondary" type="button" on:click=move |_|{refresh.update(|n|*n+=1)}><Icon name="refresh" small=true/>{t("common.refresh")}</button>
             <button data-tour="remote.add" class="btn btn--primary" type="button" on:click=move |_|reset()><Icon name="plus" small=true/>{t("remote.add_device")}</button>
         </PageHead>

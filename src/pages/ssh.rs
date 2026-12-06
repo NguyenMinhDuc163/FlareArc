@@ -140,7 +140,7 @@ pub fn SshPage() -> impl IntoView {
 
     view! {
         <Title text=move || format!("{} | FlareArc", ts("ssh.title"))/>
-        <PageHead title=t("ssh.title") sub=t("ssh.sub")/>
+        <PageHead title=t("ssh.title") sub=t("ssh.sub") tooltip="tip.ssh"/>
         <crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::OperatorSsh/>
         {load(targets, 3, move |list| if list.is_empty() {
             view! { <NoTargets apps/> }.into_any()

@@ -80,7 +80,7 @@ pub fn ApplicationsPage() -> impl IntoView {
 
     view! {
         <Title text=move || format!("{} | FlareArc", ts("access.apps.title"))/>
-        <PageHead title=t("access.apps.title") sub=t("access.apps.sub")>
+        <PageHead title=t("access.apps.title") sub=t("access.apps.sub") tooltip="tip.applications">
             <button class="btn btn--secondary" on:click=move |_| apps.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
             <button data-tour="access.create" class="btn btn--primary" on:click=move |_| { editing.set(None); open.set(true); }><Icon name="plus" small=true/>{t("access.apps.new")}</button>
         </PageHead>

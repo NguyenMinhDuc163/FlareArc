@@ -72,7 +72,7 @@ pub fn DeployPage() -> impl IntoView {
         <Title text=t("cloud_deploy.title")/>
         <Show when=move || selected.get().is_some() fallback=move || view! {
             <Show when=move || importing.get() fallback=move || view! {
-                <PageHead title=t("cloud_deploy.page_heading") sub=t("cloud_deploy.page_sub")>
+                <PageHead title=t("cloud_deploy.page_heading") sub=t("cloud_deploy.page_sub") tooltip="tip.pages">
                     <button data-tour="pages.new-project" class="btn btn--primary" on:click=move |_| importing.set(true)><Icon name="plus"/>{t("cloud_deploy.new_project")}</button>
                 </PageHead>
                 <section class="fd-projects">

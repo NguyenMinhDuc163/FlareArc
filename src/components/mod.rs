@@ -159,16 +159,38 @@ pub fn Mark() -> impl IntoView {
     }
 }
 
+/// Page tooltip — hover-to-reveal info icon next to the page title.
+/// Pass an i18n key; leave empty to omit the icon.
+#[component]
+pub fn PageTooltip(
+    /// i18n key for the tooltip body text
+    tip: &'static str,
+) -> impl IntoView {
+    view! {
+        <span class="page-tip">
+            <span class="page-tip__icon" aria-hidden="true">"!"</span>
+            <span class="page-tip__popup" role="tooltip">
+                {ts(tip)}
+            </span>
+        </span>
+    }
+}
+
 #[component]
 pub fn PageHead(
     #[prop(into)] title: Signal<String>,
     #[prop(into)] sub: Signal<String>,
+    /// Optional i18n key for the hover tooltip shown next to the h1
+    #[prop(optional)] tooltip: &'static str,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <header class="page-head">
             <div>
-                <h1>{move || title.get()}</h1>
+                <h1>
+                    {move || title.get()}
+                    {(!tooltip.is_empty()).then(|| view!{ <PageTooltip tip=tooltip/> })}
+                </h1>
                 <p>{move || sub.get()}</p>
             </div>
             <div class="actions">{children.map(|c|c())}<crate::onboarding::GuideButton/></div>
