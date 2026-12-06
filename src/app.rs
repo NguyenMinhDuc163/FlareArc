@@ -192,7 +192,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                             {move || if theme.get() == "light" { view! { <Icon name="moon" small=true/> }.into_any() } else { view! { <Icon name="sun" small=true/> }.into_any() }}
                         </button>
                         // Settings shortcut — always visible, disconnect + language inside
-                        <A href="/settings" class="btn btn--ghost btn--sm" attr:aria-label=t("nav.settings")>
+                        <A href="/settings" attr:class="btn btn--ghost btn--sm" attr:aria-label=t("nav.settings")>
                             <Icon name="settings" small=true/>
                             {t("nav.settings")}
                         </A>

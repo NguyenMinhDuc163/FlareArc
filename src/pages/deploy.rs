@@ -293,7 +293,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                                 <TagInput
                                     values=emails
                                     placeholder="user@example.com"
-                                    validate=Some(|s: &str| if s.contains('@') { None } else { Some("deploy.err_email") })
+                                    email_mode=true
                                 />
                             </Field>
                             <Field help="publish.access" label=t("deploy.domains") hint=t("deploy.domains_hint")>
