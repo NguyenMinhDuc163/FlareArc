@@ -93,7 +93,8 @@ export function resetFailures(page: Page) {
 
 export async function openModule(page: Page, route: string, waitForData = true) {
   resetFailures(page);
-  await page.locator(`.rail .nav a[href="${route}"]`).click();
+  // Settings link lives in rail__foot, all others in .nav
+  await page.locator(`.rail a[href="${route}"]`).first().click();
   await expect(page).toHaveURL(url => url.pathname === route);
   await expect(page.locator('#main h1').first()).toBeVisible();
   if (waitForData) await settled(page);

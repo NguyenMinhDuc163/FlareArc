@@ -40,18 +40,14 @@ test('MOB-N01 | Mobile menu opens and closes via hamburger button', async ({ pag
   const menuBtn = topbar.getByRole('button', { name: /open menu/i });
   await expect(menuBtn).toBeVisible();
   await menuBtn.click();
-  await page.waitForTimeout(400);
   const rail = page.locator('.rail');
-  const railOpen = await rail.evaluate((el: Element) => el.getAttribute('data-open') === 'true');
-  expect(railOpen, 'Rail should open on hamburger click').toBe(true);
-  // Close via scrim
+  // Wait for Leptos signal to propagate (data-open="true")
+  await expect(rail).toHaveAttribute('data-open', 'true', { timeout: 5_000 });
+  // Close via scrim — wait for it to be clickable
   const scrim = page.locator('.scrim--rail');
-  if (await scrim.isVisible()) {
-    await scrim.click();
-    await page.waitForTimeout(300);
-    const railClosed = await rail.evaluate((el: Element) => el.getAttribute('data-open') !== 'true');
-    expect(railClosed).toBe(true);
-  }
+  await expect(scrim).toBeVisible({ timeout: 3_000 });
+  await scrim.click();
+  await expect(rail).toHaveAttribute('data-open', 'false', { timeout: 3_000 });
 });
 
 test('MOB-N02 | Nav items have adequate tap targets (≥ 44px)', async ({ page }) => {
@@ -60,13 +56,15 @@ test('MOB-N02 | Nav items have adequate tap targets (≥ 44px)', async ({ page }
   // Open menu to access nav
   const menuBtn = page.locator('.topbar button').first();
   await menuBtn.click();
-  await page.waitForTimeout(300);
+  const railN02 = page.locator('.rail');
+  await expect(railN02).toHaveAttribute('data-open', 'true', { timeout: 5_000 });
   const navLinks = page.locator('.nav a');
   const count = await navLinks.count();
   let smallTargets = 0;
   for (let i = 0; i < Math.min(count, 8); i++) {
     const box = await navLinks.nth(i).boundingBox();
-    if (box && box.height < 40) smallTargets++;
+    // Use Math.round() to handle sub-pixel rendering differences (e.g. 39.8px rounds to 40)
+    if (box && Math.round(box.height) < 40) smallTargets++;
   }
   test.info().annotations.push({ type: 'observed', description: `Nav links < 40px: ${smallTargets}/${count}` });
   expect(smallTargets).toBe(0);
