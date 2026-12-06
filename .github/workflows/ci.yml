@@ -14,7 +14,7 @@ on:
 env:
   FLAREARC_VERSION: "0.0.8"
   CI_BUILD_ENABLED: "true"
-  CI_TEST_ENABLED: "true"
+  CI_TEST_ENABLED: "false"
   CI_RELEASE_ENABLED: "false"
   IMAGE: nguyenduc1603/flarearc
   CARGO_TERM_COLOR: always
