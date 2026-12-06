@@ -103,12 +103,16 @@ pub const ENTRIES: Entries = &[
     ("cloud_deploy.review_btn", "Xem lại triển khai"),
     // ── Step 3 – Review ────────────────────────────────────────────────────────
     ("cloud_deploy.deploy_review", "Xem lại cấu hình triển khai"),
-    ("cloud_deploy.connect_github", "Kết nối GitHub để tiếp tục"),
+    ("cloud_deploy.connect_github", "Cần cấp quyền GitHub"),
     (
         "cloud_deploy.connect_github_body",
-        "Cloudflare yêu cầu ủy quyền repository. Hoàn tất kết nối, sau đó quay lại và thử lại. Cài đặt của bạn vẫn được giữ nguyên.",
+        r###"Cloudflare cần quyền truy cập vào tài khoản GitHub của bạn trước khi có thể build. Các cài đặt trong form được giữ nguyên."###,
     ),
-    ("cloud_deploy.setup_github", "Cài đặt GitHub trong Cloudflare"),
+    (
+        "cloud_deploy.connect_github_steps",
+        r###"1. Nhấn "Mở Cloudflare". 2. Nhấn "+ Create application". 3. Chọn "From Git repository" → "Continue with GitHub". 4. Cho phép GitHub App khi được yêu cầu. 5. Quay lại đây và nhấn Thử lại."###,
+    ),
+    ("cloud_deploy.setup_github", "Mở Cloudflare → Workers & Pages"),
     ("cloud_deploy.retry_deploy", "Thử triển khai lại"),
     ("cloud_deploy.deploy_btn", "Triển khai dự án"),
     // ── Delete project (simple modal from list) ────────────────────────────────
@@ -321,4 +325,30 @@ pub const ENTRIES: Entries = &[
         "Tính năng này không khả dụng với hợp đồng nhà cung cấp hiện tại.",
     ),
     ("cloud_deploy.open_dashboard", "Mở Cloudflare Dashboard"),
+
+    // ── GitHub authorization step-by-step guidance ─────────────────────────────
+    ("cloud_deploy.git_step1_title", r###"Mở Cloudflare Dashboard"###),
+    (
+        "cloud_deploy.git_step1_body",
+        r###"Nhấn nút bên dưới để mở Workers & Pages trên Cloudflare Dashboard."###,
+    ),
+    ("cloud_deploy.git_step2_title", r###"Nhấn \"+ Create application\""###),
+    (
+        "cloud_deploy.git_step2_body",
+        r###"Bạn sẽ thấy nút \"+ Create application\" màu xanh ở góc trên bên phải."###,
+    ),
+    ("cloud_deploy.git_step3_title", r###"Chọn \"From Git repository\" → \"Continue with GitHub\""###),
+    (
+        "cloud_deploy.git_step3_body",
+        r###"Chọn \"From Git repository\" trong menu, sau đó nhấn \"Continue with GitHub\" (hoặc \"Connect with GitLab\" nếu dùng GitLab). Cho phép GitHub App trên màn hình tiếp theo."###,
+    ),
+    ("cloud_deploy.git_step4_title", r###"Quay lại đây và nhấn Thử lại"###),
+    (
+        "cloud_deploy.git_step4_body",
+        r###"Sau khi hoàn tất trên Cloudflare, quay lại tab này. Form của bạn vẫn còn — chỉ cần nhấn Thử lại."###,
+    ),
+    (
+        "cloud_deploy.git_auth_note",
+        r###"Việc cấp quyền do Cloudflare xử lý hoàn toàn. FlareArc không nhận thông tin xác thực GitHub của bạn."###,
+    ),
 ];

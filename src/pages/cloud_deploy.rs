@@ -276,22 +276,53 @@ fn ImportProject(
                             <div class="inline-note inline-note--warn" role="alert"><Icon name="alert"/><p>{error.text()}</p></div>
                         })}
                         <Show when=move || connection_required.get()>
-                            <div class="inline-note">
-                                <Icon name="link"/>
-                                <div class="stack">
+                            <div class="fd-git-auth-panel">
+                                <div class="fd-git-auth-header">
+                                    <Icon name="link"/>
                                     <div>
                                         <b>{t("cloud_deploy.connect_github")}</b>
-                                        <p>{t("cloud_deploy.connect_github_body")}</p>
-                                    </div>
-                                    <div class="actions">
-                                        <a data-tour="pages.git.authorize" class="btn btn--secondary" href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener noreferrer">
-                                            <Icon name="external"/>{t("cloud_deploy.setup_github")}
-                                        </a>
-                                        <button class="btn btn--secondary" disabled=move || busy.get() on:click=move |_| create()>
-                                            <Icon name="refresh"/>{t("cloud_deploy.retry_deploy")}
-                                        </button>
+                                        <p class="muted">{t("cloud_deploy.connect_github_body")}</p>
                                     </div>
                                 </div>
+                                <ol class="fd-git-auth-steps">
+                                    <li>
+                                        <span class="fd-git-auth-step-num">"1"</span>
+                                        <div>
+                                            <b>{t("cloud_deploy.git_step1_title")}</b>
+                                            <p>{t("cloud_deploy.git_step1_body")}</p>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <span class="fd-git-auth-step-num">"2"</span>
+                                        <div>
+                                            <b>{t("cloud_deploy.git_step2_title")}</b>
+                                            <p>{t("cloud_deploy.git_step2_body")}</p>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <span class="fd-git-auth-step-num">"3"</span>
+                                        <div>
+                                            <b>{t("cloud_deploy.git_step3_title")}</b>
+                                            <p>{t("cloud_deploy.git_step3_body")}</p>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <span class="fd-git-auth-step-num">"4"</span>
+                                        <div>
+                                            <b>{t("cloud_deploy.git_step4_title")}</b>
+                                            <p>{t("cloud_deploy.git_step4_body")}</p>
+                                        </div>
+                                    </li>
+                                </ol>
+                                <div class="actions fd-git-auth-actions">
+                                    <a data-tour="pages.git.authorize" class="btn btn--primary" href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener noreferrer">
+                                        <Icon name="external" small=true/>{t("cloud_deploy.setup_github")}
+                                    </a>
+                                    <button class="btn btn--secondary" disabled=move || busy.get() on:click=move |_| create()>
+                                        <Icon name="refresh" small=true/>{t("cloud_deploy.retry_deploy")}
+                                    </button>
+                                </div>
+                                <p class="hint muted">{t("cloud_deploy.git_auth_note")}</p>
                             </div>
                         </Show>
                         <button data-tour="pages.deploy" data-guide-blocker=move||if connection_required.get(){"setup.pages-git"}else{""} class="btn btn--primary btn--xl" disabled=move || busy.get() || !valid class:is-busy=move || busy.get() on:click=move |_| create()>

@@ -1271,11 +1271,11 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "onboarding.task.setup.pages-git.authorize.title",
-        r###"Cấp quyền kho mã"###,
+        r###"Cho phép GitHub truy cập repository"###,
     ),
     (
         "onboarding.task.setup.pages-git.authorize.body",
-        r###"Mở Cloudflare và hoàn tất quyền Git cho kho mã này. Quay lại màn hình kiểm tra hiện tại rồi thử lại."###,
+        r###"Mở Cloudflare Dashboard → Workers & Pages. Nhấn \"+ Create application\" → \"From Git repository\" → \"Continue with GitHub\". Cho phép GitHub khi được yêu cầu. Quay lại đây và nhấn Thử lại — form của bạn vẫn còn."###,
     ),
     (
         "onboarding.task.setup.r2-bucket.open.title",
