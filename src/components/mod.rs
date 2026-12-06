@@ -1,7 +1,7 @@
 //! Small UI kit shared by every page.
 
 use crate::api::{detect_zone, diagnose_connection};
-use crate::i18n::{srv, t, use_i18n, Lang};
+use crate::i18n::{srv, t, ts, use_i18n, Lang};
 use crate::logic::zonematch::Latest;
 use crate::model::*;
 use crate::tx;
@@ -494,7 +494,7 @@ pub fn TagInput(
         if values.with(|tags| tags.iter().any(|t| t == &v)) { return; }
         // optional format check
         if let Some(validator) = validate {
-            if let Some(key) = validator(&v) {
+            if let Some(key) = validator(v.as_str()) {
                 err_key.set(Some(key));
                 return;
             }
@@ -514,7 +514,7 @@ pub fn TagInput(
         <div class="tag-input">
             // Chips — only rendered when non-empty (no layout space when empty)
             <Show when=move || !values.get().is_empty()>
-                <div class="tag-input__chips" role="list" aria-label=crate::i18n::ts("common.tags_aria")>
+                <div class="tag-input__chips" role="list" aria-label=ts("common.tags_aria")>
                     {move || values.get().into_iter().enumerate().map(|(i, tag)| {
                         let label = tag.clone();
                         view! {
@@ -523,7 +523,7 @@ pub fn TagInput(
                                 <button
                                     type="button"
                                     class="tag-chip__remove"
-                                    aria-label=move || crate::i18n::tx!("common.remove_tag", value = label.clone())
+                                    aria-label=move || tx!("common.remove_tag", value = label.clone())
                                     on:click=move |_| values.update(|v| { if i < v.len() { v.remove(i); } })
                                 >"×"</button>
                             </span>
@@ -553,7 +553,7 @@ pub fn TagInput(
                         err_key.set(None);
                     }
                 }
-                on:keydown=move |e: leptos::ev::KeyboardEvent| {
+                on:keydown=move |e| {
                     match e.key().as_str() {
                         "Enter" => {
                             e.prevent_default(); // never submit the parent form
@@ -570,7 +570,7 @@ pub fn TagInput(
             // Inline validation error
             <Show when=move || err_key.get().is_some()>
                 <p class="tag-input__error" role="alert">
-                    {move || err_key.get().map(|k| crate::i18n::ts(k)).unwrap_or_default()}
+                    {move || err_key.get().map(ts).unwrap_or_default()}
                 </p>
             </Show>
         </div>
