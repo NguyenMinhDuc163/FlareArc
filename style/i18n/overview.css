@@ -1,1 +1,31 @@
-/* Language-specific layout fixes for the overview screens (mostly Vietnamese, which runs longer than English). */
+/* Mobile responsive fixes for the Overview page. */
+
+/* Stats grid: 2 cols on tablet, 1 col on phone */
+@media (max-width: 520px) {
+  .stat-grid { grid-template-columns: 1fr; }
+}
+
+/* Overview shortcuts panel: 2-col grid on small screen */
+@media (max-width: 640px) {
+  .overview-shortcuts, [class*="overview-sc"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Connection badge row: allow wrap */
+@media (max-width: 480px) {
+  .panel__body .row.between { flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+  .panel__body .row.between .row { flex-wrap: wrap; }
+}
+
+/* Guide invite panel: stack on mobile */
+@media (max-width: 600px) {
+  .fa-onboarding-invite { flex-direction: column; align-items: flex-start; }
+  .fa-onboarding-invite .actions { width: 100%; }
+  .fa-onboarding-invite .actions .btn { flex: 1; }
+}
+
+/* Tunnel / apps quick-view tables on overview */
+@media (max-width: 640px) {
+  .table .cell-sub { font-size: 11px; }
+}

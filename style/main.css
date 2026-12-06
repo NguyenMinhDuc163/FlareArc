@@ -554,6 +554,66 @@ html:not(:lang(en)) .tabs button { height: auto; min-height: 32px; padding-top: 
 html:not(:lang(en)) .nav a { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; }
 html:not(:lang(en)) .kv { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr); }
 html:not(:lang(en)) .kv dt { overflow-wrap: anywhere; }
+/* ============================================================
+   Global mobile responsive fixes (≤640px / ≤480px)
+   ============================================================ */
+
+/* Page header: stack title above actions on small screens */
+@media (max-width: 640px) {
+  .page-head { flex-direction: column; align-items: flex-start; }
+  .page-head .actions { width: 100%; flex-wrap: wrap; }
+  .page-head .actions .btn { flex: 1 1 auto; min-width: 120px; }
+  /* Panel head: allow badge + buttons to wrap */
+  .panel__head { flex-wrap: wrap; row-gap: var(--s-2); }
+  /* kv: narrower label column on small phones */
+  .kv { grid-template-columns: minmax(90px, 30%) 1fr; font-size: 14px; }
+  /* Drawer foot: stack buttons vertically */
+  .drawer__foot { flex-direction: column; }
+  .drawer__foot .btn { width: 100%; }
+  /* Modal foot */
+  .modal__foot { flex-direction: column; }
+  .modal__foot .btn { width: 100%; }
+  /* Tabs: allow scrolling instead of wrapping */
+  .tabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 1px; }
+  /* Pager: compact on mobile */
+  .pager { flex-wrap: wrap; gap: var(--s-2); }
+  /* Toolbar stacks on mobile */
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar .search { max-width: 100%; }
+  .toolbar .select { width: 100%; }
+  /* Table: ensure horizontal scroll wrapper is used */
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  /* Actions row: wrap */
+  .actions { flex-wrap: wrap; }
+  /* Step list: readable on small screen */
+  .step-list { padding-left: var(--s-4); }
+  /* Stat single column */
+  @media (max-width: 520px) { .stat-grid { grid-template-columns: 1fr; } }
+}
+
+@media (max-width: 480px) {
+  /* Phone-sized: very compact */
+  .kv { grid-template-columns: 1fr; }
+  .kv dt { margin-top: var(--s-3); color: var(--muted); font-size: 13px; }
+  .kv dt:first-of-type { margin-top: 0; }
+  /* Full-width buttons in action areas on smallest screens */
+  .panel__head .btn, .panel__head .actions { width: 100%; justify-content: flex-start; }
+  .panel__head .badge { margin-left: 0; }
+}
+
+/* Touch targets: ensure all interactive items meet 44px minimum */
+@media (pointer: coarse) {
+  .tabs button { min-height: 44px; height: auto; padding-top: 6px; padding-bottom: 6px; }
+  .nav a { min-height: 48px; }
+  .table td .btn--icon { min-width: 44px; min-height: 44px; }
+  .pager .btn { min-height: 44px; }
+}
+
+/* Safe area insets for bottom-fixed elements on iOS */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .toasts { bottom: max(var(--s-5), env(safe-area-inset-bottom)); }
+}
+
 html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; padding-bottom: 2px; line-height: 1.3; }
 .btn { max-width: 100%; }
 .check-list .badge { white-space: normal; height: auto; min-height: 24px; padding-top: 2px; padding-bottom: 2px; line-height: 1.3; justify-self: start; }

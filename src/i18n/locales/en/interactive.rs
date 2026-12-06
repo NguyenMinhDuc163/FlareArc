@@ -1344,14 +1344,14 @@ pub const ENTRIES: Entries = &[
         "onboarding.wait_result",
         r###"Waiting for the real result…"###,
     ),
-    ("onboarding.act_here", r###"Use the highlighted control."###),
+    ("onboarding.act_here", r###"Click the highlighted control to continue."###),
     (
         "onboarding.open_needed",
         r###"Open this view to continue"###,
     ),
     (
         "onboarding.open_hint",
-        r###"Open the highlighted panel or form. Your task stays here."###,
+        r###"Click the highlighted button to open the panel. Your work stays here."###,
     ),
     (
         "onboarding.target_unavailable",

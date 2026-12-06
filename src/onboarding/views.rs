@@ -50,12 +50,16 @@ pub fn GettingStarted() -> impl IntoView {
     let Some(ctx) = use_context::<OnboardingCtx>() else {
         return ().into_any();
     };
-    view!{<Show when=move||ctx.ready.get()&&ctx.preferences.with(|p|p.enabled&&!p.dismissed)>
+    // guide_inactive: true when no guide is running OR guide is paused.
+    // Both panels hide when a guide is actively running to avoid UI duplication
+    // alongside the driver.js coachmark.
+    let guide_inactive = move || ctx.run.get().map(|r|r.paused).unwrap_or(true);
+    view!{<Show when=move||guide_inactive()&&ctx.ready.get()&&ctx.preferences.with(|p|p.enabled&&!p.dismissed)>
         <section class="panel fa-onboarding-invite" data-tour="overview.getting-started" aria-label=t("onboarding.invite_title")>
             <div><h2>{t("onboarding.invite_title")}</h2><p>{t("onboarding.choose_task")}</p></div>
             <div class="actions"><GuideButton goals=true/><button class="btn btn--ghost btn--sm" type="button" on:click=move |_|ctx.save(|p|p.dismissed=true)>{t("onboarding.later")}</button></div>
         </section>
-    </Show><Show when=move||ctx.ready.get()&&ctx.preferences.with(|p|p.enabled&&!p.checklist_hidden&&!p.goals.is_empty())>
+    </Show><Show when=move||guide_inactive()&&ctx.ready.get()&&ctx.preferences.with(|p|p.enabled&&!p.checklist_hidden&&!p.goals.is_empty())>
         <section class="panel fa-onboarding-checklist" data-tour="overview.tasks"><div class="panel__head"><h2>{t("onboarding.your_tasks")}</h2><button class="btn btn--ghost btn--sm" type="button" on:click=move |_|ctx.save(|p|p.checklist_hidden=true)>{t("onboarding.hide")}</button></div><div class="panel__body stack">
             {move||ctx.preferences.get().goals.into_iter().rev().take(3).filter_map(|id|registry::guide(&id)).map(move|guide|view!{<TaskRow ctx guide/>}).collect_view()}
         </div></section>

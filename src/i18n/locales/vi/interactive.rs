@@ -1340,7 +1340,7 @@ pub const ENTRIES: Entries = &[
     ("onboarding.wait_result", r###"Đang chờ kết quả thực tế…"###),
     (
         "onboarding.act_here",
-        r###"Thao tác bằng nút được chỉ dẫn."###,
+        r###"Nhấn vào nút được đánh dấu để tiếp tục."###,
     ),
     (
         "onboarding.open_needed",

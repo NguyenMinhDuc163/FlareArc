@@ -76,11 +76,18 @@ export function show(step, notify) {
   function updateNextState() {
     if (!surface) return;
     const btn = surface.querySelector('.fa-guide-next');
-    if (!btn) return;
+    if (!btn || mode === 'outcome' || mode === 'next' || mode === 'external') return;
     const shouldDisable = nextShouldBeDisabled();
     if (btn.disabled !== shouldDisable) {
       btn.disabled = shouldDisable;
       btn.setAttribute('aria-disabled', String(shouldDisable));
+    }
+    // Live-update action hint: show "Use the highlighted control" while disabled
+    const statusEl = surface.querySelector('.fa-guide-coachmark__status');
+    if (statusEl) {
+      const show = shouldDisable && !!step.actHere;
+      statusEl.style.display = show ? '' : 'none';
+      if (show) statusEl.textContent = step.actHere;
     }
   }
 
@@ -157,10 +164,18 @@ export function show(step, notify) {
 
     surface.append(actions);
 
-    // Outcome waiting status (shown below actions for 'outcome' mode)
-    if (!fallback && mode === 'outcome') {
-      const status = make('span','fa-guide-coachmark__status', step.pending ? step.waiting : step.actHere);
-      status.setAttribute('role','status'); surface.append(status);
+    // Status hint: shown for action-driven modes when user needs to interact first
+    if (!fallback && !step.setup) {
+      let hintText = '';
+      if (mode === 'outcome') {
+        hintText = step.pending ? step.waiting : step.actHere;
+      } else if (['open','commit','select'].includes(mode) && nextShouldBeDisabled()) {
+        hintText = step.actHere; // "Use the highlighted control."
+      }
+      if (hintText) {
+        const status = make('span','fa-guide-coachmark__status',hintText);
+        status.setAttribute('role','status'); surface.append(status);
+      }
     }
 
     host.append(surface);

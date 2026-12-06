@@ -1,1 +1,31 @@
-/* Language-specific layout fixes for the dns screens (mostly Vietnamese, which runs longer than English). */
+/* Mobile responsive fixes for DNS and Rules pages. */
+
+/* DNS record form: type selector + name + content stack on mobile */
+@media (max-width: 640px) {
+  /* Record row: stack type badge and name below */
+  .table td:nth-child(1) { max-width: 50vw; overflow: hidden; text-overflow: ellipsis; }
+  /* DNS import/export toolbar */
+  .dns-toolbar, [class*="dns-toolbar"] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dns-toolbar .btn, [class*="dns-toolbar"] .btn { width: 100%; }
+}
+
+/* Rules page: redirect source/destination stacks */
+@media (max-width: 640px) {
+  .redirect-row, [class*="redirect"] {
+    flex-direction: column;
+    gap: var(--s-2);
+  }
+  /* Preview panel stacks */
+  .preview-row, [class*="preview-row"] {
+    flex-direction: column;
+    gap: var(--s-2);
+  }
+}
+
+/* Proxy toggle + TTL row in DNS form: compact */
+@media (max-width: 480px) {
+  .proxy-ttl-row, .dns-options-row { flex-direction: column; align-items: flex-start; }
+}
