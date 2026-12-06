@@ -101,4 +101,7 @@ pub const ENTRIES: Entries = &[
     ("status.bypass", "Bypass"),
     ("status.connected", "Connected"),
     ("status.disconnected", "Disconnected"),
+
+    ("common.tags_aria", r###"Added values"###),
+    ("common.remove_tag", r###"Remove {value}"###),
 ];

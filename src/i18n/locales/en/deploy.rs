@@ -104,4 +104,6 @@ pub const ENTRIES: Entries = &[
     ("deploy.choose_zone", r###"Choose a zone."###),
 
     ("deploy.fix_checks", r###"Fix the checks marked red, then deploy again."###),
+
+        ("deploy.err_email", r###"Must contain @"###),
 ];

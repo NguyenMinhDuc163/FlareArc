@@ -728,3 +728,41 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
 .mail-sender{display:grid;grid-template-columns:minmax(8rem,.8fr) auto minmax(12rem,1.2fr);gap:.6rem;align-items:center}.mail-sender>span{color:var(--muted);font-weight:700}@media(max-width:640px){.mail-sender{grid-template-columns:1fr}.mail-sender>span{display:none}}
 .mail-rule-edit{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;width:100%;padding:.5rem 0}.mail-rule-edit .select{min-width:10rem}@media(max-width:760px){.mail-rule-edit,.mail-rule-edit .select,.mail-rule-edit .btn{width:100%}}
 .mail-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;margin:1rem 0 1.5rem}.mail-metrics article{min-height:8.5rem;display:flex;flex-direction:column;gap:.45rem;padding:1.15rem;border-right:1px solid var(--line)}.mail-metrics article:last-child{border:0}.mail-metrics span,.mail-metrics small{color:var(--muted)}.mail-metrics strong{font-size:1.8rem;font-weight:550;letter-spacing:-.035em;margin:auto 0}.mail-integration-presets{margin:1.2rem 0;padding:1rem;border:1px solid var(--line);border-radius:var(--r-md)}.mail-integration-presets summary{cursor:pointer;font-weight:650}@media(max-width:760px){.mail-metrics{grid-template-columns:1fr}.mail-metrics article{border-right:0;border-bottom:1px solid var(--line)}.mail-metrics article:last-child{border-bottom:0}}
+
+/* ── TagInput component ─────────────────────────────────────────────────────
+   Chips above a fixed-height input. Chip area only exists when non-empty.
+   ────────────────────────────────────────────────────────────────────────── */
+.tag-input { display:flex; flex-direction:column; gap:var(--s-2); }
+.tag-input__chips {
+  display:flex; flex-wrap:wrap; gap:var(--s-2);
+  /* animate expansion when first chip appears */
+}
+.tag-chip {
+  display:inline-flex; align-items:center; gap:var(--s-1);
+  max-width:100%; overflow:hidden;
+  padding:0 var(--s-1) 0 var(--s-3);
+  height:26px;
+  background:color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius:var(--r-pill, 100px);
+  font-size:13px; font-weight:500; color:var(--ink);
+}
+.tag-chip__text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tag-chip__remove {
+  display:grid; place-items:center;
+  flex:none; width:20px; height:20px;
+  padding:0; border:0; border-radius:50%;
+  background:transparent; color:var(--muted);
+  font-size:16px; line-height:1; cursor:pointer;
+  transition:color var(--m-in) var(--ease), background var(--m-in) var(--ease);
+}
+@media (hover:hover) and (pointer:fine) {
+  .tag-chip__remove:hover {
+    color:var(--bad); background:color-mix(in srgb, var(--bad) 12%, transparent);
+  }
+}
+/* Touch: bigger tap area */
+@media (pointer:coarse) { .tag-chip__remove { width:28px; height:28px; } }
+.tag-input__field { /* inherits .input — no extra styles needed */ }
+.tag-input__error { font-size:12px; color:var(--bad); margin:0; line-height:1.4; }
+

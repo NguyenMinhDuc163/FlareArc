@@ -107,4 +107,6 @@ pub const ENTRIES: Entries = &[
     ("deploy.choose_zone", r###"Hãy chọn zone."###),
 
     ("deploy.fix_checks", r###"Sửa các mục bị đánh dấu đỏ rồi triển khai lại."###),
+
+        ("deploy.err_email", r###"Phải chứa @"###),
 ];

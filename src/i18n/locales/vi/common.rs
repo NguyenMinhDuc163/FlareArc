@@ -101,4 +101,7 @@ pub const ENTRIES: Entries = &[
     ("status.bypass", "Bypass"),
     ("status.connected", "Đã kết nối"),
     ("status.disconnected", "Đã ngắt kết nối"),
+
+    ("common.tags_aria", r###"Giá trị đã thêm"###),
+    ("common.remove_tag", r###"Xóa {value}"###),
 ];
