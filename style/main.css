@@ -259,7 +259,7 @@ button { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .nav a:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); } }
 .rail__foot { display: flex; flex-direction: column; gap: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-4); }
 .rail__foot-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.rail__version { font-size: 11px; font-family: var(--font-mono); color: var(--muted); opacity: .5; padding: 0 var(--s-2); letter-spacing: .02em; user-select: none; }
+.rail__version { display: block; font-size: 11px; font-family: var(--font-mono); color: var(--muted); opacity: .5; padding: var(--s-1) var(--s-4); letter-spacing: .02em; user-select: none; margin-bottom: var(--s-1); }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: none; }
 .page { width: 100%; max-width: 1280px; padding: var(--s-7) var(--s-7) var(--s-9); margin: 0 auto; display: flex; flex-direction: column; gap: var(--s-6); }
@@ -554,6 +554,11 @@ html:not(:lang(en)) .tabs button { height: auto; min-height: 32px; padding-top: 
 html:not(:lang(en)) .nav a { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; }
 html:not(:lang(en)) .kv { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr); }
 html:not(:lang(en)) .kv dt { overflow-wrap: anywhere; }
+/* Table action buttons: always nowrap regardless of language.
+   Vietnamese text in table cells can be long but buttons should stay single-line.
+   The cell width adapts to the button, not the other way around. */
+html:not(:lang(en)) .cell-actions .btn { white-space: nowrap; height: auto; min-height: 40px; }
+
 /* ============================================================
    Global mobile responsive fixes (≤640px / ≤480px)
    ============================================================ */

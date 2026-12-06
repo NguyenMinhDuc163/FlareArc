@@ -1317,7 +1317,7 @@ pub const ENTRIES: Entries = &[
         "onboarding.task.setup.domain-hostname.verify.body",
         r###"Kiểm tra lại sau xác minh. Zone được chọn phải bao phủ hostname này và đang hoạt động."###,
     ),
-    ("onboarding.show_me", r###"Chỉ tôi cách làm"###),
+    ("onboarding.show_me", r###"Hướng dẫn"###),
     ("onboarding.reference", r###"Trợ giúp và tài liệu"###),
     ("onboarding.choose_task", r###"Bạn muốn làm gì?"###),
     ("onboarding.more_tasks", r###"Tác vụ khác"###),

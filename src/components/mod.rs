@@ -406,15 +406,37 @@ pub fn Toasts() -> impl IntoView {
     }
 }
 
-/// Switches the interface language. `compact` shows EN / VI (sidebar, login bar), the full form
-/// shows each language's own name (Settings). `block` stretches it to the container width.
+/// Switches the interface language.
+/// - `compact`: shows short code only (EN / VI) — for login bar
+/// - `as_select`: native `<select>` dropdown — for Settings; scales to any number of languages
+/// - `block`: stretches pill variant to full container width
 /// The choice goes to a cookie only; it never touches the session.
 #[component]
 pub fn LangSwitcher(
     #[prop(optional)] compact: bool,
     #[prop(optional)] block: bool,
+    #[prop(optional)] as_select: bool,
 ) -> impl IntoView {
     let i18n = use_i18n();
+    if as_select {
+        return view! {
+            <select
+                class="select"
+                aria-label=t("lang.label")
+                prop:value=move || i18n.lang.get().code()
+                on:change=move |ev| {
+                    let val = event_target_value(&ev);
+                    for l in crate::i18n::Lang::ALL {
+                        if l.code() == val { i18n.set(l); return; }
+                    }
+                }
+            >
+                {crate::i18n::Lang::ALL.into_iter().map(|l| view! {
+                    <option value=l.code()>{l.native_name()}</option>
+                }).collect_view()}
+            </select>
+        }.into_any();
+    }
     let class = format!(
         "langsw{}{}",
         if compact { " langsw--compact" } else { "" },
@@ -422,7 +444,7 @@ pub fn LangSwitcher(
     );
     view! {
         <div class=class role="group" aria-label=t("lang.label")>
-            {Lang::ALL.into_iter().map(|l| view! {
+            {crate::i18n::Lang::ALL.into_iter().map(|l| view! {
                 <button
                     type="button"
                     class="langsw__opt"
@@ -437,7 +459,7 @@ pub fn LangSwitcher(
                 </button>
             }).collect_view()}
         </div>
-    }
+    }.into_any()
 }
 
 /// Zone dropdown for DNS and Rules. Reloads with the account.

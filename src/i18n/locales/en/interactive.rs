@@ -1320,7 +1320,7 @@ pub const ENTRIES: Entries = &[
         "onboarding.task.setup.domain-hostname.verify.body",
         r###"Check again after verification. The selected zone must cover this hostname and be active."###,
     ),
-    ("onboarding.show_me", r###"Show me how"###),
+    ("onboarding.show_me", r###"Guide"###),
     ("onboarding.reference", r###"Help & documentation"###),
     (
         "onboarding.choose_task",
