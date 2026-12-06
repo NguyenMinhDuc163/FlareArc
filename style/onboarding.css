@@ -9,11 +9,11 @@
 .fa-onboarding-help-item h3 {font-size:16px;margin-bottom:6px}
 .fa-onboarding-help-item p {color:var(--muted);line-height:1.65;margin-bottom:12px}
 .fa-onboarding-help-item .actions {gap:8px;flex-wrap:wrap}
-.fa-onboarding-inline,.fa-onboarding-resume {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:20px;max-width:380px;width:calc(100vw - 40px);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 12px 40px #0003;z-index:20;padding:16px}
+.fa-onboarding-inline {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:20px;max-width:380px;width:calc(100vw - 40px);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 12px 40px #0003;z-index:20;padding:16px}
 .fa-onboarding-inline-head {display:flex;gap:12px;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}
 .fa-onboarding-inline h3 {font-size:16px;margin:8px 0}
 .fa-onboarding-inline p {font-size:13px;line-height:1.6;margin:8px 0}
-.fa-onboarding-inline .actions,.fa-onboarding-resume {display:flex;gap:8px;flex-wrap:wrap}
+.fa-onboarding-inline .actions {display:flex;gap:8px;flex-wrap:wrap}
 .fa-onboarding-inline .btn {min-height:40px}
 .fa-onboarding-field {font-size:13px;color:var(--muted);margin:6px 0}
 .fa-onboarding-field summary {cursor:pointer;min-height:32px;display:list-item;line-height:32px;color:var(--ink)}
@@ -27,7 +27,7 @@
 .fa-onboarding-popover .driver-popover-close-btn {min-width:36px;min-height:36px;color:var(--muted)}
 .fa-onboarding-popover .driver-popover-footer button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
-@media(max-width:768px){.fa-onboarding-invite{align-items:flex-start;flex-direction:column}.fa-onboarding-inline,.fa-onboarding-resume{right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:calc(100vw - 24px);max-width:none;max-height:42vh;overflow:auto}.fa-onboarding-inline .btn,.fa-onboarding-help .btn{min-height:44px}.fa-onboarding-task{align-items:flex-start}.fa-onboarding-inline-head span{max-width:calc(100% - 48px)}}
+@media(max-width:768px){.fa-onboarding-invite{align-items:flex-start;flex-direction:column}.fa-onboarding-inline{right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:calc(100vw - 24px);max-width:none;max-height:42vh;overflow:auto}.fa-onboarding-inline .btn,.fa-onboarding-help .btn{min-height:44px}.fa-onboarding-task{align-items:flex-start}.fa-onboarding-inline-head span{max-width:calc(100% - 48px)}}
 @media(prefers-reduced-motion:reduce){.fa-onboarding-popover,.fa-onboarding-inline,.fa-onboarding-invite{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .fa-onboarding-popover .driver-popover-arrow-side-top {border-top-color:var(--surface)}
@@ -135,87 +135,6 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
 .fa-guide-picker__menu .btn { width:100%; justify-content:flex-start; text-align:left; align-items:center; min-height:40px; border:0; background:transparent; font-size:13px; font-weight:500; white-space:normal; padding-left:var(--s-3); }
 .fa-guide-picker__menu .btn:hover { background:var(--surface-2,var(--bg)); }
 .fa-onboarding-invite .fa-guide-picker__menu { inset-inline-start:0; inset-inline-end:auto; }
-/* Resume button: shows full for 5s then collapses to icon-only.
-   Hover to re-expand. Click icon = resume guide. X = dismiss. */
-.fa-onboarding-resume {
-  position: fixed;
-  bottom: 16px; right: 16px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  max-width: 260px;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-lg);
-  box-shadow: 0 4px 20px color-mix(in srgb, #000 25%, transparent);
-  z-index: 20;
-  /* Collapse to 44px after 5s */
-  animation: resume-collapse 0.35s ease-out 5s forwards;
-  transition: max-width 0.3s ease, gap 0.3s ease, border-radius 0.3s ease;
-}
-
-@keyframes resume-collapse {
-  to {
-    max-width: 44px;
-    gap: 0;
-    border-radius: 50%;
-  }
-}
-
-/* Expand on hover — override animation end state */
-.fa-onboarding-resume:hover,
-.fa-onboarding-resume:focus-within {
-  max-width: 260px !important;
-  gap: 4px !important;
-  border-radius: var(--r-lg) !important;
-}
-
-/* Resume button: icon + label row */
-.fa-resume-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px 6px 7px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  border-radius: var(--r-sm);
-  transition: background 150ms;
-  flex-shrink: 0;
-}
-.fa-resume-btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.fa-resume-btn .icon { flex: none; color: var(--accent-text); }
-.fa-resume-label {
-  overflow: hidden;
-  text-overflow: clip;
-  max-width: 180px;
-  white-space: nowrap;
-}
-
-/* Close button: hides automatically when container shrinks */
-.fa-resume-close {
-  flex-shrink: 0;
-  min-width: 32px;
-}
-
-/* Safe-area support */
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-  .fa-onboarding-resume {
-    bottom: max(16px, env(safe-area-inset-bottom));
-  }
-}
-
-/* Mobile: larger tap targets */
-@media (pointer: coarse) {
-  .fa-resume-btn { padding: 8px 10px 8px 8px; }
-  .fa-resume-close { min-width: 36px; }
-}
 .fa-guide-fallback { max-width:300px; padding:14px; }
 .fa-setup-details { font-size:12px; margin-top:8px; }
 .fa-setup-details summary { cursor:pointer; color:var(--muted); }
@@ -289,15 +208,7 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     padding: var(--s-5) var(--s-4) max(var(--s-5), env(safe-area-inset-bottom));
   }
-  .fa-onboarding-resume {
-    right: 0;
-    left: 0;
-    bottom: 0;
-    max-width: 100%;
-    width: 100%;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    padding: var(--s-4) var(--s-4) max(var(--s-4), env(safe-area-inset-bottom));
-  }
+
 }
 
 /* Invite panel (Overview): ensure buttons don't overflow on small screens */

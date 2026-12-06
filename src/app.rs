@@ -9,7 +9,28 @@ use leptos_meta::{provide_meta_context, Meta, MetaTags, Title};
 use leptos_router::components::{Outlet, ParentRoute, Route, Router, Routes, A};
 use leptos_router::path;
 
-const INIT_SCRIPT: &str = "(function(){try{var d=document.documentElement,t=localStorage.getItem('flarearc.theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);d.classList.add('m-enter');setTimeout(function(){d.classList.add('m-enter-done')},700)}catch(e){}})()";
+const INIT_SCRIPT: &str = concat!(
+    // Theme + enter animation (runs before first paint)
+    "(function(){try{var d=document.documentElement,t=localStorage.getItem('flarearc.theme');",
+    "if(t==='light'||t==='dark')d.setAttribute('data-theme',t);",
+    "d.classList.add('m-enter');setTimeout(function(){d.classList.add('m-enter-done')},700)",
+    "}catch(e){}})();",
+    // Page-tooltip smart positioning: fixed coords, flips below near viewport top
+    "(function(){var TW=340,MG=12;",
+    "document.addEventListener('mouseover',function(e){",
+    "var i=e.target.closest&&e.target.closest('.page-tip__icon');if(!i)return;",
+    "var t=i.closest('.page-tip'),p=t&&t.querySelector('.page-tip__popup');if(!p)return;",
+    "var r=i.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;",
+    "var ph=p.getBoundingClientRect().height||120;",
+    "var x=Math.max(MG,Math.min(r.left+r.width/2-TW/2,vw-TW-MG));",
+    "var below=r.top<ph+24;",
+    "var y=below?r.bottom+10:r.top-ph-10;",
+    "y=Math.max(MG,Math.min(y,vh-ph-MG));",
+    "p.style.left=x+'px';p.style.top=y+'px';",
+    "p.setAttribute('data-below',below?'1':'');",
+    "});",
+    "})()"
+);
 
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     let nonce = leptos::nonce::use_nonce();

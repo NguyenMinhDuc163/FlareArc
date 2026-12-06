@@ -550,6 +550,8 @@ html.m-enter:not(.m-enter-done) .hero .e-up { opacity: 0; transform: translateY(
 .langsw--block { display: flex; width: 100%; }
 .langsw--block .langsw__opt { flex: 1 1 0; }
 .rail__foot { flex-wrap: wrap; }
+/* Settings nav link: override .btn centering to match other nav items */
+.rail__settings-btn { justify-content: flex-start; width: 100%; height: 40px; font-size: 15px; font-weight: 500; gap: var(--s-3); }
 .login__tools { display: flex; align-items: center; gap: var(--s-5); }
 @media (pointer: coarse) { .langsw__opt { height: 36px; } }
 @media (max-width: 380px) { .login__nav { padding-left: var(--s-4); padding-right: var(--s-4); } }
@@ -792,8 +794,9 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
 .tag-input__error { font-size:12px; color:var(--bad); margin:0; line-height:1.4; }
 
 /* ── Page tooltip — hover-to-reveal info icon next to page h1 ───────────────
-   Pure CSS hover; no JavaScript. Shows above the icon with arrow.
-   Hidden on coarse-pointer (touch) devices — not usable without hover.
+   JS (INIT_SCRIPT) calculates position: fixed coordinates on hover so the
+   popup never gets clipped by parent overflow or the viewport edge.
+   Direction (above / below) is set via data-below="1" on the popup.
    ─────────────────────────────────────────────────────────────────────────── */
 .page-tip {
   display: inline-flex;
@@ -806,12 +809,12 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px; height: 20px;
+  width: 24px; height: 24px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--muted) 18%, transparent);
   border: 1.5px solid color-mix(in srgb, var(--muted) 38%, transparent);
   color: var(--muted);
-  font-size: 11px; font-weight: 700; line-height: 1;
+  font-size: 13px; font-weight: 700; line-height: 1;
   cursor: default; user-select: none;
   transition: background 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
 }
@@ -821,19 +824,18 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
   border-color: color-mix(in srgb, var(--ink) 35%, transparent);
   color: var(--ink);
 }
+/* Popup: position:fixed so JS can place it anywhere in the viewport */
 .page-tip__popup {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 10px);
-  transform: translateX(-50%);
-  width: 260px;
-  padding: var(--s-3) var(--s-4);
+  position: fixed;
+  left: 0; top: 0;        /* JS overrides these on every hover */
+  width: 340px;
+  padding: var(--s-4) var(--s-5);
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
-  box-shadow: 0 8px 28px color-mix(in srgb, #000 28%, transparent);
-  font-size: 13px;
-  line-height: 1.6;
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 32%, transparent);
+  font-size: 14.5px;
+  line-height: 1.65;
   font-weight: 400;
   color: var(--ink);
   white-space: normal;
@@ -842,9 +844,9 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
   opacity: 0;
   visibility: hidden;
   transition: opacity 150ms var(--ease), visibility 0s 150ms;
-  z-index: 90;
+  z-index: 999;
 }
-/* Arrow pointing down */
+/* Arrow pointing DOWN — popup is above the icon (default) */
 .page-tip__popup::after {
   content: "";
   position: absolute;
@@ -856,18 +858,22 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
   border-bottom: 1px solid var(--line-strong);
   transform: translateX(-50%) rotate(45deg);
 }
+/* Arrow pointing UP — popup is below the icon */
+.page-tip__popup[data-below="1"]::after {
+  bottom: auto;
+  top: -5px;
+  border-right: none;
+  border-bottom: none;
+  border-left: 1px solid var(--line-strong);
+  border-top: 1px solid var(--line-strong);
+}
 .page-tip:hover .page-tip__popup,
 .page-tip:focus-within .page-tip__popup {
   opacity: 1;
   visibility: visible;
   transition: opacity 150ms var(--ease);
 }
-/* Position popup to the right if icon is too close to left edge */
-@media (max-width: 480px) {
-  .page-tip__popup { left: 0; transform: none; }
-  .page-tip__popup::after { left: 10px; transform: rotate(45deg); }
-}
-/* On touch devices: show on tap via :focus (touchstart focuses the element) */
+/* Touch: slightly larger tap target */
 @media (pointer: coarse) {
-  .page-tip__icon { width: 24px; height: 24px; font-size: 12px; }
+  .page-tip__icon { width: 28px; height: 28px; font-size: 14px; }
 }
