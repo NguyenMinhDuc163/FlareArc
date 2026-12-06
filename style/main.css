@@ -806,12 +806,12 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px; height: 20px;
+  width: 24px; height: 24px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--muted) 18%, transparent);
   border: 1.5px solid color-mix(in srgb, var(--muted) 38%, transparent);
   color: var(--muted);
-  font-size: 11px; font-weight: 700; line-height: 1;
+  font-size: 13px; font-weight: 700; line-height: 1;
   cursor: default; user-select: none;
   transition: background 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
 }
@@ -826,14 +826,14 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
   left: 50%;
   bottom: calc(100% + 10px);
   transform: translateX(-50%);
-  width: 260px;
-  padding: var(--s-3) var(--s-4);
+  width: 340px;
+  padding: var(--s-4) var(--s-5);
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
-  box-shadow: 0 8px 28px color-mix(in srgb, #000 28%, transparent);
-  font-size: 13px;
-  line-height: 1.6;
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 32%, transparent);
+  font-size: 14.5px;
+  line-height: 1.65;
   font-weight: 400;
   color: var(--ink);
   white-space: normal;
@@ -869,5 +869,5 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
 }
 /* On touch devices: show on tap via :focus (touchstart focuses the element) */
 @media (pointer: coarse) {
-  .page-tip__icon { width: 24px; height: 24px; font-size: 12px; }
+  .page-tip__icon { width: 28px; height: 28px; font-size: 14px; }
 }
