@@ -27,7 +27,6 @@ pub fn SettingsPage() -> impl IntoView {
             <section class="panel" aria-labelledby="st-conn">
                 <div class="panel__head">
                     <h2 id="st-conn">{t("settings.connection")}</h2>
-                    <crate::onboarding::HelpTrigger topic="account.permissions"/>
                     <Badge tone="ok" text=t("status.connected") live=true/>
                 </div>
                 <div class="panel__body">
@@ -55,7 +54,6 @@ pub fn SettingsPage() -> impl IntoView {
             <section class="panel" aria-labelledby="st-lang">
                 <div class="panel__head">
                     <h2 id="st-lang">{t("settings.language")}</h2>
-                    <crate::onboarding::HelpTrigger topic="settings.guidance"/>
                 </div>
                 <div class="panel__body stack">
                     <LangSwitcher as_select=true/>
