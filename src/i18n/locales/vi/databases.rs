@@ -77,7 +77,7 @@ pub const ENTRIES: Entries = &[
     ("d1.settings.title", "Cài đặt cơ sở dữ liệu"),
     ("d1.settings.sub", "Chỉ có thể chỉnh sửa các trường cấu hình được API D1 hiện tại hỗ trợ. D1 không cho phép đổi tên qua endpoint này."),
     ("d1.settings.replication", "Nhân rộng đọc"),
-    ("d1.settings.replication_body", "Auto để D1 tự phân phối bản sao đọc toàn cầu. Disabled sẽ dần xóa bản sao; bản chính vẫn hoạt động."),
+    ("d1.settings.replication_body", "Chế độ Auto cho phép D1 phân phối bản sao đọc toàn cầu. Chế độ Tắt sẽ dần xóa các bản sao; cơ sở dữ liệu chính vẫn hoạt động."),
     ("d1.settings.mode", "Chế độ nhân rộng"),
     ("d1.settings.mode_disabled", "Tắt"),
     ("d1.settings.save", "Lưu cài đặt"),
