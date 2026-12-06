@@ -57,24 +57,26 @@ pub fn SettingsPage() -> impl IntoView {
                 </div>
                 <div class="panel__body stack">
                     <LangSwitcher as_select=true/>
-                    <div class="actions" style="border-top:1px solid var(--line);padding-top:var(--s-4)">
-                        <span class="kv-label">{t("app.theme_toggle")}</span>
-                        <button
-                            class="btn btn--secondary btn--sm"
-                            type="button"
-                            on:click=move |_| {
-                                let next = if theme.get_untracked() == "light" { "dark" } else { "light" };
-                                crate::util::set_theme(next);
-                                theme.set(next.to_string());
-                            }
-                        >
-                            {move || if theme.get() == "light" {
-                                view! { <Icon name="moon" small=true/>{t("app.theme_dark")} }.into_any()
-                            } else {
-                                view! { <Icon name="sun" small=true/>{t("app.theme_light")} }.into_any()
-                            }}
-                        </button>
-                    </div>
+                    <dl class="kv" style="border-top:1px solid var(--line);padding-top:var(--s-4)">
+                        <dt>{t("app.theme_toggle")}</dt>
+                        <dd>
+                            <button
+                                class="btn btn--secondary btn--sm"
+                                type="button"
+                                on:click=move |_| {
+                                    let next = if theme.get_untracked() == "light" { "dark" } else { "light" };
+                                    crate::util::set_theme(next);
+                                    theme.set(next.to_string());
+                                }
+                            >
+                                {move || if theme.get() == "light" {
+                                    view! { <Icon name="moon" small=true/>{t("app.theme_dark")} }.into_any()
+                                } else {
+                                    view! { <Icon name="sun" small=true/>{t("app.theme_light")} }.into_any()
+                                }}
+                            </button>
+                        </dd>
+                    </dl>
                 </div>
             </section>
         </div>

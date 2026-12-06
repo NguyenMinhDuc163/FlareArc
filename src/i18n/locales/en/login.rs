@@ -24,7 +24,7 @@ pub const ENTRIES: Entries = &[
     ("login.see_more", "See what it can do"),
     ("login.fact1", "OAuth 2.0 only"),
     ("login.fact2", "Tokens stay in server memory"),
-    ("login.fact3", "No database"),
+    ("login.fact3", "Open source, self-hostable"),
     ("login.preview_label", "Preview of the FlareArc tunnels screen"),
     ("login.preview_routes", "Published routes"),
     ("login.preview_healthy", "3 healthy"),
@@ -43,4 +43,7 @@ pub const ENTRIES: Entries = &[
     ("login.trust", "While you are connected, the person running this server can act within the permissions you grant. If that is not acceptable, host FlareArc yourself."),
     ("login.foot_tagline", "FlareArc. Connect. Control. Simplify."),
     ("login.foot_manage", "Manage OAuth authorizations at Cloudflare"),
+
+    ("login.foot_copyright", "© 2026 Nguyễn Minh Đức"),
+    ("login.foot_github", "GitHub"),
 ];
