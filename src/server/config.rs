@@ -193,7 +193,10 @@ impl Config {
             revoke_url: CF_REVOKE.into(),
             dev_fixture,
             // MCP is enabled by default; set MCP_ENABLED=false (or 0/no) to disable.
-            mcp_enabled: !matches!(var("MCP_ENABLED").as_deref(), Some("0" | "false" | "no")),
+            mcp_enabled: !matches!(
+                std::env::var("MCP_ENABLED").unwrap_or_default().trim(),
+                "0" | "false" | "no"
+            ),
         })
     }
 }
