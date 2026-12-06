@@ -1,3 +1,27 @@
-/* Language-specific layout fixes for the SSH screen. */
-.term-bar .row { flex-wrap: wrap; }
+/* Mobile responsive fixes for SSH page. */
+
+/* Terminal form: target + auth inputs stack cleanly */
+.term-bar .row { flex-wrap: wrap; gap: var(--s-2); }
 .term-shell .tabs button { white-space: normal; }
+
+@media (max-width: 640px) {
+  /* Connect form: full-width selects */
+  .term-shell .select, .term-shell .input { width: 100%; }
+  /* Auth method row: stack */
+  .term-shell .row { flex-direction: column; align-items: stretch; }
+  .term-shell .row .btn { width: 100%; }
+  /* Terminal toolbar buttons: touch-friendly */
+  .term-bar .btn--icon { min-width: 44px; min-height: 44px; }
+  /* Reduce terminal min height on mobile to show form above */
+  .term-frame { min-height: 320px; }
+  .term-body { min-height: 280px; }
+  /* SSH Browser section: stack title + button */
+  [class*="ssh-browser"] h2, [class*="browser-ssh"] h2 { font-size: 16px; }
+  /* "Open Browser SSH" button: full width */
+  [class*="ssh-browser"] .btn, [class*="browser-ssh"] .btn { width: 100%; }
+}
+
+/* Touch: larger tap targets */
+@media (pointer: coarse) {
+  .term-bar .btn, .term-bar .btn--icon { min-height: 44px; min-width: 44px; }
+}

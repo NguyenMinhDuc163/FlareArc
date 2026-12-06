@@ -1,2 +1,19 @@
 /* rules page: translated labels are longer than the English ones */
 .path-match { width: auto; min-width: 150px; max-width: 220px; flex: none; }
+
+/* Mobile responsive fixes */
+@media (max-width: 640px) {
+  /* Redirect rule form: source/destination stack */
+  .path-match { max-width: 100%; width: 100%; }
+  /* Rule preview: compact on mobile */
+  .redirect-preview, [class*="redirect-preview"] {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  /* Status code + preserve query row */
+  .rule-options-row, [class*="rule-options"] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s-2);
+  }
+}

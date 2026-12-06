@@ -16,4 +16,6 @@ pub const ENTRIES: Entries = &[
  ("drive.created","Đã tạo bucket R2 Cloud."),("drive.folder_created","Đã tạo thư mục."),("drive.deleted","Đã xóa đối tượng."),("drive.link_created","Đã tạo liên kết chia sẻ."),("drive.credential_created","Đã tạo thông tin truy cập."),("drive.credential_revoked","Đã thu hồi thông tin truy cập."),("drive.cors_enabled","Đã bật truyền trực tiếp."),("drive.download_started","Đã chuyển lượt tải xuống cho trình duyệt."),
  ("drive.no_recent","Chưa có tệp gần đây trên thiết bị này"),("drive.no_starred","Chưa đánh dấu tệp trên thiết bị này"),("drive.local_pref","Các tùy chọn này chỉ lưu trên thiết bị với bucket hiện có."),("drive.trash_empty","Không có tệp có thể khôi phục"),("drive.trash_body","Thùng rác chỉ có trên bucket riêng tư được quản lý. Bucket hiện có dùng xóa vĩnh viễn có xác nhận."),
  ("drive.restore","Khôi phục"),("drive.delete_forever","Xóa vĩnh viễn"),("drive.rename_copy","Đổi tên, sao chép hoặc di chuyển"),("drive.destination","Đường dẫn đích"),("drive.apply","Áp dụng thay đổi"),("drive.star","Thêm đánh dấu"),("drive.unstar","Bỏ đánh dấu"),
+
+    ("drive.upload_failed", r###"Tải lên thất bại. Kiểm tra cấu hình CORS và kết nối mạng."###),
 ];

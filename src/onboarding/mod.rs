@@ -229,10 +229,15 @@ impl OnboardingCtx {
         let Some(s) = g.steps.get(r.step) else {
             return;
         };
+        // Open and Select can advance via Next button (tour browsing mode).
+        // Commit and Outcome still require their respective evidence/validation.
         if !skip
             && !matches!(
                 s.advance,
-                registry::Advance::Next | registry::Advance::External
+                registry::Advance::Next
+                    | registry::Advance::External
+                    | registry::Advance::Open(_)
+                    | registry::Advance::Select(_)
             )
         {
             return;

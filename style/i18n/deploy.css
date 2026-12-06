@@ -27,3 +27,65 @@
 @media(max-width:820px){.fd-toolbar{align-items:stretch;flex-wrap:wrap}.fd-toolbar .search{width:100%}.fd-filter{flex:1}.fd-project__main{grid-template-columns:40px minmax(0,1fr) 24px}.fd-project__main>.fd-project__meta{display:none}.fd-hero,.fd-import-hero{grid-template-columns:1fr}.fd-live-orbit{display:none}.fd-metrics{grid-template-columns:1fr}.fd-metrics article{border-right:0;border-bottom:1px solid var(--line)}.fd-wizard{grid-template-columns:1fr;gap:var(--s-4)}.fd-wizard__steps{display:grid;grid-template-columns:repeat(3,1fr);border-right:0;border-bottom:1px solid var(--line);padding:0}.fd-wizard__steps span{justify-content:center}.fd-wizard__steps b{display:none}.fd-settings{grid-template-columns:1fr}.fd-settings-nav{border-right:0;border-bottom:1px solid var(--line);padding:0;display:grid;grid-template-columns:repeat(3,1fr)}.fd-settings-nav button{text-align:center}.fd-deployment{grid-template-columns:12px minmax(0,1fr) auto}.fd-deployment>.badge{grid-column:2}.fd-deployment .actions{grid-column:2/-1;justify-content:flex-start}}
 @media(max-width:640px){.fd-work-head{align-items:stretch;flex-wrap:wrap}.fd-work-head__identity{order:-1;flex-basis:100%}.fd-hero{padding:var(--s-5);min-height:280px}.fd-project{grid-template-columns:1fr}.fd-project>.btn{display:none}.fd-mini-list article{grid-template-columns:12px minmax(0,1fr) auto}.fd-mini-list time{grid-column:2}.fd-settings-nav{grid-template-columns:repeat(2,1fr)}.fd-settings-list>div{grid-template-columns:1fr}.fd-settings-list dd{justify-content:flex-start;text-align:left;flex-wrap:wrap}.fd-add-row,.fd-danger,.fd-log-tools{align-items:stretch;flex-direction:column}.fd-deployment{grid-template-columns:12px minmax(0,1fr)}.fd-deployment>.badge{grid-column:2}.fd-deployment .actions{grid-column:1/-1}.fd-deployment .actions .btn{flex:1}.fd-pipeline{grid-template-columns:1fr}.fd-pipeline i{width:1px;height:24px;justify-self:center}.fd-pipeline i:after{right:-3px;top:auto;bottom:0;transform:rotate(135deg)}.fd-review{grid-template-columns:1fr}.fd-review>div{border-right:0!important;border-bottom:1px solid var(--line)!important}.fd-review>div:last-child{border-bottom:0!important}.fd-import-hero h2{font-size:38px}}
 @media(prefers-reduced-motion:reduce){.fd-project,.fd-project__mark{transition:none}.fd-project__main:hover .fd-project__mark{transform:none}}
+
+/* GitHub authorization panel — step-by-step guide for new users */
+.fd-git-auth-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--s-5);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+
+.fd-git-auth-header {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+}
+.fd-git-auth-header .icon { color: var(--accent-text); flex: none; margin-top: 2px; }
+.fd-git-auth-header b { font-size: 16px; font-weight: 600; display: block; }
+.fd-git-auth-header p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+/* Numbered steps list */
+.fd-git-auth-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding-left: var(--s-2);
+}
+.fd-git-auth-steps > li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: var(--s-3);
+  align-items: flex-start;
+}
+.fd-git-auth-step-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 12px;
+  font-weight: 700;
+  flex: none;
+  margin-top: 2px;
+}
+.fd-git-auth-steps b { font-size: 14px; font-weight: 600; display: block; margin-bottom: 3px; }
+.fd-git-auth-steps p { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0; }
+
+/* Buttons row */
+.fd-git-auth-actions { flex-wrap: wrap; gap: var(--s-3); }
+
+/* Mobile */
+@media (max-width: 640px) {
+  .fd-git-auth-panel { padding: var(--s-4); }
+  .fd-git-auth-actions .btn { flex: 1; }
+}

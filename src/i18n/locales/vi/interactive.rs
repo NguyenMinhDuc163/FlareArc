@@ -1271,11 +1271,11 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "onboarding.task.setup.pages-git.authorize.title",
-        r###"Cấp quyền kho mã"###,
+        r###"Cho phép GitHub truy cập repository"###,
     ),
     (
         "onboarding.task.setup.pages-git.authorize.body",
-        r###"Mở Cloudflare và hoàn tất quyền Git cho kho mã này. Quay lại màn hình kiểm tra hiện tại rồi thử lại."###,
+        r###"Mở Cloudflare Dashboard → Workers & Pages. Nhấn \"+ Create application\" → \"From Git repository\" → \"Continue with GitHub\". Cho phép GitHub khi được yêu cầu. Quay lại đây và nhấn Thử lại — form của bạn vẫn còn."###,
     ),
     (
         "onboarding.task.setup.r2-bucket.open.title",
@@ -1317,7 +1317,7 @@ pub const ENTRIES: Entries = &[
         "onboarding.task.setup.domain-hostname.verify.body",
         r###"Kiểm tra lại sau xác minh. Zone được chọn phải bao phủ hostname này và đang hoạt động."###,
     ),
-    ("onboarding.show_me", r###"Chỉ tôi cách làm"###),
+    ("onboarding.show_me", r###"Hướng dẫn"###),
     ("onboarding.reference", r###"Trợ giúp và tài liệu"###),
     ("onboarding.choose_task", r###"Bạn muốn làm gì?"###),
     ("onboarding.more_tasks", r###"Tác vụ khác"###),
@@ -1340,7 +1340,7 @@ pub const ENTRIES: Entries = &[
     ("onboarding.wait_result", r###"Đang chờ kết quả thực tế…"###),
     (
         "onboarding.act_here",
-        r###"Thao tác bằng nút được chỉ dẫn."###,
+        r###"Điền vào ô bên trên để tiếp tục."###,
     ),
     (
         "onboarding.open_needed",

@@ -24,7 +24,7 @@ pub const ENTRIES: Entries = &[
         r##"Tạo ứng dụng Access loại SSH và Cloudflare sẽ cung cấp terminal tại Hostname của ứng dụng, không cần Connector nào khác ngoài Tunnel."##,
     ),
     ("ssh.add_app", r##"Thêm ứng dụng"##),
-    ("ssh.open_browser", r##"SSH qua trình duyệt"##),
+    ("ssh.open_browser", r##"SSH Browser"##),
     ("ssh.target", r##"Đích kết nối"##),
     ("ssh.username", r##"Tên người dùng"##),
     ("ssh.auth", r##"Xác thực"##),
@@ -58,4 +58,11 @@ pub const ENTRIES: Entries = &[
         "ssh.trust_pin",
         r##"Chỉ kết nối này được ghim. Hãy thêm khóa vào known_hosts trên máy chủ để ghi nhớ lâu dài."##,
     ),
+
+    // Form validation errors
+    ("ssh.err_username", r##"Hãy nhập tên người dùng."##),
+    ("ssh.err_password", r##"Hãy nhập mật khẩu."##),
+    ("ssh.err_key", r##"Hãy dán khóa riêng tư."##),
+
+    ("ssh.terminal_error", r###"Không thể tải terminal."###),
 ];

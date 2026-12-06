@@ -16,4 +16,5 @@ pub const ENTRIES: Entries = &[
  ("drive.created","R2 Cloud bucket created."),("drive.folder_created","Folder created."),("drive.deleted","Object deleted."),("drive.link_created","Share link created."),("drive.credential_created","Credential created."),("drive.credential_revoked","Credential revoked."),("drive.cors_enabled","Direct transfers enabled."),("drive.download_started","Download handed to your browser."),
  ("drive.no_recent","No recent files on this device"),("drive.no_starred","No starred files on this device"),("drive.local_pref","These preferences stay on this device for an existing bucket."),("drive.trash_empty","No recoverable files"),("drive.trash_body","Trash is available only for managed private buckets. Existing buckets use confirmed permanent deletion."),
  ("drive.restore","Restore"),("drive.delete_forever","Delete forever"),("drive.rename_copy","Rename, copy or move"),("drive.destination","Destination path"),("drive.apply","Apply change"),("drive.star","Add to starred"),("drive.unstar","Remove from starred"),
+    ("drive.upload_failed", r###"Upload failed. Check CORS and your network."###),
 ];

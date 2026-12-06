@@ -147,7 +147,7 @@ async fn upload_one(
                     0.0,
                 )
                 .await
-                .map_err(|_| "Browser upload failed. Check CORS and your network.".to_string())?;
+                .map_err(|_| crate::i18n::ts("drive.upload_failed"))?;
                 Ok(vec![])
             }
             TransferMode::Multipart => {
@@ -353,7 +353,7 @@ pub fn DrivePage() -> impl IntoView {
                     reason: None,
                 });
             }
-            let value = bucket.ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
+            let value = bucket.ok_or_else(|| AppError::Invalid(crate::i18n::ts("drive.choose_bucket")))?;
             drive_get_capabilities(ctx, value).await
         },
     );
@@ -369,7 +369,7 @@ pub fn DrivePage() -> impl IntoView {
                     scope: "inactive".into(),
                 });
             }
-            let value = bucket.ok_or_else(|| AppError::Invalid("Choose a bucket.".into()))?;
+            let value = bucket.ok_or_else(|| AppError::Invalid(crate::i18n::ts("drive.choose_bucket")))?;
             drive_metrics(ctx, value).await
         },
     );

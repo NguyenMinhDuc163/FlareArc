@@ -80,8 +80,8 @@ pub fn QuickDeployPage() -> impl IntoView {
     let origin_port = RwSignal::new(String::from("8080"));
     let no_tls = RwSignal::new(false);
     let protect = RwSignal::new(true);
-    let emails = RwSignal::new(String::new());
-    let domains = RwSignal::new(String::new());
+    let emails: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
+    let domains: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
     let policy_ids = RwSignal::new(Vec::<String>::new());
     let duration = RwSignal::new(String::from("24h"));
     let browser = RwSignal::new(false);
@@ -110,11 +110,8 @@ pub fn QuickDeployPage() -> impl IntoView {
         origin_port: origin_port.get().trim().parse().unwrap_or(0),
         no_tls_verify: no_tls.get(),
         protect: protect.get(),
-        emails: lines(&emails.get())
-            .into_iter()
-            .filter(|e| e.contains('@'))
-            .collect(),
-        email_domains: lines(&domains.get()),
+        emails: emails.get().into_iter().filter(|e| e.contains('@')).collect(),
+        email_domains: domains.get(),
         existing_policy_ids: policy_ids.get(),
         session_duration: duration.get(),
         browser_access: browser.get(),
@@ -123,7 +120,7 @@ pub fn QuickDeployPage() -> impl IntoView {
     // Same checks the server runs, for instant feedback.
     let problem = move || -> Option<String> {
         if zone_name.get().is_empty() {
-            return Some("Choose a zone.".into());
+            return Some(crate::i18n::ts("deploy.choose_zone"));
         }
         plan::validate_input(input(), &zone_name.get()).err()
     };
@@ -240,7 +237,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                                 },
                             );
                         } else {
-                            status.set("Fix the checks marked red, then deploy again.".into());
+                            status.set(crate::i18n::ts("deploy.fix_checks"));
                         }
                     }
                 }
@@ -292,8 +289,19 @@ pub fn QuickDeployPage() -> impl IntoView {
                     <Show when=move||protect.get()><crate::onboarding::readiness::RequirementCheck requirement=crate::readiness::Requirement::ZeroTrust/></Show>
                     <Show when=move || protect.get() fallback=|| view! { <div class="inline-note inline-note--warn"><Icon name="alert"/><div>{t("deploy.public_warn")}</div></div> }>
                         <div class="form-grid">
-                            <Field label=t("deploy.emails") hint=t("deploy.emails_hint")><textarea class="textarea" rows="3" prop:value=move || emails.get() on:input=move |e| emails.set(event_target_value(&e))></textarea></Field>
-                            <Field help="publish.access" label=t("deploy.domains") hint=t("deploy.domains_hint")><textarea class="textarea" rows="3" prop:value=move || domains.get() on:input=move |e| domains.set(event_target_value(&e))></textarea></Field>
+                            <Field label=t("deploy.emails") hint=t("deploy.emails_hint")>
+                                <TagInput
+                                    values=emails
+                                    placeholder="user@example.com"
+                                    validate=Some(|s: &str| if s.contains('@') { None } else { Some("deploy.err_email") })
+                                />
+                            </Field>
+                            <Field help="publish.access" label=t("deploy.domains") hint=t("deploy.domains_hint")>
+                                <TagInput
+                                    values=domains
+                                    placeholder="example.com"
+                                />
+                            </Field>
                             <Field help="publish.access" label=t("deploy.policies") class="span-2">
                                 <Suspense>{move || lookups.get().map(|r| match r.unwrap_or_default().policies {
                                     l if l.is_empty() => view! { <span class="muted" style="font-size:14px">{t("deploy.no_policies")}</span> }.into_any(),

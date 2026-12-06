@@ -1,1 +1,39 @@
-/* Language-specific layout fixes for the tunnels screens (mostly Vietnamese, which runs longer than English). */
+/* Mobile responsive fixes for the Tunnels pages. */
+
+/* Tunnel list row: compact on small screens */
+@media (max-width: 640px) {
+  .tunnel-row, [class*="tunnel-row"] {
+    flex-wrap: wrap;
+  }
+  /* Install steps: command box scrollable */
+  .install-command, .install-step {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Route form: hostname + origin fields stack cleanly */
+@media (max-width: 700px) {
+  .route-form, .route-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-4);
+  }
+}
+
+/* Connectors / status rows on mobile */
+@media (max-width: 640px) {
+  .connector-row, [class*="connector-row"] {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--s-2);
+  }
+  /* Tunnel detail panel actions */
+  .tunnel-actions, [class*="tunnel-action"] {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* Tabs: prevent text wrapping on the tab bar */
+.tabs [role="tab"] { white-space: nowrap; }

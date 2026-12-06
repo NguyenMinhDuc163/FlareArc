@@ -199,16 +199,16 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
     let build = move || -> Result<String, String> {
         let u = username.get_untracked();
         if u.trim().is_empty() {
-            return Err("Enter a username.".into());
+            return Err(crate::i18n::ts("ssh.err_username"));
         }
         let auth = if method.get_untracked() == "password" {
             if password.get_untracked().is_empty() {
-                return Err("Enter a password.".into());
+                return Err(crate::i18n::ts("ssh.err_password"));
             }
             serde_json::json!({"method": "password", "password": password.get_untracked()})
         } else {
             if key.get_untracked().trim().is_empty() {
-                return Err("Paste a private key.".into());
+                return Err(crate::i18n::ts("ssh.err_key"));
             }
             serde_json::json!({"method": "key", "private_key": key.get_untracked(), "passphrase": Some(passphrase.get_untracked()).filter(|p| !p.is_empty())})
         };
@@ -285,7 +285,7 @@ fn Terminal(list: Vec<SshTargetInfo>) -> impl IntoView {
                             t.connect(&json2);
                             term.set_value(Some(t));
                         }
-                        None => message.set("The terminal could not be loaded.".into()),
+                        None => message.set(crate::i18n::ts("ssh.terminal_error")),
                     }
                 });
             }

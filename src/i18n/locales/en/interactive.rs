@@ -1274,11 +1274,11 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "onboarding.task.setup.pages-git.authorize.title",
-        r###"Authorize the repository"###,
+        r###"Authorize GitHub to access your repositories"###,
     ),
     (
         "onboarding.task.setup.pages-git.authorize.body",
-        r###"Open Cloudflare and complete the Git authorization for this repository. Return to the existing review and retry."###,
+        r###"Open Cloudflare Dashboard → Workers & Pages. Click "+ Create application" → "From Git repository" → "Continue with GitHub". Complete the GitHub authorization when prompted. Return here and click Retry — your form settings are saved."###,
     ),
     (
         "onboarding.task.setup.r2-bucket.open.title",
@@ -1320,7 +1320,7 @@ pub const ENTRIES: Entries = &[
         "onboarding.task.setup.domain-hostname.verify.body",
         r###"Check again after verification. The selected zone must cover this hostname and be active."###,
     ),
-    ("onboarding.show_me", r###"Show me how"###),
+    ("onboarding.show_me", r###"Guide"###),
     ("onboarding.reference", r###"Help & documentation"###),
     (
         "onboarding.choose_task",
@@ -1344,14 +1344,14 @@ pub const ENTRIES: Entries = &[
         "onboarding.wait_result",
         r###"Waiting for the real result…"###,
     ),
-    ("onboarding.act_here", r###"Use the highlighted control."###),
+    ("onboarding.act_here", r###"Fill in the field above to continue."###),
     (
         "onboarding.open_needed",
         r###"Open this view to continue"###,
     ),
     (
         "onboarding.open_hint",
-        r###"Open the highlighted panel or form. Your task stays here."###,
+        r###"Click the highlighted button to open the panel. Your work stays here."###,
     ),
     (
         "onboarding.target_unavailable",

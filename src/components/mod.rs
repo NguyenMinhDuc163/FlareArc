@@ -406,15 +406,37 @@ pub fn Toasts() -> impl IntoView {
     }
 }
 
-/// Switches the interface language. `compact` shows EN / VI (sidebar, login bar), the full form
-/// shows each language's own name (Settings). `block` stretches it to the container width.
+/// Switches the interface language.
+/// - `compact`: shows short code only (EN / VI) — for login bar
+/// - `as_select`: native `<select>` dropdown — for Settings; scales to any number of languages
+/// - `block`: stretches pill variant to full container width
 /// The choice goes to a cookie only; it never touches the session.
 #[component]
 pub fn LangSwitcher(
     #[prop(optional)] compact: bool,
     #[prop(optional)] block: bool,
+    #[prop(optional)] as_select: bool,
 ) -> impl IntoView {
     let i18n = use_i18n();
+    if as_select {
+        return view! {
+            <select
+                class="select"
+                aria-label=t("lang.label")
+                prop:value=move || i18n.lang.get().code()
+                on:change=move |ev| {
+                    let val = event_target_value(&ev);
+                    for l in crate::i18n::Lang::ALL {
+                        if l.code() == val { i18n.set(l); return; }
+                    }
+                }
+            >
+                {crate::i18n::Lang::ALL.into_iter().map(|l| view! {
+                    <option value=l.code()>{l.native_name()}</option>
+                }).collect_view()}
+            </select>
+        }.into_any();
+    }
     let class = format!(
         "langsw{}{}",
         if compact { " langsw--compact" } else { "" },
@@ -422,7 +444,7 @@ pub fn LangSwitcher(
     );
     view! {
         <div class=class role="group" aria-label=t("lang.label")>
-            {Lang::ALL.into_iter().map(|l| view! {
+            {crate::i18n::Lang::ALL.into_iter().map(|l| view! {
                 <button
                     type="button"
                     class="langsw__opt"
@@ -436,6 +458,121 @@ pub fn LangSwitcher(
                     <span class="langsw__name">{l.native_name()}</span>
                 </button>
             }).collect_view()}
+        </div>
+    }.into_any()
+}
+
+
+/// Compact Tag/Chip input — replaces textarea for email and domain lists.
+///
+/// Layout: chips (above, wrap) + single-line input (below, fixed height).
+/// Chips area only appears when values exist — no empty space reserved.
+///
+/// Interaction:
+/// - Enter adds a chip (prevents form submit)
+/// - Backspace on empty field removes the last chip
+/// - Pasting comma/whitespace/semicolon separated values adds multiple chips
+/// - Duplicate values are silently ignored
+/// - `validate`: optional fn returning `None` if valid, `Some(i18n_key)` if not
+#[component]
+pub fn TagInput(
+    /// Reactive list of current values (source of truth)
+    #[prop(into)] values: RwSignal<Vec<String>>,
+    /// Placeholder text shown inside the input field
+    #[prop(optional)] placeholder: &'static str,
+    /// Optional validator: returns None if value is acceptable, Some(i18n_key) if not
+    #[prop(optional)] validate: Option<fn(&str) -> Option<&'static str>>,
+) -> impl IntoView {
+    let input_val = RwSignal::new(String::new());
+    let err_key: RwSignal<Option<&'static str>> = RwSignal::new(None);
+
+    // Core add logic: normalise, deduplicate, validate, then push.
+    let add_one = move |raw: String| {
+        let v = raw.trim().to_ascii_lowercase();
+        if v.is_empty() { return; }
+        // silent dedup
+        if values.with(|tags| tags.iter().any(|t| t == &v)) { return; }
+        // optional format check
+        if let Some(validator) = validate {
+            if let Some(key) = validator(&v) {
+                err_key.set(Some(key));
+                return;
+            }
+        }
+        values.update(|tags| tags.push(v));
+        err_key.set(None);
+    };
+
+    // Commit the current input text, then clear it.
+    let commit = move || {
+        let raw = input_val.get_untracked();
+        add_one(raw);
+        input_val.set(String::new());
+    };
+
+    view! {
+        <div class="tag-input">
+            // Chips — only rendered when non-empty (no layout space when empty)
+            <Show when=move || !values.get().is_empty()>
+                <div class="tag-input__chips" role="list" aria-label=crate::i18n::ts("common.tags_aria")>
+                    {move || values.get().into_iter().enumerate().map(|(i, tag)| {
+                        let label = tag.clone();
+                        view! {
+                            <span class="tag-chip" role="listitem">
+                                <span class="tag-chip__text">{tag}</span>
+                                <button
+                                    type="button"
+                                    class="tag-chip__remove"
+                                    aria-label=move || crate::i18n::tx!("common.remove_tag", value = label.clone())
+                                    on:click=move |_| values.update(|v| { if i < v.len() { v.remove(i); } })
+                                >"×"</button>
+                            </span>
+                        }
+                    }).collect_view()}
+                </div>
+            </Show>
+
+            // Single-line input — fixed height, matches FlareArc .input class
+            <input
+                class="input tag-input__field"
+                type="text"
+                placeholder=placeholder
+                autocomplete="off"
+                spellcheck="false"
+                prop:value=move || input_val.get()
+                on:input=move |e| {
+                    let val = event_target_value(&e);
+                    // Handle paste: if value contains delimiters, split into multiple chips
+                    if val.contains(|c: char| c == ',' || c == '\n' || c == ';') {
+                        for part in val.split(|c: char| c == ',' || c.is_whitespace() || c == ';') {
+                            add_one(part.to_string());
+                        }
+                        input_val.set(String::new());
+                    } else {
+                        input_val.set(val);
+                        err_key.set(None);
+                    }
+                }
+                on:keydown=move |e: leptos::ev::KeyboardEvent| {
+                    match e.key().as_str() {
+                        "Enter" => {
+                            e.prevent_default(); // never submit the parent form
+                            commit();
+                        }
+                        "Backspace" if input_val.get_untracked().is_empty() => {
+                            values.update(|v| { v.pop(); });
+                        }
+                        _ => {}
+                    }
+                }
+            />
+
+            // Inline validation error
+            <Show when=move || err_key.get().is_some()>
+                <p class="tag-input__error" role="alert">
+                    {move || err_key.get().map(|k| crate::i18n::ts(k)).unwrap_or_default()}
+                </p>
+            </Show>
         </div>
     }
 }

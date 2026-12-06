@@ -132,7 +132,7 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
 .fa-guide-picker > summary { list-style:none; cursor:pointer; }
 .fa-guide-picker > summary::-webkit-details-marker { display:none; }
 .fa-guide-picker__menu { position:absolute; inset-inline-end:0; top:calc(100% + 8px); z-index:45; width:min(300px,calc(100vw - 32px)); max-height:min(420px,65dvh); overflow:auto; padding:7px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 10px 32px #0002; }
-.fa-guide-picker__menu .btn { width:100%; justify-content:flex-start; text-align:start; min-height:40px; border:0; background:transparent; font-size:13px; font-weight:500; white-space:normal; }
+.fa-guide-picker__menu .btn { width:100%; justify-content:flex-start; text-align:left; align-items:center; min-height:40px; border:0; background:transparent; font-size:13px; font-weight:500; white-space:normal; padding-left:var(--s-3); }
 .fa-guide-picker__menu .btn:hover { background:var(--surface-2,var(--bg)); }
 .fa-onboarding-invite .fa-guide-picker__menu { inset-inline-start:0; inset-inline-end:auto; }
 .fa-onboarding-resume { padding:5px; width:auto; max-width:calc(100vw - 32px); border-radius:var(--r-lg); bottom:12px; right:12px; gap:4px; box-shadow:0 4px 18px #0002; }
@@ -152,3 +152,84 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
 .driver-overlay { pointer-events: none !important; }
 /* Only the highlighted target element itself keeps pointer events via its natural stacking */
 .driver-active-element, .fa-guide-target.driver-active-element { pointer-events: auto !important; }
+
+/* ── Mobile guide UX improvements ───────────────────────────────────── */
+/* On touch devices, increase all interactive targets in the coachmark */
+@media (pointer: coarse) {
+  .fa-guide-coachmark { max-height: 70dvh; overflow-y: auto; }
+  .fa-guide-coachmark h3 { font-size: 16px; }
+  .fa-guide-coachmark p { font-size: 14px; line-height: 1.6; }
+  /* Ensure Next/Skip are easily tappable */
+  .fa-guide-next, .fa-guide-skip { min-height: 44px; font-size: 14px; }
+}
+
+/* Guide picker: left-align text, touch-friendly items */
+.fa-guide-picker__menu { text-align: left; }
+.fa-guide-picker > summary { justify-content: flex-start; gap: var(--s-2); }
+
+/* Hint text for action-driven steps: subtle but clear */
+.fa-guide-coachmark__status {
+  display: block;
+  margin-top: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Next button: emphasize primary with slightly stronger accent */
+.fa-guide-next:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  border: 1px solid var(--accent);
+}
+.fa-guide-next:not(:disabled):hover {
+  opacity: 0.9;
+}
+
+/* Skip in footer: ghost with clear shape */
+.fa-guide-skip {
+  color: var(--muted);
+}
+.fa-guide-skip:hover {
+  color: var(--ink);
+}
+
+/* Guide fallback inline: clean bottom sheet on mobile */
+@media (max-width: 480px) {
+  .fa-onboarding-inline {
+    right: 0;
+    left: 0;
+    bottom: 0;
+    max-width: 100%;
+    width: 100%;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    padding: var(--s-5) var(--s-4) max(var(--s-5), env(safe-area-inset-bottom));
+  }
+  .fa-onboarding-resume {
+    right: 0;
+    left: 0;
+    bottom: 0;
+    max-width: 100%;
+    width: 100%;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    padding: var(--s-4) var(--s-4) max(var(--s-4), env(safe-area-inset-bottom));
+  }
+}
+
+/* Invite panel (Overview): ensure buttons don't overflow on small screens */
+@media (max-width: 600px) {
+  .fa-onboarding-invite { flex-direction: column; }
+  .fa-onboarding-invite .actions { width: 100%; flex-wrap: wrap; }
+  .fa-onboarding-invite .actions > * { flex: 1 1 auto; }
+}
+
+/* Workspace setup section on mobile */
+@media (max-width: 640px) {
+  .fa-setup-row { flex-direction: column; gap: var(--s-3); }
+  .fa-setup-row > .actions { max-width: 100%; width: 100%; }
+  .fa-setup-row > .actions .btn { flex: 1; }
+}

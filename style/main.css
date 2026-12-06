@@ -259,7 +259,7 @@ button { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .nav a:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); } }
 .rail__foot { display: flex; flex-direction: column; gap: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-4); }
 .rail__foot-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.rail__version { font-size: 11px; font-family: var(--font-mono); color: var(--muted); opacity: .5; padding: 0 var(--s-2); letter-spacing: .02em; user-select: none; }
+.rail__version { display: block; font-size: 11px; font-family: var(--font-mono); color: var(--muted); opacity: .5; padding: var(--s-1) var(--s-4); letter-spacing: .02em; user-select: none; margin-bottom: var(--s-1); }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: none; }
 .page { width: 100%; max-width: 1280px; padding: var(--s-7) var(--s-7) var(--s-9); margin: 0 auto; display: flex; flex-direction: column; gap: var(--s-6); }
@@ -554,6 +554,71 @@ html:not(:lang(en)) .tabs button { height: auto; min-height: 32px; padding-top: 
 html:not(:lang(en)) .nav a { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; }
 html:not(:lang(en)) .kv { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr); }
 html:not(:lang(en)) .kv dt { overflow-wrap: anywhere; }
+/* Table action buttons: always nowrap regardless of language.
+   Vietnamese text in table cells can be long but buttons should stay single-line.
+   The cell width adapts to the button, not the other way around. */
+html:not(:lang(en)) .cell-actions .btn { white-space: nowrap; height: auto; min-height: 40px; }
+
+/* ============================================================
+   Global mobile responsive fixes (≤640px / ≤480px)
+   ============================================================ */
+
+/* Page header: stack title above actions on small screens */
+@media (max-width: 640px) {
+  .page-head { flex-direction: column; align-items: flex-start; }
+  .page-head .actions { width: 100%; flex-wrap: wrap; }
+  .page-head .actions .btn { flex: 1 1 auto; min-width: 120px; }
+  /* Panel head: allow badge + buttons to wrap */
+  .panel__head { flex-wrap: wrap; row-gap: var(--s-2); }
+  /* kv: narrower label column on small phones */
+  .kv { grid-template-columns: minmax(90px, 30%) 1fr; font-size: 14px; }
+  /* Drawer foot: stack buttons vertically */
+  .drawer__foot { flex-direction: column; }
+  .drawer__foot .btn { width: 100%; }
+  /* Modal foot */
+  .modal__foot { flex-direction: column; }
+  .modal__foot .btn { width: 100%; }
+  /* Tabs: allow scrolling instead of wrapping */
+  .tabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 1px; }
+  /* Pager: compact on mobile */
+  .pager { flex-wrap: wrap; gap: var(--s-2); }
+  /* Toolbar stacks on mobile */
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar .search { max-width: 100%; }
+  .toolbar .select { width: 100%; }
+  /* Table: ensure horizontal scroll wrapper is used */
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  /* Actions row: wrap */
+  .actions { flex-wrap: wrap; }
+  /* Step list: readable on small screen */
+  .step-list { padding-left: var(--s-4); }
+  /* Stat single column */
+  @media (max-width: 520px) { .stat-grid { grid-template-columns: 1fr; } }
+}
+
+@media (max-width: 480px) {
+  /* Phone-sized: very compact */
+  .kv { grid-template-columns: 1fr; }
+  .kv dt { margin-top: var(--s-3); color: var(--muted); font-size: 13px; }
+  .kv dt:first-of-type { margin-top: 0; }
+  /* Full-width buttons in action areas on smallest screens */
+  .panel__head .btn, .panel__head .actions { width: 100%; justify-content: flex-start; }
+  .panel__head .badge { margin-left: 0; }
+}
+
+/* Touch targets: ensure all interactive items meet 44px minimum */
+@media (pointer: coarse) {
+  .tabs button { min-height: 44px; height: auto; padding-top: 6px; padding-bottom: 6px; }
+  .nav a { min-height: 48px; }
+  .table td .btn--icon { min-width: 44px; min-height: 44px; }
+  .pager .btn { min-height: 44px; }
+}
+
+/* Safe area insets for bottom-fixed elements on iOS */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .toasts { bottom: max(var(--s-5), env(safe-area-inset-bottom)); }
+}
+
 html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; padding-bottom: 2px; line-height: 1.3; }
 .btn { max-width: 100%; }
 .check-list .badge { white-space: normal; height: auto; min-height: 24px; padding-top: 2px; padding-bottom: 2px; line-height: 1.3; justify-self: start; }
@@ -663,3 +728,41 @@ html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; p
 .mail-sender{display:grid;grid-template-columns:minmax(8rem,.8fr) auto minmax(12rem,1.2fr);gap:.6rem;align-items:center}.mail-sender>span{color:var(--muted);font-weight:700}@media(max-width:640px){.mail-sender{grid-template-columns:1fr}.mail-sender>span{display:none}}
 .mail-rule-edit{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;width:100%;padding:.5rem 0}.mail-rule-edit .select{min-width:10rem}@media(max-width:760px){.mail-rule-edit,.mail-rule-edit .select,.mail-rule-edit .btn{width:100%}}
 .mail-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;margin:1rem 0 1.5rem}.mail-metrics article{min-height:8.5rem;display:flex;flex-direction:column;gap:.45rem;padding:1.15rem;border-right:1px solid var(--line)}.mail-metrics article:last-child{border:0}.mail-metrics span,.mail-metrics small{color:var(--muted)}.mail-metrics strong{font-size:1.8rem;font-weight:550;letter-spacing:-.035em;margin:auto 0}.mail-integration-presets{margin:1.2rem 0;padding:1rem;border:1px solid var(--line);border-radius:var(--r-md)}.mail-integration-presets summary{cursor:pointer;font-weight:650}@media(max-width:760px){.mail-metrics{grid-template-columns:1fr}.mail-metrics article{border-right:0;border-bottom:1px solid var(--line)}.mail-metrics article:last-child{border-bottom:0}}
+
+/* ── TagInput component ─────────────────────────────────────────────────────
+   Chips above a fixed-height input. Chip area only exists when non-empty.
+   ────────────────────────────────────────────────────────────────────────── */
+.tag-input { display:flex; flex-direction:column; gap:var(--s-2); }
+.tag-input__chips {
+  display:flex; flex-wrap:wrap; gap:var(--s-2);
+  /* animate expansion when first chip appears */
+}
+.tag-chip {
+  display:inline-flex; align-items:center; gap:var(--s-1);
+  max-width:100%; overflow:hidden;
+  padding:0 var(--s-1) 0 var(--s-3);
+  height:26px;
+  background:color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius:var(--r-pill, 100px);
+  font-size:13px; font-weight:500; color:var(--ink);
+}
+.tag-chip__text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tag-chip__remove {
+  display:grid; place-items:center;
+  flex:none; width:20px; height:20px;
+  padding:0; border:0; border-radius:50%;
+  background:transparent; color:var(--muted);
+  font-size:16px; line-height:1; cursor:pointer;
+  transition:color var(--m-in) var(--ease), background var(--m-in) var(--ease);
+}
+@media (hover:hover) and (pointer:fine) {
+  .tag-chip__remove:hover {
+    color:var(--bad); background:color-mix(in srgb, var(--bad) 12%, transparent);
+  }
+}
+/* Touch: bigger tap area */
+@media (pointer:coarse) { .tag-chip__remove { width:28px; height:28px; } }
+.tag-input__field { /* inherits .input — no extra styles needed */ }
+.tag-input__error { font-size:12px; color:var(--bad); margin:0; line-height:1.4; }
+

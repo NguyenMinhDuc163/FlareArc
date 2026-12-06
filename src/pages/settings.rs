@@ -52,7 +52,7 @@ pub fn SettingsPage() -> impl IntoView {
                     <crate::onboarding::HelpTrigger topic="settings.guidance"/>
                 </div>
                 <div class="panel__body stack">
-                    <LangSwitcher block=true/>
+                    <LangSwitcher as_select=true/>
                     <p class="hint muted">{t("settings.language_note")}</p>
                 </div>
             </section>
@@ -95,12 +95,7 @@ pub fn SettingsPage() -> impl IntoView {
                         <Icon name="external" small=true/>
                         {t("settings.view_source")}
                     </a>
-                    <a class="btn btn--ghost"
-                       href="https://flarearc.ndtech.io.vn"
-                       target="_blank" rel="noopener noreferrer">
-                        <Icon name="globe" small=true/>
-                        {t("settings.live_demo")}
-                    </a>
+
                 </div>
                 <p class="about-meta">
                     <a class="link" href="https://github.com/NguyenMinhDuc163/FlareArc/blob/main/LICENSE"

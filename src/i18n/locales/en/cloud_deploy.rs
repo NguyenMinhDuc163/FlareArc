@@ -103,12 +103,16 @@ pub const ENTRIES: Entries = &[
     ("cloud_deploy.review_btn", "Review deployment"),
     // ── Step 3 – Review ────────────────────────────────────────────────────────
     ("cloud_deploy.deploy_review", "Deployment review"),
-    ("cloud_deploy.connect_github", "Connect GitHub to continue"),
+    ("cloud_deploy.connect_github", "GitHub authorization required"),
     (
         "cloud_deploy.connect_github_body",
-        "Cloudflare requires repository authorization. Complete the connection, then return and retry Deploy. Your settings are kept here.",
+        "Cloudflare needs access to your GitHub account before it can build your repository. Your form settings are kept here.",
     ),
-    ("cloud_deploy.setup_github", "Set up GitHub in Cloudflare"),
+    (
+        "cloud_deploy.connect_github_steps",
+        "1. Click \"Open Cloudflare\". 2. Click \"+ Create application\". 3. Choose \"From Git repository\" → \"Continue with GitHub\". 4. Authorize the GitHub app when prompted. 5. Return here and click Retry.",
+    ),
+    ("cloud_deploy.setup_github", "Open Cloudflare → Workers & Pages"),
     ("cloud_deploy.retry_deploy", "Retry deployment"),
     ("cloud_deploy.deploy_btn", "Deploy project"),
     // ── Delete project (simple modal from list) ────────────────────────────────
@@ -323,4 +327,30 @@ pub const ENTRIES: Entries = &[
         "This action is unavailable for the current provider contract.",
     ),
     ("cloud_deploy.open_dashboard", "Open Cloudflare Dashboard"),
+
+    // ── GitHub authorization step-by-step guidance ─────────────────────────────
+    ("cloud_deploy.git_step1_title", r###"Open Cloudflare Dashboard"###),
+    (
+        "cloud_deploy.git_step1_body",
+        r###"Click the button below to open Workers & Pages in Cloudflare Dashboard."###,
+    ),
+    ("cloud_deploy.git_step2_title", r###"Click \"+ Create application\""###),
+    (
+        "cloud_deploy.git_step2_body",
+        r###"You will see a blue \"+ Create application\" button in the top right corner."###,
+    ),
+    ("cloud_deploy.git_step3_title", r###"Choose \"From Git repository\" → \"Continue with GitHub\""###),
+    (
+        "cloud_deploy.git_step3_body",
+        r###"Select \"From Git repository\" from the dropdown, then click \"Continue with GitHub\" (or \"Connect with GitLab\" for GitLab). Complete the authorization on the next screen."###,
+    ),
+    ("cloud_deploy.git_step4_title", r###"Return here and click Retry"###),
+    (
+        "cloud_deploy.git_step4_body",
+        r###"After completing authorization in Cloudflare, come back to this tab. Your form is still here — just click Retry."###,
+    ),
+    (
+        "cloud_deploy.git_auth_note",
+        r###"Authorization is handled entirely by Cloudflare. FlareArc never receives your GitHub credentials."###,
+    ),
 ];
