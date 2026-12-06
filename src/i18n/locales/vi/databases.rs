@@ -313,4 +313,13 @@ pub const ENTRIES: Entries = &[
     ("d1.gw.default", "Mặc định"),
     ("d1.gw.deployed_verified", "Gateway đã triển khai và binding D1 đã được xác minh."),
     ("d1.gw.deployed_no_secrets", "Dự án Gateway đã sẵn sàng (chưa có secrets)."),
+
+    // File read errors
+    ("d1.sql_read_error", r###"Không thể đọc tệp SQL."###),
+    ("d1.sql_encode_error", r###"Tệp SQL có mã hóa không hợp lệ."###),
+    ("d1.csv_read_error", r###"Không thể đọc tệp CSV."###),
+    ("d1.csv_encode_error", r###"Tệp CSV có mã hóa không hợp lệ."###),
+    // CRUD endpoint notes
+    ("d1.crud_deploy_note", r###"Xem xét và xác nhận các tác động ghi trước khi triển khai endpoint CRUD."###),
+    ("d1.crud_export_note", r###"Xem xét và xác nhận các tác động ghi trước khi xuất chính sách CRUD."###),
 ];

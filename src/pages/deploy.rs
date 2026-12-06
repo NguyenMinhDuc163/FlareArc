@@ -123,7 +123,7 @@ pub fn QuickDeployPage() -> impl IntoView {
     // Same checks the server runs, for instant feedback.
     let problem = move || -> Option<String> {
         if zone_name.get().is_empty() {
-            return Some("Choose a zone.".into());
+            return Some(crate::i18n::ts("deploy.choose_zone"));
         }
         plan::validate_input(input(), &zone_name.get()).err()
     };
@@ -240,7 +240,7 @@ pub fn QuickDeployPage() -> impl IntoView {
                                 },
                             );
                         } else {
-                            status.set("Fix the checks marked red, then deploy again.".into());
+                            status.set(crate::i18n::ts("deploy.fix_checks"));
                         }
                     }
                 }

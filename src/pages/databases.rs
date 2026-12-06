@@ -1007,12 +1007,12 @@ fn SqlImportPanel(app: Ap, database_id: RwSignal<String>) -> impl IntoView {
                 match wasm_bindgen_futures::JsFuture::from(promise).await {
                     Ok(value) => match value.as_string() {
                         Some(value) => content.set(value),
-                        None => error.set("The SQL file returned an invalid encoding.".into()),
+                        None => error.set(crate::i18n::ts("d1.sql_encode_error")),
                     },
                     Err(value) => error.set(
                         value
                             .as_string()
-                            .unwrap_or_else(|| "The SQL file could not be read.".into()),
+                            .unwrap_or_else(|| crate::i18n::ts("d1.sql_read_error")),
                     ),
                 }
             });
@@ -1113,12 +1113,12 @@ fn CsvImportPanel(app: Ap, database_id: RwSignal<String>) -> impl IntoView {
                 match wasm_bindgen_futures::JsFuture::from(promise).await {
                     Ok(value) => match value.as_string() {
                         Some(value) => content.set(value),
-                        None => error.set("The CSV file returned an invalid encoding.".into()),
+                        None => error.set(crate::i18n::ts("d1.csv_encode_error")),
                     },
                     Err(value) => error.set(
                         value
                             .as_string()
-                            .unwrap_or_else(|| "The CSV file could not be read.".into()),
+                            .unwrap_or_else(|| crate::i18n::ts("d1.csv_read_error")),
                     ),
                 }
             });
@@ -1982,7 +1982,7 @@ fn GatewayWizardCoreLegacy(
         if !read_only.get_untracked() && !side_effects_reviewed.get_untracked() {
             app.toast(
                 false,
-                "Review and confirm write side effects before deploying CRUD endpoints.",
+                crate::i18n::ts("d1.crud_deploy_note"),
             );
             return;
         }
@@ -2004,7 +2004,7 @@ fn GatewayWizardCoreLegacy(
         if !read_only.get_untracked() && !side_effects_reviewed.get_untracked() {
             app.toast(
                 false,
-                "Review and confirm write side effects before exporting a CRUD policy.",
+                crate::i18n::ts("d1.crud_export_note"),
             );
             return;
         }

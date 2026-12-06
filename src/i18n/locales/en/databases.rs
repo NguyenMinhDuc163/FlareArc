@@ -314,4 +314,13 @@ pub const ENTRIES: Entries = &[
     ("d1.gw.default", "Default"),
     ("d1.gw.deployed_verified", "Gateway deployed and its D1 binding was verified."),
     ("d1.gw.deployed_no_secrets", "Gateway project prepared without secrets."),
+
+    // File read errors (hardcoded in source, now i18n)
+    ("d1.sql_read_error", r###"The SQL file could not be read."###),
+    ("d1.sql_encode_error", r###"The SQL file returned an invalid encoding."###),
+    ("d1.csv_read_error", r###"The CSV file could not be read."###),
+    ("d1.csv_encode_error", r###"The CSV file returned an invalid encoding."###),
+    // CRUD endpoint notes
+    ("d1.crud_deploy_note", r###"Review and confirm write side effects before deploying CRUD endpoints."###),
+    ("d1.crud_export_note", r###"Review and confirm write side effects before exporting a CRUD policy."###),
 ];
