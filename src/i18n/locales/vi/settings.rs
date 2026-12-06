@@ -30,6 +30,8 @@ pub const ENTRIES: Entries = &[
     ("settings.language", "Ngôn ngữ"),
     // Removed cookie/session explanation - users don't need to know
     ("settings.language_note", ""),
+    ("settings.appearance", "Giao diện"),
+    ("settings.theme", "Chủ đề"),
     // Privacy section removed: implementation disclosure
     ("settings.privacy", ""),
     ("settings.privacy1", ""),

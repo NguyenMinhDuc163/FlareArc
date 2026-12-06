@@ -22,8 +22,8 @@ pub fn SettingsPage() -> impl IntoView {
         <Title text=t("settings.page_title")/>
         <PageHead title=t("settings.title") sub=t("settings.sub")/>
 
-        // ── Connection + Language (actual settings — first) ──────────────────
-        <div class="grid-2">
+        // ── Connection | Language | Appearance — 3 equal columns ──────────────
+        <div class="grid-3">
             <section class="panel" aria-labelledby="st-conn">
                 <div class="panel__head">
                     <h2 id="st-conn">{t("settings.connection")}</h2>
@@ -51,14 +51,24 @@ pub fn SettingsPage() -> impl IntoView {
                 </div>
             </section>
 
+            // Language — just language selection, nothing else
             <section class="panel" aria-labelledby="st-lang">
                 <div class="panel__head">
                     <h2 id="st-lang">{t("settings.language")}</h2>
                 </div>
-                <div class="panel__body stack">
+                <div class="panel__body">
                     <LangSwitcher as_select=true/>
-                    <dl class="kv" style="border-top:1px solid var(--line);padding-top:var(--s-4)">
-                        <dt>{t("app.theme_toggle")}</dt>
+                </div>
+            </section>
+
+            // Appearance — theme/dark-mode, visually separate from language
+            <section class="panel" aria-labelledby="st-appearance">
+                <div class="panel__head">
+                    <h2 id="st-appearance">{t("settings.appearance")}</h2>
+                </div>
+                <div class="panel__body">
+                    <dl class="kv">
+                        <dt>{t("settings.theme")}</dt>
                         <dd>
                             <button
                                 class="btn btn--secondary btn--sm"
