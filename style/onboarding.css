@@ -224,3 +224,46 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
   .fa-setup-row > .actions { max-width: 100%; width: 100%; }
   .fa-setup-row > .actions .btn { flex: 1; }
 }
+
+/* ── Guidance Pointer ──────────────────────────────────────────────────────
+   Adaptive animated cue: hand for buttons/tabs, arrow for inputs/selects.
+   position:fixed, pointer-events:none; aria-hidden=true on the element.
+   dir attribute = side the pointer sits on; bounce animation moves TOWARD target.
+   ─────────────────────────────────────────────────────────────────────────── */
+.fa-guide-pointer {
+  position: fixed;
+  z-index: 10001;              /* above driver.js overlay (~10000); below popover coachmark (top-layer) */
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, #000 28%, transparent);
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 150ms ease;
+  will-change: left, top, opacity;
+}
+.fa-guide-pointer svg { width: 20px; height: 20px; flex: none; }
+
+/* Bounce direction: pointer on RIGHT side → bounces LEFT toward target */
+.fa-guide-pointer:not([data-static])[data-dir=right]  { animation: fa-ptr-nudge-left  1.15s ease-in-out infinite; }
+.fa-guide-pointer:not([data-static])[data-dir=left]   { animation: fa-ptr-nudge-right 1.15s ease-in-out infinite; }
+.fa-guide-pointer:not([data-static])[data-dir=below]  { animation: fa-ptr-nudge-up    1.15s ease-in-out infinite; }
+.fa-guide-pointer:not([data-static])[data-dir=above]  { animation: fa-ptr-nudge-down  1.15s ease-in-out infinite; }
+
+@keyframes fa-ptr-nudge-right { 0%,100%{transform:translateX(0)} 50%{transform:translateX( 5px)} }
+@keyframes fa-ptr-nudge-left  { 0%,100%{transform:translateX(0)} 50%{transform:translateX(-5px)} }
+@keyframes fa-ptr-nudge-down  { 0%,100%{transform:translateY(0)} 50%{transform:translateY( 5px)} }
+@keyframes fa-ptr-nudge-up    { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+
+/* Reduced motion: static ring, no animation */
+@media (prefers-reduced-motion: reduce) {
+  .fa-guide-pointer { animation: none !important; transition: opacity 150ms ease; }
+}
+/* Mobile: slightly smaller tap-safe indicator */
+@media (max-width: 768px) {
+  .fa-guide-pointer { width: 30px; height: 30px; }
+  .fa-guide-pointer svg { width: 16px; height: 16px; }
+}
