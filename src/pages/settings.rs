@@ -22,8 +22,8 @@ pub fn SettingsPage() -> impl IntoView {
         <Title text=t("settings.page_title")/>
         <PageHead title=t("settings.title") sub=t("settings.sub")/>
 
-        // ── Connection | Language | Appearance — 3 equal columns ──────────────
-        <div class="grid-3">
+        // ── Connection | Preferences (Language + Appearance) — 2 columns ──────
+        <div class="grid-2">
             <section class="panel" aria-labelledby="st-conn">
                 <div class="panel__head">
                     <h2 id="st-conn">{t("settings.connection")}</h2>
@@ -51,23 +51,15 @@ pub fn SettingsPage() -> impl IntoView {
                 </div>
             </section>
 
-            // Language — just language selection, nothing else
-            <section class="panel" aria-labelledby="st-lang">
+            // Language + Appearance — merged into one compact preferences panel
+            <section class="panel" aria-labelledby="st-prefs">
                 <div class="panel__head">
-                    <h2 id="st-lang">{t("settings.language")}</h2>
-                </div>
-                <div class="panel__body">
-                    <LangSwitcher as_select=true/>
-                </div>
-            </section>
-
-            // Appearance — theme/dark-mode, visually separate from language
-            <section class="panel" aria-labelledby="st-appearance">
-                <div class="panel__head">
-                    <h2 id="st-appearance">{t("settings.appearance")}</h2>
+                    <h2 id="st-prefs">{t("settings.preferences")}</h2>
                 </div>
                 <div class="panel__body">
                     <dl class="kv">
+                        <dt>{t("settings.language")}</dt>
+                        <dd><LangSwitcher as_select=true/></dd>
                         <dt>{t("settings.theme")}</dt>
                         <dd>
                             <button

@@ -40,52 +40,104 @@ Trong Cloudflare, mở **Manage Account → OAuth clients → Create client**, c
 
 Lưu client ID/secret vào secret manager. Client secret là credential của operator; người dùng đăng nhập bằng OAuth, không paste Global API Key vào ứng dụng. Nếu client cần phục vụ người dùng ngoài phạm vi account đăng ký, kiểm tra chế độ public/private và điều kiện client trong Cloudflare.
 
-## 2. Scopes
+## 2. Scopes — chọn cái gì trong Cloudflare
 
-Dùng **scope ID thực tế** từ registry `GET /client/v4/oauth/scopes` và cấu hình OAuth client đã đăng ký. Có thể đối chiếu client qua `GET /client/v4/accounts/{account_id}/oauth_clients/{client_id}` với credential quản trị phù hợp. Đây là thao tác setup của operator; không thêm token quản trị toàn cục vào FlareArc.
+Khi tạo OAuth client, Cloudflare hiển thị danh sách permission để chọn, chia theo nhóm. Dưới đây là **toàn bộ những gì cần tick** để FlareArc hoạt động đầy đủ. Bỏ qua nhóm nào nếu không dùng tính năng liên quan.
 
-Bảng dưới mô tả nhóm quyền cần đối chiếu, không phải chuỗi để copy nguyên vào `.env`. Chỉ cấp các tính năng dự định dùng; có scope không thay thế quyền thực tế của user/account hay điều kiện plan.
+### Developer Platform
+| Tick | Tên hiển thị | Scope ID |
+| --- | --- | --- |
+| ✅ | D1 Read | `d1.read` |
+| ✅ | D1 Write | `d1.write` |
+| ✅ | Pages Read | `page.read` |
+| ✅ | Pages Write | `page.write` |
+| ✅ | Workers Admin | `workers-scripts.admin` |
+| ✅ | Workers KV Storage Read | `workers-kv-storage.read` |
+| ✅ | Workers KV Storage Write | `workers-kv-storage.write` |
+| ✅ | Workers R2 Storage Bucket Item Read | `workers-r2-bucket-item.read` |
+| ✅ | Workers R2 Storage Bucket Item Write | `workers-r2-bucket-item.write` |
+| ✅ | Workers R2 Storage Read | `workers-r2.read` |
+| ✅ | Workers R2 Storage Write | `workers-r2.write` |
 
-| Module | Nhóm quyền liên quan |
-| --- | --- |
-| Account/zone selection | Account/zone metadata theo grant |
-| Tunnels, Publish | Tunnel/connector read/write; DNS và Access khi publish/bảo vệ hostname |
-| Private network, Browser RDP | Networks/VNET/private routes, Infrastructure Target và Zero Trust/Gateway tương ứng |
-| Applications / Policies | Access applications/policies; identity providers/groups/service tokens khi sử dụng |
-| DNS / Rules | DNS read/write; Single Redirect/Dynamic URL Redirects |
-| Pages / Git builds | Pages, Workers metadata/scripts và Workers Builds theo thao tác |
-| Workers Studio | Script/content/settings/version/deployment, account/worker subdomain; tail và analytics khi dùng |
-| R2 Cloud | R2 bucket/config read/write; account token provisioning cho các luồng credential đủ điều kiện |
-| Databases | D1 read/write; Workers để deploy Gateway; Analytics và R2 khi dùng metrics/backup |
-| Mail | Email Routing destinations/rules/settings, Email Sending; DNS khi setup; Analytics cho Activity; token provisioning khi cấp credential |
+### DNS & Zones
+| Tick | Tên hiển thị | Scope ID |
+| --- | --- | --- |
+| ✅ | DNS Read | `dns.read` |
+| ✅ | DNS Write | `dns.write` |
+| ✅ | Zone Read | `zone.read` |
+| ✅ | Zone Settings Read | `zone-settings.read` |
+| ✅ | Zone Settings Write | `zone-settings.write` |
+
+### Rules & Configuration
+| Tick | Tên hiển thị | Scope ID |
+| --- | --- | --- |
+| ✅ | Dynamic URL Redirects Read | `dynamic-redirect.read` |
+| ✅ | Dynamic URL Redirects Write | `dynamic-redirect.write` |
+
+### Cloudflare One / Zero Trust
+| Tick | Tên hiển thị | Scope ID |
+| --- | --- | --- |
+| ✅ | Access: Apps and Policies Read | `access.read` |
+| ✅ | Access: Apps and Policies Read | `zone-access.read` |
+| ✅ | Access: Apps and Policies Write | `access.write` |
+| ✅ | Access: Apps and Policies Write | `zone-access.write` |
+| ✅ | Access: Organizations, Identity Providers, and Groups Read | `access-acct.read` |
+| ✅ | Access: Service Tokens Read | `access-service-token.read` |
+| ✅ | Cloudflare One Networks Read | `teams-networks.read` |
+| ✅ | Cloudflare One Networks Write | `teams-networks.write` |
+| ✅ | Cloudflare Tunnel Read | `argotunnel.read` |
+| ✅ | Cloudflare Tunnel Write | `argotunnel.write` |
+
+### Analytics & Logs
+| Tick | Tên hiển thị | Scope ID |
+| --- | --- | --- |
+| ✅ | Account Analytics Read | `account-analytics.read` |
+| ✅ | Analytics Read | `analytics.read` |
+
+### Email & Messaging
+| Tick | Tên hiển thị | Scope ID |
+| --- | --- | --- |
+| ✅ | Email Routing Addresses Read | `email-routing-address.read` |
+| ✅ | Email Routing Addresses Write | `email-routing-address.write` |
+| ✅ | Email Routing Rules Read | `email-routing-rule.read` |
+| ✅ | Email Routing Rules Write | `email-routing-rule.write` |
+| ✅ | Email Sending Read | `email-sending.read` |
+| ✅ | Email Sending Write | `email-sending.write` |
+
+### Account & Billing
+| Tick | Tên hiển thị | Scope ID |
+| --- | --- | --- |
+| ✅ | Account Settings Read | `account-settings.read` |
+| ⚙️ | Account API Tokens Write | `account-api-tokens.write` |
+
+> ⚙️ **Account API Tokens Write** là scope tùy chọn — cần đăng ký riêng trên client. FlareArc dùng nó cho luồng cấp credential R2/Mail. Đây là giá trị mặc định của `CF_OAUTH_OPTIONAL_SCOPES`; nếu account/client không hỗ trợ, bỏ qua hoặc đặt `CF_OAUTH_OPTIONAL_SCOPES=` để tắt.
+
+### Other
+**`offline_access`** — FlareArc tự thêm vào, **không cần tick thủ công**.
+
+---
+
+### Giá trị CF_OAUTH_SCOPES cần điền vào `.env`
+
+Sau khi tick xong, copy nguyên dòng này vào `.env`:
+
+```dotenv
+CF_OAUTH_SCOPES=dns.read dns.write zone.read dynamic-redirect.read dynamic-redirect.write access.read zone-access.read access.write zone-access.write access-acct.read access-service-token.read teams-networks.read teams-networks.write argotunnel.read argotunnel.write account-settings.read workers-r2-bucket-item.read workers-r2-bucket-item.write workers-r2.read workers-r2.write d1.read d1.write workers-scripts.admin account-analytics.read page.read page.write email-routing-address.read email-routing-address.write email-routing-rule.read email-routing-rule.write email-sending.read email-sending.write zone-settings.read zone-settings.write analytics.read workers-kv-storage.read workers-kv-storage.write
+```
+
+`CF_OAUTH_OPTIONAL_SCOPES` mặc định đã là `account-api-tokens.write` — không cần khai báo thêm.
+
+---
 
 ### Ba biến scope
 
-| Biến | Dùng cho |
-| --- | --- |
-| `CF_OAUTH_SCOPES` | Scope ID thông thường, cách nhau bằng dấu cách; `offline_access` được thêm tự động |
-| `CF_OAUTH_OPTIONAL_SCOPES` | Scope tùy chọn đăng ký trên client; không xin trong đăng nhập thường |
-| `CF_OAUTH_WORKERS_SCOPES` | Subset đăng ký trong base/optional scopes, chỉ thêm khi dùng luồng Grant permissions của Studio |
+| Biến | Mặc định | Dùng cho |
+| --- | --- | --- |
+| `CF_OAUTH_SCOPES` | *(bắt buộc điền)* | Toàn bộ scope thông thường ở trên, cách nhau bằng dấu cách; `offline_access` tự thêm |
+| `CF_OAUTH_OPTIONAL_SCOPES` | `account-api-tokens.write` | Scope nhạy cảm chỉ dùng trong luồng R2/Mail; đặt rỗng để tắt |
+| `CF_OAUTH_WORKERS_SCOPES` | *(trống)* | Subset cho Workers Studio Grant permissions — để trống nếu Workers scopes đã nằm trong `CF_OAUTH_SCOPES` |
 
-`.env.example` hiện dùng `account_api_tokens:create` làm ví dụ scope cấp account-owned credential trên client đủ điều kiện. Dùng đúng ID đã đăng ký trên client; không tự đổi qua lại với `account-api-tokens.write`. Workers upload không cần quyền quản trị token; không đưa scope cấp token vào subset Studio chỉ để deploy JavaScript.
-
-Các scope Mail cần đối chiếu với client trước khi cấu hình `CF_OAUTH_SCOPES`:
-
-```text
-email-routing-address.read email-routing-address.write
-email-routing-rule.read email-routing-rule.write
-email-sending.read email-sending.write
-zone-settings.read zone-settings.write
-analytics.read
-```
-
-Các ID này được đối chiếu với danh sách scope trong gói [Wrangler 4.171.0 chính thức](https://www.npmjs.com/package/wrangler/v/4.171.0); vẫn phải được đăng ký trên OAuth client cụ thể và được user/account cấp quyền. Cập nhật `.env` không tự cập nhật container đang chạy hoặc grant đã cấp. Không thay client ID/secret hay xóa scope đang hoạt động để thêm Mail.
-
-Workers Admin không tự bảo đảm quyền KV. Chỉ thêm `workers-kv-storage.read`/`workers-kv-storage.write` khi OAuth client đã đăng ký nhóm quyền đó. Resource picker yêu cầu quyền tương ứng với tài nguyên được chọn.
-
-Mail Activity dùng Analytics Read theo zone (`analytics.read`); Account Analytics Read (`account-analytics.read`) dùng cho analytics theo account. Giữ cả hai nếu dùng các chức năng tương ứng. Các ID Analytics/KV có trong [danh sách scope chính thức của Cloudflare](https://github.com/cloudflare/mcp/blob/main/src/auth/derived-oauth-scopes.json).
-
-Luồng cấp quyền R2 Cloud/Mail hiện dùng nhóm optional đã cấu hình; Studio dùng subset riêng. Nếu quyền Workers đã nằm trong base scopes, để `CF_OAUTH_WORKERS_SCOPES` trống. Khi thay đăng ký client/base scopes, người dùng cần disconnect/reconnect; nếu có nút Grant permissions thì dùng đúng luồng của module. API 403 không được coi là tài nguyên không tồn tại.
+Khi thay đổi scope đã đăng ký, người dùng cần disconnect và đăng nhập lại để cấp consent mới. API 403 không phải tài nguyên không tồn tại — kiểm tra grant thực tế trước khi kết luận.
 
 ## 3. Cấu hình và chạy Docker
 
