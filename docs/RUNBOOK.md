@@ -40,7 +40,7 @@ Các biến nâng cao có giá trị mặc định — không cần khai báo n�
 | `CF_OAUTH_OPTIONAL_SCOPES` | Scope nhạy cảm chỉ xin qua luồng R2/Mail; ví dụ hiện tại `account_api_tokens:create` phải được registry/client hỗ trợ. Mặc định: trống |
 | `CF_OAUTH_WORKERS_SCOPES` | Subset của base/optional cho Studio; để trống nếu base đã đủ, không thêm token-admin chỉ để upload Worker. Mặc định: trống |
 | Session | Mặc định idle 24 giờ, absolute 168 giờ; restart không giữ session |
-| MCP | `MCP_ENABLED=false` mặc định; bật và restart khi cần, cấp grant trong UI |
+| MCP | `MCP_ENABLED=true` mặc định; đặt `false` nếu không muốn expose MCP transport |
 | Web SSH | Allowlist theo account/host/port; mount `SSH_KNOWN_HOSTS` read-only, server có đường mạng tới đích. Mặc định: tắt |
 | Logging | `RUST_LOG=info,flarearc=info` mặc định |
 

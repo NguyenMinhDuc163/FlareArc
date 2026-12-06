@@ -142,8 +142,9 @@ impl Config {
             .split_whitespace()
             .map(str::to_string)
             .collect();
-        let optional_scopes: Vec<String> = var("CF_OAUTH_OPTIONAL_SCOPES")
-            .unwrap_or_default()
+        // Default to account-api-tokens.write; set CF_OAUTH_OPTIONAL_SCOPES= (empty) to disable.
+        let optional_scopes: Vec<String> = std::env::var("CF_OAUTH_OPTIONAL_SCOPES")
+            .unwrap_or_else(|_| "account-api-tokens.write".to_string())
             .split_whitespace()
             .map(str::to_string)
             .collect();
@@ -191,7 +192,11 @@ impl Config {
             token_url: CF_TOKEN.into(),
             revoke_url: CF_REVOKE.into(),
             dev_fixture,
-            mcp_enabled: matches!(var("MCP_ENABLED").as_deref(), Some("1" | "true" | "yes")),
+            // MCP is enabled by default; set MCP_ENABLED=false (or 0/no) to disable.
+            mcp_enabled: !matches!(
+                std::env::var("MCP_ENABLED").unwrap_or_default().trim(),
+                "0" | "false" | "no"
+            ),
         })
     }
 }
