@@ -13,7 +13,7 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "ssh.browser_title",
-        r##"SSH trên trình duyệt của Cloudflare"##,
+        r##"SSH qua Cloudflare Browser"##,
     ),
     (
         "ssh.browser_none_title",
@@ -23,8 +23,8 @@ pub const ENTRIES: Entries = &[
         "ssh.browser_none_body",
         r##"Tạo ứng dụng Access loại SSH và Cloudflare sẽ cung cấp terminal tại Hostname của ứng dụng, không cần Connector nào khác ngoài Tunnel."##,
     ),
-    ("ssh.add_app", r##"Thêm ứng dụng SSH"##),
-    ("ssh.open_browser", r##"Mở SSH trên trình duyệt"##),
+    ("ssh.add_app", r##"Thêm ứng dụng"##),
+    ("ssh.open_browser", r##"SSH qua trình duyệt"##),
     ("ssh.target", r##"Đích kết nối"##),
     ("ssh.username", r##"Tên người dùng"##),
     ("ssh.auth", r##"Xác thực"##),

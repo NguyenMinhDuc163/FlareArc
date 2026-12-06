@@ -1333,6 +1333,7 @@ pub const ENTRIES: Entries = &[
         r###"Guide viewed · verify the real result separately"###,
     ),
     ("onboarding.guide_progress", r###"Guide progress"###),
+    ("onboarding.done", r###"Done"###),
     ("onboarding.not_started", r###"Ready when you are"###),
     ("onboarding.manuals", r###"Manual setup & reference"###),
     (

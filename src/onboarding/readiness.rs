@@ -345,13 +345,13 @@ fn RequirementRow(
         <article class="fa-setup-row" data-tour=format!("{}.state",id.anchor()) data-guide-ready=move||(ctx.entry(id).value.status==Status::Satisfied).to_string() aria-busy=move||(ctx.entry(id).value.status==Status::Checking).to_string()>
             <div class="fa-setup-copy"><h3>{move||ts(id.key())}</h3><p role="status" aria-live="polite"><strong>{move||ts(ctx.entry(id).value.status.key())}</strong></p>
                 {move||ctx.entry(id).previous.filter(|_|ctx.entry(id).value.reason==Reason::RateLimited).map(|v|view!{<p class="hint">{t("setup.stale")}{ts(v.status.key())}</p>})}
-                <details class="fa-setup-details"><summary>{t("onboarding.details")}</summary><p>{move||ts(ctx.entry(id).value.reason.key())}</p><ManualAction guide=id.manual()/></details>
+                <details class="fa-setup-details"><summary>{t("onboarding.details")}</summary><p>{move||if ctx.entry(id).value.status==Status::NotChecked{ts(id.hint_key())}else{ts(ctx.entry(id).value.reason.key())}}</p><ManualAction guide=id.manual()/></details>
             </div><div class="actions">
                 {move||ctx.setup_guide(id).map(|guide|view!{<super::GuideLaunch guide label="onboarding.guide_setup"/>})}
                 <button data-tour=format!("{}.check",id.anchor()) class=move||if ctx.setup_guide(id).is_some(){"btn btn--ghost btn--sm"}else{"btn btn--secondary btn--sm"} type="button" disabled=move||ctx.blocked(id) on:click=move |_|ctx.check(app,id)>{t("setup.check")}</button>
                 <Show when=move||ctx.entry(id).value.reason==Reason::GrantMissing><a data-tour="setup.r2-grant.authorize" class="btn btn--ghost btn--sm" href="/auth/login?access=r2" rel="external">{t("setup.authorize")}</a></Show>
                 <Show when=move||ctx.entry(id).value.reason==Reason::SessionExpired><a class="btn btn--secondary btn--sm" href="/auth/login" rel="external">{t("setup.reconnect")}</a></Show>
-                <Show when=move||matches!(ctx.entry(id).value.reason,Reason::StorageInactive|Reason::NoVisibleZones|Reason::ZonePending)||id==Requirement::ZeroTrust&&ctx.entry(id).value.status==Status::Missing><a data-tour=format!("{}.dashboard",id.anchor()) class="btn btn--ghost btn--sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">{t("setup.dashboard")}</a></Show>
+                <Show when=move||matches!(ctx.entry(id).value.reason,Reason::StorageInactive|Reason::NoVisibleZones|Reason::ZonePending)||id==Requirement::ZeroTrust&&ctx.entry(id).value.status==Status::Missing><a data-tour=format!("{}.dashboard",id.anchor()) class="btn btn--ghost btn--sm" href=move||if id==Requirement::ZeroTrust{"https://one.dash.cloudflare.com/"}else{"https://dash.cloudflare.com/"} target="_blank" rel="noopener noreferrer">{t("setup.dashboard")}</a></Show>
             </div>
         </article></Show>}.into_any()
 }

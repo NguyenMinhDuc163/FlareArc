@@ -64,6 +64,17 @@ impl Requirement {
             Self::OperatorMcp => "/mcp-server",
         }
     }
+    pub fn hint_key(self) -> &'static str {
+        match self {
+            Self::WorkersAddress => "setup.workers_hint",
+            Self::R2Storage => "setup.r2_hint",
+            Self::R2Grant => "setup.grant_hint",
+            Self::ZeroTrust => "setup.access_hint",
+            Self::Domains => "setup.domains_hint",
+            Self::OperatorSsh => "setup.ssh_hint",
+            Self::OperatorMcp => "setup.mcp_hint",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Status {

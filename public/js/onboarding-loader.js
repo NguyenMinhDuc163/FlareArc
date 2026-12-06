@@ -90,7 +90,8 @@ export function showContextManualAt(host,id) { contextHelp().then(module=>{if(ho
 // These are navigation controls, never business actions. Native anchors keep existing guards.
 document.addEventListener('click',event=>{
   const launch=event.target.closest?.('[data-guide-launch]');
-  if(launch && !event.defaultPrevented) launch.closest('[data-guide-picker]')?.removeAttribute('open');
+  // Always close picker on guide launch click — same-route launch calls preventDefault but still needs close.
+  if(launch) launch.closest('[data-guide-picker]')?.removeAttribute('open');
   for(const menu of document.querySelectorAll('[data-guide-picker][open]')) if(!menu.contains(event.target))menu.removeAttribute('open');
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){const menu=document.querySelector('[data-guide-picker][open]');if(menu){menu.removeAttribute('open');menu.querySelector('summary')?.focus();event.preventDefault();event.stopPropagation();}}});

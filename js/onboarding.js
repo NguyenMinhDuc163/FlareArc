@@ -60,27 +60,111 @@ export function show(step, notify) {
   }
   function actionTarget(event) { return event.target instanceof Element && target && (target.contains(event.target) || target === event.target); }
   function selectReady() { return !!target && (target.matches('select') ? controlsValid(target) : target.querySelector('select') ? controlsValid(target) : !!target.querySelector('[aria-pressed="true"],[aria-selected="true"],[data-guide-selected="true"]')) && (!step.advance.target || visible(find(step.advance.target))); }
+
+  // ── Live Next button state ──────────────────────────────────────────────────
+  // Computes whether the Next button should be disabled right now.
+  function nextShouldBeDisabled() {
+    if (mode === 'outcome') return true; // always disabled — evidence-driven auto-advance handles progression
+    if (mode === 'commit') return !target || !controlsValid(target);
+    if (mode === 'select') return !selectReady();
+    if (mode === 'open') {
+      const tgt = step.advance?.target && find(step.advance.target);
+      return !triggered && !(tgt && visible(tgt));
+    }
+    return false; // 'next', 'external': always enabled
+  }
+  function updateNextState() {
+    if (!surface) return;
+    const btn = surface.querySelector('.fa-guide-next');
+    if (!btn) return;
+    const shouldDisable = nextShouldBeDisabled();
+    if (btn.disabled !== shouldDisable) {
+      btn.disabled = shouldDisable;
+      btn.setAttribute('aria-disabled', String(shouldDisable));
+    }
+  }
+
+  // ── Coachmark build ─────────────────────────────────────────────────────────
   function build(node, fallback) {
     destroyVisual(); target = node; usedFallback = fallback; touched = false;
     const host = modal(node) || document.body;
     surface = make('aside','fa-guide-coachmark'); surface.dataset.faGuide = ''; surface.setAttribute('role','region'); surface.setAttribute('aria-label',step.title);
     surface.setAttribute('popover','manual');
-    const top = make('div','fa-guide-coachmark__top'); top.append(make('span','fa-guide-coachmark__progress',`${step.index+1}/${step.count}`));
+
+    // Top row: progress counter + close button
+    const top = make('div','fa-guide-coachmark__top');
+    top.append(make('span','fa-guide-coachmark__progress',`${step.index+1}/${step.count}`));
     const dismiss = button('×',close,'fa-guide-coachmark__close'); dismiss.setAttribute('aria-label',step.close); top.append(dismiss);
-    const title = make('h3','',step.setup?.title || (fallback ? step.openNeeded : step.title)), body = make('p','',step.setup?.body || (fallback ? step.openHint : step.body));
-    body.setAttribute('aria-live','polite'); surface.append(top,title,body);
-    const actions=make('div','fa-guide-coachmark__actions');
-    if (step.index > 0) actions.append(button(step.back,()=>report('back')));
-    if (!fallback && !step.setup && ['next','external'].includes(mode)) actions.append(button(step.next,()=>report('next'),'btn btn--secondary btn--sm'));
-    if (!fallback && !step.setup && ['select','commit'].includes(mode)) actions.append(button(step.useSelection,()=>{if(!composing&&(mode==='select'?selectReady():controlsValid(target)))report('ui');},'btn btn--secondary btn--sm'));
-    const branch = step.setup?.guide || node.dataset.guideBlocker;
-    if(branch && /^setup\.[a-z-]+$/.test(branch)) actions.prepend(button(step.guideSetup,()=>report(`setup:${branch}`),'btn btn--secondary btn--sm'));
-    if(step.externalHref && mode==='external' && !fallback) {const link=make('a','btn btn--secondary btn--sm',step.openExternal);link.href=step.externalHref;link.target='_blank';link.rel='noopener noreferrer';actions.prepend(link);}
-    actions.append(button(step.skip,()=>report('skip'))); surface.append(actions);
-    if (!fallback && mode === 'outcome') {
-      const status=make('span','fa-guide-coachmark__status',step.pending ? step.waiting : step.actHere); status.setAttribute('role','status'); surface.append(status);
+
+    // Title + body
+    const title = make('h3','',step.setup?.title || (fallback ? step.openNeeded : step.title));
+    const body = make('p','',step.setup?.body || (fallback ? step.openHint : step.body));
+    body.setAttribute('aria-live','polite');
+    surface.append(top, title, body);
+
+    // ── Action footer ──────────────────────────────────────────────────────
+    // Layout: [Back?] [SetupGuide?] [Skip (margin-right:auto)] [External?] [Next]
+    // Skip is secondary/ghost. Next is primary. Skip's margin pushes Next to the right.
+    const actions = make('div','fa-guide-coachmark__actions');
+
+    // Back button (optional, from step 2 onward)
+    if (step.index > 0) {
+      actions.append(button(step.back, () => report('back'), 'btn btn--ghost btn--sm'));
     }
-    host.append(surface); try { surface.showPopover?.(); } catch { /* positioned nonmodal fallback */ }
+
+    // Setup-guide branch button (prepended left when a prerequisite is unmet)
+    const branch = step.setup?.guide || node.dataset.guideBlocker;
+    if (branch && /^setup\.[a-z-]+$/.test(branch)) {
+      actions.prepend(button(step.guideSetup, () => report(`setup:${branch}`), 'btn btn--ghost btn--sm'));
+    }
+
+    if (!fallback && !step.setup) {
+      // Skip button — ghost, pushes Next right via CSS margin-right:auto
+      const skipBtn = button(step.skip, () => report('skip'), 'btn btn--ghost btn--sm fa-guide-skip');
+      actions.append(skipBtn);
+
+      // External link (for external mode; sits between Skip and Next)
+      if (step.externalHref && mode === 'external') {
+        const link = make('a', 'btn btn--secondary btn--sm', step.openExternal);
+        link.href = step.externalHref; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        actions.append(link);
+      }
+
+      // Next / Done button — ALWAYS present, primary, may be initially disabled
+      const isFinal = step.index + 1 === step.count;
+      const nextLabel = isFinal ? (step.done || step.next) : step.next;
+      const disabled = nextShouldBeDisabled();
+
+      const nextClick = () => {
+        if (composing) return;
+        if (mode === 'next') { report('next'); return; }
+        if (mode === 'external') { report('next'); return; }
+        if (mode === 'commit' && controlsValid(target)) { report('ui'); return; }
+        if (mode === 'select' && selectReady()) { report('ui'); return; }
+        if (mode === 'open') {
+          const tgt = step.advance?.target && find(step.advance.target);
+          if (triggered || (tgt && visible(tgt))) { report('ui'); return; }
+        }
+        // If disabled, do nothing (the disabled attribute handles UX)
+      };
+
+      const nextBtn = button(nextLabel, nextClick, 'btn btn--primary btn--sm fa-guide-next');
+      nextBtn.dataset.guideNext = '';
+      nextBtn.disabled = disabled;
+      nextBtn.setAttribute('aria-disabled', String(disabled));
+      actions.append(nextBtn);
+    }
+
+    surface.append(actions);
+
+    // Outcome waiting status (shown below actions for 'outcome' mode)
+    if (!fallback && mode === 'outcome') {
+      const status = make('span','fa-guide-coachmark__status', step.pending ? step.waiting : step.actHere);
+      status.setAttribute('role','status'); surface.append(status);
+    }
+
+    host.append(surface);
+    try { surface.showPopover?.(); } catch { /* positioned nonmodal fallback */ }
     if (!sensitive(node)) { halo = node; halo.classList.add('fa-guide-target'); }
     const inputFocus = document.activeElement?.matches('input,textarea,select') || sensitive(document.activeElement);
     if (step.presentation === 'spotlight' && host === document.body && !inputFocus && innerWidth > 768) {
@@ -94,6 +178,7 @@ export function show(step, notify) {
     if (!inputFocus && (rect.bottom < 0 || rect.top > (vp?.height || innerHeight))) node.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
     emitOnce('shown'); place();
   }
+
   function place() {
     if (!surface || !visible(target)) return;
     const vp=window.visualViewport, left=(vp?.offsetLeft||0)+10, top=(vp?.offsetTop||0)+10, right=left+(vp?.width||innerWidth)-20, bottom=top+(vp?.height||innerHeight)-20;
@@ -108,9 +193,14 @@ export function show(step, notify) {
       if(Math.max(above,below)>=112){const room=Math.max(above,below);surface.style.maxHeight=`${room}px`;y=above>=below?top:r.bottom+12;side=above>=below?'above':'below';}
       else if(document.activeElement?.matches('input,textarea,select')){surface.hidden=true;return;}
     }
-    surface.dataset.side=side; surface.style.left=`${Math.round(Math.max(left,Math.min(x,right-box.width)))}px`; surface.style.top=`${Math.round(Math.max(top,Math.min(y,bottom-Math.min(box.height,parseFloat(surface.style.maxHeight)||box.height))))}px`;
+    surface.dataset.side=side;
+    surface.style.left=`${Math.round(Math.max(left,Math.min(x,right-box.width)))}px`;
+    surface.style.top=`${Math.round(Math.max(top,Math.min(y,bottom-Math.min(box.height,parseFloat(surface.style.maxHeight)||box.height))))}px`;
     spotlight?.refresh();
+    // Live-update the Next button disabled state without rebuilding the coachmark
+    updateNextState();
   }
+
   function schedule() { if (!stopped && !frame) frame=requestAnimationFrame(()=>{frame=0;resolve();}); }
   function resolve() {
     if(stopped) return;

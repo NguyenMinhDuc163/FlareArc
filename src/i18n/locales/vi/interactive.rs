@@ -34,7 +34,7 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "onboarding.task.settings.guidance.reset.title",
-        r###"Chỉ đặt lại tiến trình hướng dẫn"###,
+        r###"Đặt lại tiến trình hướng dẫn"###,
     ),
     (
         "onboarding.task.settings.guidance.reset.body",
@@ -1327,6 +1327,7 @@ pub const ENTRIES: Entries = &[
         r###"Đã xem hướng dẫn · xác minh kết quả thực tế riêng"###,
     ),
     ("onboarding.guide_progress", r###"Tiến trình hướng dẫn"###),
+    ("onboarding.done", r###"Hoàn tất"###),
     ("onboarding.not_started", r###"Bắt đầu khi bạn cần"###),
     (
         "onboarding.manuals",
