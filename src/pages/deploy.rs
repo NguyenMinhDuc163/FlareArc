@@ -110,7 +110,11 @@ pub fn QuickDeployPage() -> impl IntoView {
         origin_port: origin_port.get().trim().parse().unwrap_or(0),
         no_tls_verify: no_tls.get(),
         protect: protect.get(),
-        emails: emails.get().into_iter().filter(|e| e.contains('@')).collect(),
+        emails: emails
+            .get()
+            .into_iter()
+            .filter(|e| e.contains('@'))
+            .collect(),
         email_domains: domains.get(),
         existing_policy_ids: policy_ids.get(),
         session_duration: duration.get(),

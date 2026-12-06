@@ -90,6 +90,9 @@ pub const ENTRIES: Entries = &[
     ("dns.import_start", "Import {n} records"),
     ("dns.import_ok", "Imported {created} records"),
     ("dns.import_partial", "Imported {created} · {failed} failed"),
-    ("dns.import_bad_file", "Could not read the file. Make sure it is a JSON export from FlareArc."),
+    (
+        "dns.import_bad_file",
+        "Could not read the file. Make sure it is a JSON export from FlareArc.",
+    ),
     ("dns.exported", "Downloaded {n} records"),
 ];

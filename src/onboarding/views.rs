@@ -53,7 +53,7 @@ pub fn GettingStarted() -> impl IntoView {
     // guide_inactive: true when no guide is running OR guide is paused.
     // Both panels hide when a guide is actively running to avoid UI duplication
     // alongside the driver.js coachmark.
-    let guide_inactive = move || ctx.run.get().map(|r|r.paused).unwrap_or(true);
+    let guide_inactive = move || ctx.run.get().map(|r| r.paused).unwrap_or(true);
     view!{<Show when=move||guide_inactive()&&ctx.ready.get()&&ctx.preferences.with(|p|p.enabled&&!p.dismissed)>
         <section class="panel fa-onboarding-invite" data-tour="overview.getting-started" aria-label=t("onboarding.invite_title")>
             <div><h2>{t("onboarding.invite_title")}</h2><p>{t("onboarding.choose_task")}</p></div>

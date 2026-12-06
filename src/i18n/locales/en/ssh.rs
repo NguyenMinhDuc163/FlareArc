@@ -55,11 +55,12 @@ pub const ENTRIES: Entries = &[
         "ssh.trust_pin",
         r##"Only this connection is pinned. Add the key to known_hosts on the server to remember it."##,
     ),
-
     // Form validation error messages (previously hardcoded)
     ("ssh.err_username", r###"Enter a username."###),
     ("ssh.err_password", r###"Enter a password."###),
     ("ssh.err_key", r###"Paste a private key."###),
-
-    ("ssh.terminal_error", r###"The terminal could not be loaded."###),
+    (
+        "ssh.terminal_error",
+        r###"The terminal could not be loaded."###,
+    ),
 ];

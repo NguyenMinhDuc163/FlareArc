@@ -353,7 +353,8 @@ pub fn DrivePage() -> impl IntoView {
                     reason: None,
                 });
             }
-            let value = bucket.ok_or_else(|| AppError::Invalid(crate::i18n::ts("drive.choose_bucket")))?;
+            let value =
+                bucket.ok_or_else(|| AppError::Invalid(crate::i18n::ts("drive.choose_bucket")))?;
             drive_get_capabilities(ctx, value).await
         },
     );
@@ -369,7 +370,8 @@ pub fn DrivePage() -> impl IntoView {
                     scope: "inactive".into(),
                 });
             }
-            let value = bucket.ok_or_else(|| AppError::Invalid(crate::i18n::ts("drive.choose_bucket")))?;
+            let value =
+                bucket.ok_or_else(|| AppError::Invalid(crate::i18n::ts("drive.choose_bucket")))?;
             drive_metrics(ctx, value).await
         },
     );

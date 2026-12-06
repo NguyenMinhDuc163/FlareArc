@@ -181,7 +181,8 @@ pub fn PageHead(
     #[prop(into)] title: Signal<String>,
     #[prop(into)] sub: Signal<String>,
     /// Optional i18n key for the hover tooltip shown next to the h1
-    #[prop(optional)] tooltip: &'static str,
+    #[prop(optional)]
+    tooltip: &'static str,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
@@ -457,7 +458,8 @@ pub fn LangSwitcher(
                     <option value=l.code()>{l.native_name()}</option>
                 }).collect_view()}
             </select>
-        }.into_any();
+        }
+        .into_any();
     }
     let class = format!(
         "langsw{}{}",
@@ -481,9 +483,9 @@ pub fn LangSwitcher(
                 </button>
             }).collect_view()}
         </div>
-    }.into_any()
+    }
+    .into_any()
 }
-
 
 /// Compact Tag/Chip input — replaces textarea for email and domain lists.
 ///
@@ -497,15 +499,20 @@ pub fn TagInput(
     #[prop(into)] values: RwSignal<Vec<String>>,
     #[prop(optional)] placeholder: &'static str,
     /// Require an @ character (email validation)
-    #[prop(optional)] email_mode: bool,
+    #[prop(optional)]
+    email_mode: bool,
 ) -> impl IntoView {
     let input_val = RwSignal::new(String::new());
     let err_msg = RwSignal::new(String::new());
 
     let add_one = move |raw: String| {
         let v = raw.trim().to_ascii_lowercase();
-        if v.is_empty() { return; }
-        if values.with(|tags| tags.iter().any(|t| t == &v)) { return; }
+        if v.is_empty() {
+            return;
+        }
+        if values.with(|tags| tags.iter().any(|t| t == &v)) {
+            return;
+        }
         if email_mode && !v.contains('@') {
             err_msg.set(ts("deploy.err_email"));
             return;

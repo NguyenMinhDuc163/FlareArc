@@ -1980,10 +1980,7 @@ fn GatewayWizardCoreLegacy(
     let deploy_draft = draft.clone();
     let deploy = move || {
         if !read_only.get_untracked() && !side_effects_reviewed.get_untracked() {
-            app.toast(
-                false,
-                crate::i18n::ts("d1.crud_deploy_note"),
-            );
+            app.toast(false, crate::i18n::ts("d1.crud_deploy_note"));
             return;
         }
         let Some(input) = deploy_draft(true) else {
@@ -2002,10 +1999,7 @@ fn GatewayWizardCoreLegacy(
     };
     let export = move || {
         if !read_only.get_untracked() && !side_effects_reviewed.get_untracked() {
-            app.toast(
-                false,
-                crate::i18n::ts("d1.crud_export_note"),
-            );
+            app.toast(false, crate::i18n::ts("d1.crud_export_note"));
             return;
         }
         let Some(input) = draft(false) else { return };
