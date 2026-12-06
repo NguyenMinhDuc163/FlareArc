@@ -115,7 +115,7 @@ Không cần khai báo thêm biến nào khác để khởi động. Các cấu 
 | `CF_OAUTH_CLIENT_ID`, `CF_OAUTH_CLIENT_SECRET` | Credential OAuth client của instance |
 | Ba biến scope | Xem mục Scopes; danh sách ID cách nhau bằng dấu cách |
 | `SESSION_IDLE_HOURS`, `SESSION_ABSOLUTE_HOURS` | TTL phiên — mặc định 24 giờ idle và 168 giờ tuyệt đối (nâng cao) |
-| `MCP_ENABLED` | Mặc định `false`; bật rồi restart nếu dùng MCP (nâng cao) |
+| `MCP_ENABLED` | Mặc định `true`; đặt `false` nếu không dùng MCP (nâng cao) |
 | `SSH_ALLOWED_TARGETS`, `SSH_KNOWN_HOSTS` | Allowlist và xác minh host key cho terminal tích hợp (nâng cao) |
 | `LEPTOS_SITE_ADDR` | Địa chỉ HTTP trong container là `0.0.0.0:8080` theo Compose |
 | `LEPTOS_SITE_ROOT` | Native dùng `target/site`; Compose ghi đè thành `/app/site` |
@@ -164,7 +164,7 @@ Nhiều đích cách nhau bằng `;`. Mount `known_hosts` read-only khi chạy D
 
 ### MCP
 
-Đặt `MCP_ENABLED=true`, restart, rồi mở **MCP Server → Integrations**. Dùng endpoint/cấu hình client được UI sinh từ `APP_ORIGIN`; không dán credential Cloudflare vào client.
+Mặc định đã bật. Mở **MCP Server → Integrations** để lấy endpoint và cấu hình client. Dùng endpoint/cấu hình client được UI sinh từ `APP_ORIGIN`; không dán credential Cloudflare vào client. Đặt `MCP_ENABLED=false` nếu muốn tắt hoàn toàn.
 
 Grant có giới hạn account/zone/tool groups/thời hạn và read-only mặc định. Mutation được hỗ trợ đi qua plan → web approval → apply một lần. Grant/approval có thể thu hồi; phiên chủ sở hữu hết hạn thì MCP dừng theo. Xem [phạm vi tool hiện tại](FEATURES.md#mcp-server) trước khi giả định một module web có tool MCP tương ứng.
 
