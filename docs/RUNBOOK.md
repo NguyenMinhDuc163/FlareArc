@@ -23,7 +23,7 @@ Không suy ra tác vụ Cloudflare đã bị hủy khi mất kết nối hoặc 
 
 ## 2. Chuẩn bị cấu hình
 
-Chỉ tạo `.env` khi setup instance mới; khi cập nhật, giữ file đang dùng và đối chiếu biến mới trong [`.env.example`](../.env.example).
+Chỉ tạo `.env` khi setup instance mới; khi cập nhật, giữ file đang dùng và đối chiếu biến mới trong [`.env.example`](../.env.example) và [`.env.advanced.example`](../.env.advanced.example).
 
 ```bash
 cp .env.example .env
@@ -32,14 +32,19 @@ chmod 600 .env
 
 Cấu hình OAuth client, scope registry và consent theo [setup guide](README.vi.md#2-scopes). Các trường bắt buộc là `APP_ORIGIN`, `CF_OAUTH_REDIRECT_URI`, `CF_OAUTH_CLIENT_ID`, `CF_OAUTH_CLIENT_SECRET`, `CF_OAUTH_SCOPES`. Origin production dùng HTTPS; callback bằng origin + `/auth/callback` và khớp đăng ký client.
 
+Các biến nâng cao có giá trị mặc định — không cần khai báo nếu mặc định phù hợp:
+
 | Nhóm cấu hình | Quy tắc vận hành |
 | --- | --- |
 | `CF_OAUTH_SCOPES` | Scope thông thường đã đăng ký; thay scope cần reconnect |
-| `CF_OAUTH_OPTIONAL_SCOPES` | Scope nhạy cảm chỉ xin qua luồng R2/Mail; ví dụ hiện tại `account_api_tokens:create` phải được registry/client hỗ trợ |
-| `CF_OAUTH_WORKERS_SCOPES` | Subset của base/optional cho Studio; để trống nếu base đã đủ, không thêm token-admin chỉ để upload Worker |
+| `CF_OAUTH_OPTIONAL_SCOPES` | Scope nhạy cảm chỉ xin qua luồng R2/Mail; ví dụ hiện tại `account_api_tokens:create` phải được registry/client hỗ trợ. Mặc định: trống |
+| `CF_OAUTH_WORKERS_SCOPES` | Subset của base/optional cho Studio; để trống nếu base đã đủ, không thêm token-admin chỉ để upload Worker. Mặc định: trống |
 | Session | Mặc định idle 24 giờ, absolute 168 giờ; restart không giữ session |
 | MCP | `MCP_ENABLED=false` mặc định; bật và restart khi cần, cấp grant trong UI |
-| Web SSH | Allowlist theo account/host/port; mount `SSH_KNOWN_HOSTS` read-only, server có đường mạng tới đích |
+| Web SSH | Allowlist theo account/host/port; mount `SSH_KNOWN_HOSTS` read-only, server có đường mạng tới đích. Mặc định: tắt |
+| Logging | `RUST_LOG=info,flarearc=info` mặc định |
+
+Xem [`.env.advanced.example`](../.env.advanced.example) để tra cứu đầy đủ các biến nâng cao và giá trị mặc định.
 
 Sao lưu cấu hình bằng secret manager, gồm OAuth client secret, scope IDs, origin/callback, account ID và SSH host keys đã xác minh. Không lưu token, `.env` thật hoặc dữ liệu người dùng vào Git/log hỗ trợ. Backup dữ liệu D1/R2 là công việc riêng; sao lưu `.env` không sao lưu Cloudflare resources.
 
