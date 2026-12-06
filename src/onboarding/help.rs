@@ -18,14 +18,32 @@ fn source_label(url: &str) -> String {
         .trim_end_matches('/');
     // Take last 2–3 path segments, drop very generic ones
     let parts: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
-    let skip_generic = ["get-started", "how-to", "setup", "reference", "blob", "main", "docs"];
-    let meaningful: Vec<&str> = parts.iter().rev().copied()
+    let skip_generic = [
+        "get-started",
+        "how-to",
+        "setup",
+        "reference",
+        "blob",
+        "main",
+        "docs",
+    ];
+    let meaningful: Vec<&str> = parts
+        .iter()
+        .rev()
+        .copied()
         .filter(|s| !skip_generic.contains(s))
         .take(3)
         .collect::<Vec<_>>()
-        .into_iter().rev().collect();
+        .into_iter()
+        .rev()
+        .collect();
     if meaningful.is_empty() {
-        parts.last().copied().unwrap_or("docs").replace('-', " ").to_string()
+        parts
+            .last()
+            .copied()
+            .unwrap_or("docs")
+            .replace('-', " ")
+            .to_string()
     } else {
         meaningful.join(" / ")
     }

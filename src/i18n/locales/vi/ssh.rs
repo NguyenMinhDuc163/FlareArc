@@ -11,10 +11,7 @@ pub const ENTRIES: Entries = &[
         "ssh.none_body",
         r##"Terminal tích hợp chỉ kết nối tới các host mà quản trị viên máy chủ liệt kê trong SSH_ALLOWED_TARGETS cho tài khoản Cloudflare của bạn. Mặc định không có gì được mở và bạn không thể thêm host từ trình duyệt. Nếu bạn tự chạy máy chủ này, hãy xem README, mục Web SSH."##,
     ),
-    (
-        "ssh.browser_title",
-        r##"SSH qua Cloudflare Browser"##,
-    ),
+    ("ssh.browser_title", r##"SSH qua Cloudflare Browser"##),
     (
         "ssh.browser_none_title",
         r##"Chưa có ứng dụng SSH trên trình duyệt"##,
@@ -58,11 +55,9 @@ pub const ENTRIES: Entries = &[
         "ssh.trust_pin",
         r##"Chỉ kết nối này được ghim. Hãy thêm khóa vào known_hosts trên máy chủ để ghi nhớ lâu dài."##,
     ),
-
     // Form validation errors
     ("ssh.err_username", r##"Hãy nhập tên người dùng."##),
     ("ssh.err_password", r##"Hãy nhập mật khẩu."##),
     ("ssh.err_key", r##"Hãy dán khóa riêng tư."##),
-
     ("ssh.terminal_error", r###"Không thể tải terminal."###),
 ];

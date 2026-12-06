@@ -96,15 +96,17 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Chỉ copy mẫu khi tạo cấu hình mới; không ghi đè `.env` đang vận hành. Điền giá trị của instance:
+Chỉ copy mẫu khi tạo cấu hình mới; không ghi đè `.env` đang vận hành. Điền 5 giá trị bắt buộc:
 
 ```dotenv
 APP_ORIGIN=https://flarearc.example.com
-CF_OAUTH_REDIRECT_URI=https://flarearc.example.com/auth/callback
 CF_OAUTH_CLIENT_ID=your-client-id
 CF_OAUTH_CLIENT_SECRET=your-client-secret
+CF_OAUTH_REDIRECT_URI=https://flarearc.example.com/auth/callback
 CF_OAUTH_SCOPES=your-registered-scope-ids
 ```
+
+Không cần khai báo thêm biến nào khác để khởi động. Các cấu hình nâng cao đều có giá trị mặc định phù hợp và có thể thêm vào `.env` sau khi cần — xem [`.env.advanced.example`](../.env.advanced.example) để tra cứu đầy đủ.
 
 | Biến | Ý nghĩa |
 | --- | --- |
@@ -112,14 +114,14 @@ CF_OAUTH_SCOPES=your-registered-scope-ids
 | `CF_OAUTH_REDIRECT_URI` | Callback đăng ký chính xác, bằng origin + `/auth/callback` |
 | `CF_OAUTH_CLIENT_ID`, `CF_OAUTH_CLIENT_SECRET` | Credential OAuth client của instance |
 | Ba biến scope | Xem mục Scopes; danh sách ID cách nhau bằng dấu cách |
-| `SESSION_IDLE_HOURS`, `SESSION_ABSOLUTE_HOURS` | TTL phiên mặc định 24 giờ idle và 168 giờ tuyệt đối |
-| `MCP_ENABLED` | Mặc định `false`; bật rồi restart nếu dùng MCP |
-| `SSH_ALLOWED_TARGETS`, `SSH_KNOWN_HOSTS` | Allowlist và xác minh host key cho terminal tích hợp |
+| `SESSION_IDLE_HOURS`, `SESSION_ABSOLUTE_HOURS` | TTL phiên — mặc định 24 giờ idle và 168 giờ tuyệt đối (nâng cao) |
+| `MCP_ENABLED` | Mặc định `false`; bật rồi restart nếu dùng MCP (nâng cao) |
+| `SSH_ALLOWED_TARGETS`, `SSH_KNOWN_HOSTS` | Allowlist và xác minh host key cho terminal tích hợp (nâng cao) |
 | `LEPTOS_SITE_ADDR` | Địa chỉ HTTP trong container là `0.0.0.0:8080` theo Compose |
 | `LEPTOS_SITE_ROOT` | Native dùng `target/site`; Compose ghi đè thành `/app/site` |
-| `RUST_LOG` | Mức log; không bật debug nhạy cảm chỉ để kiểm tra một lỗi thông thường |
+| `RUST_LOG` | Mức log — mặc định `info,flarearc=info` (nâng cao) |
 
-Danh sách đầy đủ nằm trong [`.env.example`](../.env.example). Không dùng `.env` runtime để đổi version image/UI; version được nhúng trong build từ biến CI.
+Danh sách đầy đủ nằm trong [`.env.advanced.example`](../.env.advanced.example). Không dùng `.env` runtime để đổi version image/UI; version được nhúng trong build từ biến CI.
 
 ```bash
 docker compose pull

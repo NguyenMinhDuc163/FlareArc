@@ -1344,7 +1344,10 @@ pub const ENTRIES: Entries = &[
         "onboarding.wait_result",
         r###"Waiting for the real result…"###,
     ),
-    ("onboarding.act_here", r###"Fill in the field above to continue."###),
+    (
+        "onboarding.act_here",
+        r###"Fill in the field above to continue."###,
+    ),
     (
         "onboarding.open_needed",
         r###"Open this view to continue"###,

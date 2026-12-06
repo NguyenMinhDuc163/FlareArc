@@ -82,15 +82,17 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Set these values in `.env`:
+Fill in these five required values in `.env`:
 
 ```dotenv
 APP_ORIGIN=https://flarearc.example.com
-CF_OAUTH_REDIRECT_URI=https://flarearc.example.com/auth/callback
 CF_OAUTH_CLIENT_ID=your-client-id
 CF_OAUTH_CLIENT_SECRET=your-client-secret
+CF_OAUTH_REDIRECT_URI=https://flarearc.example.com/auth/callback
 CF_OAUTH_SCOPES=your-registered-scope-ids
 ```
+
+No other variables are needed to start. Advanced settings (session policy, MCP, SSH, logging) have sensible defaults and can be added to `.env` later — see [`.env.advanced.example`](.env.advanced.example) for the full reference.
 
 Then start the prebuilt image:
 
@@ -175,7 +177,8 @@ There is one CI workflow, no separate release workflow and no root `VERSION` con
 | [Workers Studio](docs/WORKERS-STUDIO.md) | Create/edit/deploy, versions, bindings, logs and limitations |
 | [Operations runbook](docs/RUNBOOK.md) | Update, recover, diagnose and verify an installation |
 | [Build and CI](docs/BUILD.md) | Local build, manual version, Docker and GitHub Releases |
-| [Environment example](.env.example) | Available configuration keys |
+| [Minimal configuration](.env.example) | The five required environment variables |
+| [Advanced configuration](.env.advanced.example) | Optional variables with defaults and usage notes |
 
 ## Contributing and support
 

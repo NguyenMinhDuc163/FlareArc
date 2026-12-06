@@ -53,7 +53,8 @@ impl Preferences {
         p.resume
             .retain(|id, step| super::registry::guide(id).is_some_and(|g| *step < g.steps.len()));
         p.step_hint.retain(|id, step| {
-            super::registry::guide(id).is_some_and(|g| g.steps.iter().any(|s| s.id == step.as_str()))
+            super::registry::guide(id)
+                .is_some_and(|g| g.steps.iter().any(|s| s.id == step.as_str()))
         });
         p
     }

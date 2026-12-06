@@ -89,7 +89,13 @@ pub const ENTRIES: Entries = &[
     ("dns.import_preview", "{n} bản ghi sẵn sàng"),
     ("dns.import_start", "Nhập {n} bản ghi"),
     ("dns.import_ok", "Đã nhập {created} bản ghi"),
-    ("dns.import_partial", "Đã nhập {created} · {failed} thất bại"),
-    ("dns.import_bad_file", "Không thể đọc file. Đảm bảo đây là file JSON xuất từ FlareArc."),
+    (
+        "dns.import_partial",
+        "Đã nhập {created} · {failed} thất bại",
+    ),
+    (
+        "dns.import_bad_file",
+        "Không thể đọc file. Đảm bảo đây là file JSON xuất từ FlareArc.",
+    ),
     ("dns.exported", "Đã tải xuống {n} bản ghi"),
 ];
