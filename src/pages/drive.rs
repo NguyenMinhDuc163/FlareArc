@@ -472,7 +472,8 @@ pub fn DrivePage() -> impl IntoView {
 
       <div class="drive-shell">
         <nav class="drive-nav" aria-label=t("drive.title")>{[("all","folder","drive.all"),("recent","clock","drive.recent"),("starred","star","drive.starred"),("trash","trash","drive.trash"),("transfers","activity","drive.transfers"),("api","key","drive.api"),("storage","server","drive.storage")].into_iter().map(|(id,icon,key)|view!{<button data-tour=match id {"all"=>"drive.tab.all","transfers"=>"drive.tab.transfers","api"=>"drive.tab.api","storage"=>"drive.tab.storage",_=>""} class="drive-nav__item" data-active=move||(tab.get()==id).to_string() on:click=move |_|tab.set(id.into())><Icon name=icon/><span>{t(key)}</span></button>}).collect_view()}</nav>
-        <Show when=move || !transfers_allowed>
+        <section class="drive-workspace">
+          <Show when=move || !transfers_allowed>
             <div class="r2-grant-notice">
                 <div class="r2-grant-notice__header">
                     <Icon name="lock" small=true/>
@@ -484,7 +485,6 @@ pub fn DrivePage() -> impl IntoView {
                         {t("drive.reconnect")}
                     </a>
                 </div>
-                // Visual guide — mirrors the Cloudflare consent screen
                 <div class="r2-cf-guide" aria-hidden="true">
                     <div class="r2-cf-guide__section">"ADDITIONAL ACCESS"</div>
                     <div class="r2-cf-guide__scopes">
@@ -510,8 +510,7 @@ pub fn DrivePage() -> impl IntoView {
                     </div>
                 </div>
             </div>
-        </Show>
-        <section class="drive-workspace">
+          </Show>
           <Show when=move||tab.get()=="all">
             <div class="drive-toolbar"><div class="drive-crumb"><button class="link" on:click=move |_|prefix.set(String::new())>{move||bucket.get()}</button>{move||{let mut current=String::new();prefix.get().split('/').filter(|x|!x.is_empty()).map(|part|{current.push_str(part);current.push('/');let target=current.clone();view!{<span>"/"</span><button class="link" on:click=move |_|prefix.set(target.clone())>{part.to_string()}</button>}}).collect_view()}}</div><div class="actions"><button class="btn btn--secondary" on:click=move |_|folder_open.set(true)><Icon name="folder-plus"/>{t("drive.new_folder")}</button><button data-tour="drive.upload" class="btn btn--primary" on:click=move |_|if let Some(input)=file_input.get(){input.click()}><Icon name="arrow-up"/>{t("drive.upload")}</button><input class="sr-only" type="file" multiple node_ref=file_input on:change=move|event|{#[cfg(feature="hydrate")]{let input=event.target().unwrap().unchecked_into::<web_sys::HtmlInputElement>();if let(Some(files),Some(bucket_ref))=(input.files(),chosen(buckets,bucket)){for index in 0..files.length(){if let Some(file)=files.get(index){leptos::task::spawn_local(upload_one(app,guidance.capture_action(),bucket_ref.clone(),prefix.get_untracked(),file,transfers,refresh));}}}input.set_value("");}}/></div></div>
             <div class="drive-filter"><div class="search"><Icon name="search"/><input class="input" placeholder=move||ts("drive.search") on:input=move|event|search.set(event_target_value(&event))/></div><div class="actions"><button class="btn btn--icon" aria-label=t("drive.refresh") on:click=move |_|refresh.update(|x|*x+=1)><Icon name="refresh"/></button><button class="btn btn--icon" aria-label=t("drive.grid") on:click=move |_|grid.update(|x|*x=!*x)><Icon name="grid"/></button></div></div>
