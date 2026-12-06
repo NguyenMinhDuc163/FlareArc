@@ -180,8 +180,6 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/dns"><Icon name="globe"/>{t("nav.dns")}</A>
                     <A href="/mail"><Icon name="mail"/>{t("nav.mail")}</A>
                     <A href="/rules"><Icon name="redirect"/>{t("nav.rules")}</A>
-                    <div class="nav__label">{t("nav.account")}</div>
-                    <A href="/settings"><Icon name="settings"/>{t("nav.settings")}</A>
                 </nav>
                 <div class="rail__foot"><crate::onboarding::HelpLauncher/>
                     // Settings shortcut is always visible — theme toggle and disconnect live there
