@@ -11,7 +11,7 @@ pub const ENTRIES: Entries = &[
     ("setup.show_confirmed", r###"Show confirmed requirements"###),
     (
         "setup.session_only",
-        r###"Results belong to this account and session. Check again after making changes on Cloudflare. Read access does not guarantee write access."###,
+        r###"Check again after making changes on Cloudflare."###,
     ),
     (
         "setup.workers",
@@ -43,7 +43,7 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.read_only",
-        r###"Cloudflare confirmed this read. Changes still require the appropriate permissions."###,
+        r###"Confirmed."###,
     ),
     (
         "setup.address_missing",
@@ -55,27 +55,27 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.grant_present",
-        r###"Account API Tokens Write is in this grant. Your account role must also permit credential provisioning; no token was created by this check."###,
+        r###"Transfer permission granted."###,
     ),
     (
         "setup.grant_missing",
-        r###"Authorize Account API Tokens Write only for supported file transfers and credential creation. Bucket management and other products remain available with their own permissions."###,
+        r###"Transfer permission needed."###,
     ),
     (
         "setup.grant_unknown",
-        r###"The provider did not confirm the granted scope set. Check an explicit transfer result; do not assume missing permission or reconnect repeatedly."###,
+        r###"Perform an action to confirm the permission."###,
     ),
     (
         "setup.scope_unconfigured",
-        r###"The server administrator must configure the existing optional Account API Tokens Write scope. Reconnecting cannot add an unconfigured scope."###,
+        r###"Contact your administrator to enable this."###,
     ),
     (
         "setup.role_denied",
-        r###"Cloudflare denied this read. Check the grant and ask the account administrator to verify membership. This does not mean the service is inactive."###,
+        r###"Insufficient permissions. Contact your account administrator."###,
     ),
     (
         "setup.organization_confirmed",
-        r###"A Zero Trust organization was returned. App and policy operations still require their own Access permissions."###,
+        r###"Zero Trust organization confirmed."###,
     ),
     (
         "setup.no_zones",
@@ -87,11 +87,11 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.zone_active",
-        r###"At least one visible zone is active. Select the correct zone and verify each task's permissions."###,
+        r###"Zone active."###,
     ),
     (
         "setup.operator_enabled",
-        r###"The server enables this capability. Resource permissions, network reachability and operation results remain separate checks."###,
+        r###"Enabled."###,
     ),
     (
         "setup.operator_disabled",
@@ -107,7 +107,7 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.provider_unknown",
-        r###"We could not verify this setting. Review the manual instructions or check again. Unknown does not mean inactive."###,
+        r###"Could not verify. Try checking again."###,
     ),
     ("setup.inspect", r###"Check setup when needed"###),
     ("setup.stale", r###"Previous observation (stale): "###),
@@ -132,7 +132,7 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.transfer_locked",
-        r###"Bucket management remains available. Check transfer authorization before browsing files or creating credentials."###,
+        r###"Transfer permission needed to browse files."###,
     ),
     (
         "setup.managed_bucket",
@@ -258,7 +258,7 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "srv.setup.transfer_locked",
-        r###"Bucket management remains available. Check transfer authorization before browsing files or creating credentials."###,
+        r###"Transfer permission needed to browse files."###,
     ),
     (
         "srv.setup.cors_readback",

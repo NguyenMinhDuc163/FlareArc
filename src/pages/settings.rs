@@ -59,7 +59,6 @@ pub fn SettingsPage() -> impl IntoView {
                 </div>
                 <div class="panel__body stack">
                     <LangSwitcher as_select=true/>
-                    <p class="hint muted">{t("settings.language_note")}</p>
                     <div class="actions" style="border-top:1px solid var(--line);padding-top:var(--s-4)">
                         <span class="kv-label">{t("app.theme_toggle")}</span>
                         <button

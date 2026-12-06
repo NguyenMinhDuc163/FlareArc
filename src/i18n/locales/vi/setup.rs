@@ -11,7 +11,7 @@ pub const ENTRIES: Entries = &[
     ("setup.show_confirmed", r###"Hiện mục đã xác nhận"###),
     (
         "setup.session_only",
-        r###"Kết quả chỉ có hiệu lực trong phiên này. Kiểm tra lại sau khi thay đổi trên Cloudflare. Quyền đọc không đảm bảo quyền ghi."###,
+        r###"Kiểm tra lại sau khi cập nhật trên Cloudflare."###,
     ),
     ("setup.workers", r###"Workers · địa chỉ workers.dev"###),
     ("setup.r2", r###"R2 · bộ nhớ tài khoản"###),
@@ -34,7 +34,7 @@ pub const ENTRIES: Entries = &[
     ("setup.unverified", r###"Kiểm tra khi bạn cần dùng."###),
     (
         "setup.read_only",
-        r###"Cloudflare đã xác nhận quyền đọc. Thay đổi vẫn cần quyền phù hợp."###,
+        r###"Đã xác nhận."###,
     ),
     (
         "setup.address_missing",
@@ -46,27 +46,27 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.grant_present",
-        r###"Grant đã có Account API Tokens Write. Vai trò tài khoản cũng phải cho phép tạo thông tin xác thực; lượt kiểm tra này không tạo token."###,
+        r###"Quyền truyền file đã được cấp."###,
     ),
     (
         "setup.grant_missing",
-        r###"Chỉ cấp Account API Tokens Write cho truyền file và tạo thông tin xác thực. Quản lý bucket và dịch vụ khác dùng quyền riêng."###,
+        r###"Cần cấp thêm quyền để truyền file."###,
     ),
     (
         "setup.grant_unknown",
-        r###"Nhà cung cấp chưa xác nhận danh sách scope. Kiểm tra kết quả truyền file thực tế; không suy đoán thiếu quyền hay kết nối lại liên tục."###,
+        r###"Thực hiện thao tác để xác nhận quyền."###,
     ),
     (
         "setup.scope_unconfigured",
-        r###"Quản trị viên máy chủ cần cấu hình scope tùy chọn Account API Tokens Write. Kết nối lại không thêm được scope chưa cấu hình."###,
+        r###"Liên hệ quản trị viên để bật tính năng này."###,
     ),
     (
         "setup.role_denied",
-        r###"Cloudflare từ chối quyền đọc. Kiểm tra grant và nhờ quản trị viên xác minh vai trò thành viên. Điều này không có nghĩa dịch vụ chưa kích hoạt."###,
+        r###"Không đủ quyền. Liên hệ quản trị viên tài khoản."###,
     ),
     (
         "setup.organization_confirmed",
-        r###"Cloudflare xác nhận tổ chức Zero Trust. Thao tác ứng dụng và chính sách vẫn cần quyền Access riêng."###,
+        r###"Đã xác nhận tổ chức Zero Trust."###,
     ),
     (
         "setup.no_zones",
@@ -78,11 +78,11 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.zone_active",
-        r###"Có ít nhất một zone đang hoạt động. Chọn đúng zone và xác minh quyền cho từng tác vụ."###,
+        r###"Zone đang hoạt động."###,
     ),
     (
         "setup.operator_enabled",
-        r###"Máy chủ đã bật chức năng này. Quyền tài nguyên, kết nối mạng và kết quả thao tác được xác nhận riêng."###,
+        r###"Đã bật."###,
     ),
     (
         "setup.operator_disabled",
@@ -90,12 +90,12 @@ pub const ENTRIES: Entries = &[
     ),
     (
         "setup.rate_limited",
-        r###"Cloudflare yêu cầu tạm dừng. Chờ hết thời gian thử lại; kết quả trước có thể đã cũ."###,
+        r###"Đang giới hạn tốc độ. Vui lòng thử lại sau."###,
     ),
     ("setup.session_expired", r###"Phiên cần kết nối lại. Kết quả cũ đã xóa."###),
     (
         "setup.provider_unknown",
-        r###"Chưa xác minh được. Xem hướng dẫn thủ công hoặc kiểm tra lại. Chưa rõ không có nghĩa chưa kích hoạt."###,
+        r###"Chưa xác minh được. Thử kiểm tra lại."###,
     ),
     ("setup.inspect", r###"Kiểm tra khi cần"###),
     ("setup.stale", r###"Kết quả cũ: "###),
@@ -103,10 +103,10 @@ pub const ENTRIES: Entries = &[
     ("setup.authorize", r###"Cấp quyền truyền file"###),
     ("setup.open", r###"Mở dịch vụ"###),
     ("setup.cors_origin", r###"Origin ứng dụng cho bucket này"###),
-    ("setup.cors_confirmed", r###"Đã xác nhận CORS cho bucket và origin này. Kết quả truyền file xác minh riêng."###),
-    ("setup.cors_unknown", r###"Chưa xác minh CORS. Lưu trữ vẫn có thể đang hoạt động."###),
+    ("setup.cors_confirmed", r###"CORS đã cấu hình."###),
+    ("setup.cors_unknown", r###"Chưa cấu hình CORS."###),
     ("setup.cors_missing", r###"Bucket cần quy tắc CORS để truyền file từ origin ứng dụng. Quy tắc hiện có được giữ nguyên."###),
-    ("setup.transfer_locked", r###"Vẫn có thể quản lý bucket. Kiểm tra quyền truyền file trước khi duyệt hoặc tạo thông tin xác thực."###),
+    ("setup.transfer_locked", r###"Cần cấp quyền để truyền file trực tiếp."###),
     ("setup.managed_bucket", r###"Khởi tạo làm Drive do FlareArc quản lý"###),
     (
         "setup.ordinary_bucket",
