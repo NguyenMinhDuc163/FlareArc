@@ -537,11 +537,11 @@ pub fn TagInput(
                 on:keydown=move |e| {
                     let key = e.key();
                     if key == "Enter" {
-                        e.prevent_default();
+                        e.prevent_default(); // never submit the parent form
                         commit();
-                    } else if key == "Backspace" && input_val.get_untracked().is_empty() {
-                        values.update(|v| { v.pop(); });
                     }
+                    // Backspace does NOT remove chips — use the × button instead.
+                    // This prevents accidental chip deletion while clearing the input.
                 }
             />
             <Show when=move || !err_msg.get().is_empty()>

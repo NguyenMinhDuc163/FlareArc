@@ -301,7 +301,12 @@ pub fn GuidanceRoot() -> impl IntoView {
             </Show>
         </div></Drawer>
         {move||ctx.run.get().and_then(|run|registry::guide(run.guide).map(|g|(run,g))).map(move|(run,g)|{
-            if run.paused{return view!{<aside class="fa-onboarding-resume" aria-label=t("onboarding.resume")><GuideLaunch guide=g label="onboarding.resume"/><button type="button" class="btn btn--icon" aria-label=t("onboarding.close") on:click=move |_|ctx.run.set(None)><Icon name="x"/></button></aside>}.into_any();}
+            // Only show resume button when on the guide's own route — not globally.
+            if run.paused{
+                let on_guide_route = registry::canonical(&pathname.get()) == run.route;
+                if !on_guide_route { return ().into_any(); }
+                return view!{<aside class="fa-onboarding-resume" aria-label=t("onboarding.resume")><GuideLaunch guide=g label="onboarding.resume"/><button type="button" class="btn btn--icon" aria-label=t("onboarding.close") on:click=move |_|ctx.run.set(None)><Icon name="x"/></button></aside>}.into_any();
+            }
             if !ctx.fallback.get(){return ().into_any();}
             let step=&g.steps[run.step];
             view!{<aside class="fa-onboarding-inline fa-guide-fallback" aria-label=t(g.title)><div class="fa-onboarding-inline-head"><span>{run.step+1}"/"{g.steps.len()}</span><button type="button" class="btn btn--icon" aria-label=t("onboarding.close") on:click=move |_|ctx.pause()><Icon name="x"/></button></div><h3>{t(step.title)}</h3><p>{t("onboarding.target_unavailable")}</p><div class="actions"><button type="button" class="btn btn--secondary btn--sm" on:click=move |_|ctx.retry_spotlight()>{t("onboarding.retry_target")}</button><button type="button" class="btn btn--ghost btn--sm" on:click=move |_|ctx.advance(true)>{t("onboarding.skip")}</button><super::help::ManualAction recovery=true/></div></aside>}.into_any()

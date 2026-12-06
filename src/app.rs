@@ -151,8 +151,10 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
         <Show when=move || offline.get()><div class="offline" role="alert">{t("app.offline")}</div></Show>
         <div class="app">
             <aside class="rail" data-open=move || menu.get().to_string() aria-label=t("app.primary_nav")>
-                <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
-                <span class="rail__version">{crate::version::label()}</span>
+                <div class="rail__header">
+                    <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
+                    <span class="rail__version">{crate::version::label()}</span>
+                </div>
                 <div class="acct">
                     <label class="sr-only" for="acct-select">{t("app.cloudflare_account")}</label>
                     <select id="acct-select" data-tour="shell.account" class="select" prop:value=move || account.get() on:change=move |e| { let v = event_target_value(&e); local_set("flarearc.account", &v); account.set(v); }>
@@ -182,21 +184,11 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
                     <A href="/settings"><Icon name="settings"/>{t("nav.settings")}</A>
                 </nav>
                 <div class="rail__foot"><crate::onboarding::HelpLauncher/>
-                    <div class="rail__foot-row">
-                        // Theme toggle: icon + text, compact
-                        <button class="btn btn--ghost btn--sm" type="button" aria-label=t("app.theme_toggle") on:click=move |_| {
-                            let next = if theme.get_untracked() == "light" { "dark" } else { "light" };
-                            set_theme(next);
-                            theme.set(next.to_string());
-                        }>
-                            {move || if theme.get() == "light" { view! { <Icon name="moon" small=true/> }.into_any() } else { view! { <Icon name="sun" small=true/> }.into_any() }}
-                        </button>
-                        // Settings shortcut — always visible, disconnect + language inside
-                        <A href="/settings" attr:class="btn btn--ghost btn--sm" attr:aria-label=t("nav.settings")>
-                            <Icon name="settings" small=true/>
-                            {t("nav.settings")}
-                        </A>
-                    </div>
+                    // Settings shortcut is always visible — theme toggle and disconnect live there
+                    <A href="/settings" attr:class="btn btn--ghost btn--sm rail__settings-btn" attr:aria-label=t("nav.settings")>
+                        <Icon name="settings" small=true/>
+                        {t("nav.settings")}
+                    </A>
                 </div>
             </aside>
             <Show when=move || menu.get()><div class="scrim scrim--rail" on:click=close></div></Show>

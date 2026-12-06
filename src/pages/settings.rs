@@ -12,6 +12,12 @@ pub fn SettingsPage() -> impl IntoView {
         move || a.account_name()
     };
     let csrf = app.csrf.clone();
+
+    // Local theme state: read from DOM, write via set_theme
+    let theme = RwSignal::new(crate::util::current_theme());
+    Effect::new(move |_| {
+        theme.set(crate::util::current_theme());
+    });
     view! {
         <Title text=t("settings.page_title")/>
         <PageHead title=t("settings.title") sub=t("settings.sub")/>
@@ -54,6 +60,24 @@ pub fn SettingsPage() -> impl IntoView {
                 <div class="panel__body stack">
                     <LangSwitcher as_select=true/>
                     <p class="hint muted">{t("settings.language_note")}</p>
+                    <div class="actions" style="border-top:1px solid var(--line);padding-top:var(--s-4)">
+                        <span class="kv-label">{t("app.theme_toggle")}</span>
+                        <button
+                            class="btn btn--secondary btn--sm"
+                            type="button"
+                            on:click=move |_| {
+                                let next = if theme.get_untracked() == "light" { "dark" } else { "light" };
+                                crate::util::set_theme(next);
+                                theme.set(next.to_string());
+                            }
+                        >
+                            {move || if theme.get() == "light" {
+                                view! { <Icon name="moon" small=true/>{t("app.theme_dark")} }.into_any()
+                            } else {
+                                view! { <Icon name="sun" small=true/>{t("app.theme_light")} }.into_any()
+                            }}
+                        </button>
+                    </div>
                 </div>
             </section>
         </div>

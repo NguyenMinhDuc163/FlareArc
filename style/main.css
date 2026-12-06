@@ -244,6 +244,7 @@ button { cursor: pointer; }
 /* ---------------------------------------------------------------- shell */
 .app { min-height: 100svh; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
 .rail { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--bg); padding: var(--s-5) var(--s-4) var(--s-4); gap: var(--s-5); z-index: 20; }
+.rail__header { display: flex; flex-direction: column; gap: 2px; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 600; font-size: 20px; letter-spacing: -0.03em; padding: 0 var(--s-2); }
 .mark { display: block; flex: none; aspect-ratio: 1; object-fit: contain; border-radius: var(--r-md); }
 .brand .mark { width: 36px; height: 36px; }
@@ -259,7 +260,7 @@ button { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .nav a:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); } }
 .rail__foot { display: flex; flex-direction: column; gap: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-4); }
 .rail__foot-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.rail__version { display: block; font-size: 11px; font-family: var(--font-mono); color: var(--muted); opacity: .5; padding: var(--s-1) var(--s-4); letter-spacing: .02em; user-select: none; margin-bottom: var(--s-1); }
+.rail__version { display: block; font-size: 11px; font-family: var(--font-mono); color: var(--muted); opacity: .5; padding: 1px var(--s-4) 2px; letter-spacing: .02em; user-select: none; margin: 0; }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: none; }
 .page { width: 100%; max-width: 1280px; padding: var(--s-7) var(--s-7) var(--s-9); margin: 0 auto; display: flex; flex-direction: column; gap: var(--s-6); }
