@@ -268,7 +268,7 @@ fn AppForm(
                     </select>
                 </Field>
                 <Field tour="access.hostname" label=t("access.apps.f_hosts") hint=t("access.apps.f_hosts_hint") class="span-2">
-                    <textarea class="textarea input--mono" rows="3" prop:value=move || hosts.get() on:input=move |e| hosts.set(event_target_value(&e))></textarea>
+                    <input class="input input--mono" placeholder="app.example.com" prop:value=move || hosts.get() on:input=move |e| hosts.set(event_target_value(&e))/>
                     <ZoneHint hostname=Signal::derive(move || hosts.get().lines().next().unwrap_or("").trim().split('/').next().unwrap_or("").to_string()) selected=RwSignal::new(String::new()) quiet=true/>
                 </Field>
                 <Field help="access.session" tour="access.policy" label=t("access.apps.f_duration")>
