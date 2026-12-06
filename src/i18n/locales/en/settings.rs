@@ -25,6 +25,8 @@ pub const ENTRIES: Entries = &[
     ("settings.no_zones_body", "Either the account has no zones or the grant does not include zone read access."),
     ("settings.language", "Language"),
     ("settings.language_note", ""),
+    ("settings.appearance", "Appearance"),
+    ("settings.theme", "Theme"),
     ("settings.privacy", "What this server keeps"),
     ("settings.privacy1", ""),
     ("settings.privacy2", ""),
