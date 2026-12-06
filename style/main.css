@@ -879,3 +879,30 @@ html:lang(vi) .badge { height: auto; min-height: 24px; padding-top: 2px; padding
 @media (pointer: coarse) {
   .page-tip__icon { width: 28px; height: 28px; font-size: 14px; }
 }
+
+/* ── R2 Grant Notice — visual Cloudflare consent guide ───────────────────── */
+.r2-grant-notice { border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+.r2-grant-notice__header { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-4); }
+.r2-grant-notice__header > div { flex: 1; }
+.r2-grant-notice__header > div b { display: block; font-size: 15px; margin-bottom: 4px; }
+.r2-grant-notice__header > div p { font-size: 13px; color: var(--muted); margin: 0; }
+/* Mockup of Cloudflare consent Additional Access section */
+.r2-cf-guide { border-top: 1px solid var(--line); padding: var(--s-4); background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+.r2-cf-guide__section { font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; margin-bottom: var(--s-3); }
+.r2-cf-guide__scopes { border: 1px solid var(--line-strong); border-radius: var(--r-md); overflow: hidden; }
+.r2-cf-guide__scopes-head { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); background: color-mix(in srgb, var(--ink) 4%, transparent); border-bottom: 1px solid var(--line); font-size: 13px; }
+.r2-cf-guide__shield { font-size: 16px; }
+.r2-cf-guide__badge { margin-left: auto; font-size: 11px; background: color-mix(in srgb, var(--muted) 15%, transparent); border-radius: 999px; padding: 2px 8px; color: var(--muted); }
+.r2-cf-guide__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) var(--s-4); }
+.r2-cf-guide__label { font-size: 13px; font-weight: 500; }
+.r2-cf-guide__sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.r2-cf-guide__toggle-wrap { display: flex; align-items: center; gap: var(--s-2); flex-shrink: 0; }
+.r2-cf-guide__arrow { font-size: 12px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+/* OFF toggle appearance */
+.r2-cf-guide__toggle { width: 44px; height: 24px; position: relative; }
+.r2-cf-guide__toggle-track { position: absolute; inset: 0; border-radius: 100px; background: #6b7280; border: 1.5px solid var(--line-strong); }
+.r2-cf-guide__toggle-knob { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+/* Pulse animation on the arrow to draw attention */
+@keyframes r2-pulse { 0%,100%{opacity:1;transform:translateX(0)} 50%{opacity:.6;transform:translateX(-3px)} }
+.r2-cf-guide__arrow { animation: r2-pulse 1.5s ease-in-out infinite; }
+@media (prefers-reduced-motion:reduce) { .r2-cf-guide__arrow { animation:none; } }

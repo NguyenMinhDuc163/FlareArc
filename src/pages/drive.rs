@@ -473,15 +473,42 @@ pub fn DrivePage() -> impl IntoView {
       <div class="drive-shell">
         <nav class="drive-nav" aria-label=t("drive.title")>{[("all","folder","drive.all"),("recent","clock","drive.recent"),("starred","star","drive.starred"),("trash","trash","drive.trash"),("transfers","activity","drive.transfers"),("api","key","drive.api"),("storage","server","drive.storage")].into_iter().map(|(id,icon,key)|view!{<button data-tour=match id {"all"=>"drive.tab.all","transfers"=>"drive.tab.transfers","api"=>"drive.tab.api","storage"=>"drive.tab.storage",_=>""} class="drive-nav__item" data-active=move||(tab.get()==id).to_string() on:click=move |_|tab.set(id.into())><Icon name=icon/><span>{t(key)}</span></button>}).collect_view()}</nav>
         <Show when=move || !transfers_allowed>
-            <div class="inline-note">
-                <Icon name="lock" small=true/>
-                <div>
-                    <b>{t("drive.grant_notice_title")}</b>
-                    <p>{t("drive.grant_notice_body")}</p>
+            <div class="r2-grant-notice">
+                <div class="r2-grant-notice__header">
+                    <Icon name="lock" small=true/>
+                    <div>
+                        <b>{t("drive.grant_notice_title")}</b>
+                        <p>{t("drive.grant_notice_body")}</p>
+                    </div>
+                    <a class="btn btn--secondary btn--sm" href="/auth/login?access=r2" rel="external">
+                        {t("drive.reconnect")}
+                    </a>
                 </div>
-                <a class="btn btn--secondary btn--sm" href="/auth/login?access=r2" rel="external">
-                    {t("drive.reconnect")}
-                </a>
+                // Visual guide — mirrors the Cloudflare consent screen
+                <div class="r2-cf-guide" aria-hidden="true">
+                    <div class="r2-cf-guide__section">"ADDITIONAL ACCESS"</div>
+                    <div class="r2-cf-guide__scopes">
+                        <div class="r2-cf-guide__scopes-head">
+                            <span class="r2-cf-guide__shield">"🛡"</span>
+                            <b>"Sensitive scopes"</b>
+                            <span class="r2-cf-guide__badge">"1 permission"</span>
+                        </div>
+                        <div class="r2-cf-guide__row">
+                            <div>
+                                <div class="r2-cf-guide__label">"Account API Tokens Write"</div>
+                                <div class="r2-cf-guide__sub">"Grants write access to account API Tokens"</div>
+                            </div>
+                            <div class="r2-cf-guide__toggle-wrap">
+                                <span class="r2-cf-guide__arrow">{t("drive.grant_toggle_hint")}</span>
+                                <div class="r2-cf-guide__toggle">
+                                    <div class="r2-cf-guide__toggle-track">
+                                        <div class="r2-cf-guide__toggle-knob"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </Show>
         <section class="drive-workspace">
