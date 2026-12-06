@@ -264,4 +264,13 @@ pub const ENTRIES: Entries = &[
         "srv.setup.cors_readback",
         r###"The CORS change was submitted but could not be confirmed. Refresh this bucket before retrying."###,
     ),
+
+    // F04: Per-requirement brief descriptions shown in Details before user clicks Manual setup
+    ("setup.workers_hint", r###"Needed for public Worker endpoints. Workers.dev subdomain is optional; editing and exporting work without it."###),
+    ("setup.r2_hint", r###"Needed for R2 storage, buckets and direct file transfers from this browser."###),
+    ("setup.grant_hint", r###"Needed for browser-to-R2 transfers and scoped S3 credentials. Other R2 management works without it."###),
+    ("setup.access_hint", r###"Needed for Access apps, login policies and Zero Trust features. Pages, D1 and standard Workers do not require it."###),
+    ("setup.domains_hint", r###"Needed for DNS editing, URL redirects, custom hostnames and email. Pages, D1 and account-level Workers are independent."###),
+    ("setup.ssh_hint", r###"Needed for the integrated SSH terminal. Configured by the FlareArc server administrator, not Cloudflare consent."###),
+    ("setup.mcp_hint", r###"Needed for the MCP server on this FlareArc instance. Configured by the server administrator."###),
 ];
