@@ -152,7 +152,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
         <div class="app">
             <aside class="rail" data-open=move || menu.get().to_string() aria-label=t("app.primary_nav")>
                 <div class="rail__header">
-                    <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
+                    <a href="/" class="brand brand--link" aria-label="FlareArc — Trang tổng quan"><Mark/><span>"Flare"<b>"Arc"</b></span></a>
                     <span class="rail__version">{crate::version::label()}</span>
                 </div>
                 <div class="acct">
@@ -193,7 +193,7 @@ fn Dashboard(info: SessionInfo) -> impl IntoView {
             <div class="main">
                 <div class="topbar">
                     <button class="btn btn--icon" aria-label=t("app.open_menu") aria-expanded=move || menu.get().to_string() on:click=move |_| menu.update(|m| *m = !*m)><Icon name="menu"/></button>
-                    <div class="brand"><Mark/><span>"Flare"<b>"Arc"</b></span></div>
+                    <a href="/" class="brand brand--link" aria-label="FlareArc — Trang tổng quan"><Mark/><span>"Flare"<b>"Arc"</b></span></a>
                     <crate::onboarding::HelpLauncher/>
                 </div>
                 <main id="main" class="page" tabindex="-1">
