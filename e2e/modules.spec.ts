@@ -68,7 +68,7 @@ test('FORM | Publish: form origin và preview hiện diện, chưa deploy', asyn
   await openModule(page, '/publish');
   await expect(page.locator('#main input').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Run checks', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Deploy', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set up connection', exact: true })).toBeVisible();
 });
 
 for (const tab of ['OVERVIEW', 'ROUTING', 'SENDING', 'ACTIVITY', 'INTEGRATIONS', 'SETTINGS']) {
@@ -122,7 +122,8 @@ for (const tab of ['All files', 'Recent', 'Starred', 'Trash', 'Transfers', 'API 
 test('UI | Settings: theme đổi và giữ sau reload', async ({ page }) => {
   await openModule(page, '/settings');
   const initial = await page.evaluate(() => document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
-  await page.locator('.rail__foot-row button[aria-label]').first().click();
+  // Theme toggle moved to Settings page Appearance panel (no longer in sidebar)
+  await page.locator('[aria-labelledby="st-appearance"] button.btn--secondary').first().click();
   const next = initial === 'dark' ? 'light' : 'dark';
   await expect(page.locator('html')).toHaveAttribute('data-theme', next);
   await page.reload();

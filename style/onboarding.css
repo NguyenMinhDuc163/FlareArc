@@ -267,3 +267,23 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
   .fa-guide-pointer { width: 30px; height: 30px; }
   .fa-guide-pointer svg { width: 16px; height: 16px; }
 }
+
+/* ── Hand pointer rotation fix ─────────────────────────────────────────────
+   The hand SVG naturally points UP (↑). Rotate so it always points TOWARD
+   the target regardless of which side the pointer is placed on.
+   Arrow types (input/textarea/tag/select) use different SVG paths per
+   direction already — no rotation needed for them.
+   ─────────────────────────────────────────────────────────────────────────── */
+/* dir=below → pointer below target → hand points UP ↑ — natural, no rotation */
+/* dir=left  → pointer left of target → hand points RIGHT → */
+.fa-guide-pointer[data-dir=left]:not([data-kind=input]):not([data-kind=textarea]):not([data-kind=tag]):not([data-kind=select]) svg {
+  transform: rotate(90deg);
+}
+/* dir=right → pointer right of target → hand points LEFT ← */
+.fa-guide-pointer[data-dir=right]:not([data-kind=input]):not([data-kind=textarea]):not([data-kind=tag]):not([data-kind=select]) svg {
+  transform: rotate(-90deg);
+}
+/* dir=above → pointer above target → hand points DOWN ↓ */
+.fa-guide-pointer[data-dir=above]:not([data-kind=input]):not([data-kind=textarea]):not([data-kind=tag]):not([data-kind=select]) svg {
+  transform: rotate(180deg);
+}
