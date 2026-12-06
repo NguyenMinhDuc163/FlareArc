@@ -9,6 +9,7 @@ export function show(step, notify) {
   let stopped = false, target = null, surface = null, halo = null, spotlight = null;
   let mutation = null, size = null, frame = 0, deadline = 0, timer = 0, transitioning = false;
   let composing = false, touched = false, triggered = false, usedFallback = false, announced = '', suspended = false;
+  let pointer = null;
   const abort = new AbortController(), priorFocus = document.activeElement;
   const mode = step.advance?.kind || 'next';
   const report = action => { if (!stopped) notify(action); };
@@ -27,12 +28,14 @@ export function show(step, notify) {
   function stop() {
     if (stopped) return; stopped = true;
     clearTimeout(timer); cancelAnimationFrame(frame); abort.abort(); mutation?.disconnect(); size?.disconnect();
+    removePointer();
     halo?.classList.remove('fa-guide-target'); surface?.remove();
     const old = spotlight; spotlight = null; old?.destroy();
     if (priorFocus?.isConnected && document.activeElement === document.body && !priorFocus.matches('input,textarea,select') && !sensitive(priorFocus)) priorFocus.focus?.({preventScroll:true});
   }
   function close() { report('close'); stop(); }
   function destroyVisual() {
+    removePointer();
     halo?.classList.remove('fa-guide-target'); halo = null;
     surface?.remove(); surface = null; size?.disconnect();
     const old = spotlight; spotlight = null;
@@ -188,11 +191,11 @@ export function show(step, notify) {
     size ||= new ResizeObserver(schedule); size.observe(node); size.observe(surface);
     const rect=node.getBoundingClientRect(), vp=window.visualViewport;
     if (!inputFocus && (rect.bottom < 0 || rect.top > (vp?.height || innerHeight))) node.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-    emitOnce('shown'); place();
+    makePointer(node); emitOnce('shown'); place();
   }
 
   function place() {
-    if (!surface || !visible(target)) return;
+    if (!surface || !visible(target)) { if (pointer) pointer.style.opacity = '0'; return; }
     const vp=window.visualViewport, left=(vp?.offsetLeft||0)+10, top=(vp?.offsetTop||0)+10, right=left+(vp?.width||innerWidth)-20, bottom=top+(vp?.height||innerHeight)-20;
     surface.hidden=false;
     const r=target.getBoundingClientRect(); surface.style.maxWidth=`${Math.min(332,right-left)}px`; surface.style.maxHeight=`${bottom-top}px`;
@@ -211,6 +214,97 @@ export function show(step, notify) {
     spotlight?.refresh();
     // Live-update the Next button disabled state without rebuilding the coachmark
     updateNextState();
+    placePointer();
+  }
+
+
+  // ── Guidance Pointer ─────────────────────────────────────────────────────
+  // Adaptive animated cue that points toward the action target.
+  // Uses pure CSS animation; no JS loops. pointer-events:none throughout.
+  // dir = placement SIDE ('left'|'right'|'above'|'below'). Arrow points TOWARD target.
+  const PTR_SZ = 36, PTR_GAP = 10, PTR_ROOM = 48;
+
+  function ptrKind(node) {
+    if (!node || mode === 'outcome' || usedFallback || sensitive(node)) return null;
+    if (node.matches('input[type=file]') || node.querySelector('input[type=file]')) return 'file';
+    if (node.matches('input[type=checkbox],input[type=radio]') || node.querySelector('input[type=checkbox],input[type=radio]')) return 'check';
+    if (node.matches('.tag-input') || node.querySelector('.tag-input__field,.tag-input')) return 'tag';
+    if (node.matches('textarea') || node.querySelector('textarea')) return 'textarea';
+    if (node.matches('input:not([type=checkbox]):not([type=radio]):not([type=file])') || node.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=file])')) return 'input';
+    if (node.matches('select') || node.querySelector('select') || ['combobox','listbox'].includes(node.getAttribute('role')||'')) return 'select';
+    if (node.matches('[role=tab]') || (node.matches('button') && !!node.closest('[role=tablist],.tabs'))) return 'tab';
+    return 'button';
+  }
+
+  function ptrDir(r) {
+    const c = surface ? surface.getBoundingClientRect() : null;
+    const vp = window.visualViewport||{}, L=vp.offsetLeft||0, T=vp.offsetTop||0, W=vp.width||innerWidth, H=vp.height||innerHeight;
+    const sp = { right:L+W-r.right, left:r.left-L, below:T+H-r.bottom, above:r.top-T };
+    const dirs = ['left','right','above','below'].filter(d => sp[d] >= PTR_ROOM);
+    if (!dirs.length) return 'left';
+    if (!c) return dirs.sort((a,b) => sp[b]-sp[a])[0];
+    function overlaps(d) {
+      let px,py;
+      if(d==='right')  { px=r.right+PTR_GAP;             py=r.top+(r.height-PTR_SZ)/2; }
+      else if(d==='left')  { px=r.left-PTR_GAP-PTR_SZ;   py=r.top+(r.height-PTR_SZ)/2; }
+      else if(d==='below') { px=r.left+(r.width-PTR_SZ)/2; py=r.bottom+PTR_GAP; }
+      else                 { px=r.left+(r.width-PTR_SZ)/2; py=r.top-PTR_GAP-PTR_SZ; }
+      return px<c.right+4 && px+PTR_SZ>c.left-4 && py<c.bottom+4 && py+PTR_SZ>c.top-4;
+    }
+    const clear = dirs.filter(d => !overlaps(d));
+    return (clear.length ? clear : dirs).sort((a,b) => sp[b]-sp[a])[0];
+  }
+
+  function ptrSVG(kind, dir) {
+    const A = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    const hand = '<path d="M6 9V5a2 2 0 0 1 4 0v4"/><path d="M10 9V7a2 2 0 0 1 4 0v2"/><path d="M14 9a2 2 0 0 1 4 0v4a7 7 0 0 1-14 0v-2a2 2 0 0 1 4 0"/>';
+    const arrows = {
+      right: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+      left:  '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+      below: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
+      above: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+    };
+    const useArrow = kind==='input'||kind==='textarea'||kind==='tag'||kind==='select';
+    return `<svg ${A}>${useArrow ? (arrows[dir]||arrows.left) : hand}</svg>`;
+  }
+
+  function makePointer(node) {
+    removePointer();
+    const kind = ptrKind(node);
+    if (!kind) return;
+    pointer = document.createElement('div');
+    pointer.className = 'fa-guide-pointer';
+    pointer.setAttribute('aria-hidden', 'true');
+    pointer.dataset.kind = kind;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) pointer.dataset.static = '';
+    pointer.innerHTML = ptrSVG(kind, 'left');
+    document.body.appendChild(pointer);
+  }
+
+  function removePointer() { pointer?.remove(); pointer = null; }
+
+  function placePointer() {
+    if (!pointer || !target || !visible(target)) { if (pointer) pointer.style.opacity = '0'; return; }
+    if (surface?.hidden) { pointer.style.opacity = '0'; return; }
+    const kind = pointer.dataset.kind;
+    const focused = document.activeElement;
+    if ((kind==='input'||kind==='textarea'||kind==='tag') && focused && target.contains(focused) && focused.matches('input,textarea')) {
+      pointer.style.opacity = '0'; return;
+    }
+    const r = target.getBoundingClientRect();
+    const dir = ptrDir(r);
+    if (pointer.dataset.dir !== dir) { pointer.innerHTML = ptrSVG(kind, dir); pointer.dataset.dir = dir; }
+    let x, y;
+    if (dir==='right')       { x=r.right+PTR_GAP;              y=r.top+(r.height-PTR_SZ)/2; }
+    else if (dir==='left')   { x=r.left-PTR_GAP-PTR_SZ;        y=r.top+(r.height-PTR_SZ)/2; }
+    else if (dir==='below')  { x=r.left+(r.width-PTR_SZ)/2;    y=r.bottom+PTR_GAP; }
+    else                     { x=r.left+(r.width-PTR_SZ)/2;    y=r.top-PTR_GAP-PTR_SZ; }
+    const vp=window.visualViewport||{},L=vp.offsetLeft||0,T=vp.offsetTop||0,R=L+(vp.width||innerWidth),B=T+(vp.height||innerHeight);
+    x=Math.max(L+4,Math.min(x,R-PTR_SZ-4));
+    y=Math.max(T+4,Math.min(y,B-PTR_SZ-4));
+    pointer.style.left=`${Math.round(x)}px`;
+    pointer.style.top=`${Math.round(y)}px`;
+    pointer.style.opacity='';
   }
 
   function schedule() { if (!stopped && !frame) frame=requestAnimationFrame(()=>{frame=0;resolve();}); }
@@ -261,5 +355,7 @@ export function show(step, notify) {
   window.visualViewport?.addEventListener('resize',schedule,{signal:abort.signal,passive:true});window.visualViewport?.addEventListener('scroll',schedule,{signal:abort.signal,passive:true});
   mutation=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('.monaco-editor,.xterm,[data-fa-guide]')))schedule();});
   mutation.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','data-tour','aria-selected','aria-pressed','data-guide-selected','data-guide-blocker']});
+  document.addEventListener('focusin',  () => { if (pointer) placePointer(); }, {signal:abort.signal,passive:true});
+  document.addEventListener('focusout', () => { if (pointer) placePointer(); }, {signal:abort.signal,passive:true});
   resolve(); return {stop};
 }
