@@ -347,7 +347,7 @@ pub fn PoliciesPage() -> impl IntoView {
 
     view! {
         <Title text=move || format!("{} | FlareArc", ts("access.policies.title"))/>
-        <PageHead title=t("access.policies.title") sub=t("access.policies.sub")>
+        <PageHead title=t("access.policies.title") sub=t("access.policies.sub") tooltip="tip.policies">
             <button class="btn btn--secondary" on:click=move |_| policies.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
             <button data-tour="policies.create" class="btn btn--primary" on:click=move |_| { editing.set(None); err.set(String::new()); open.set(true); }><Icon name="plus" small=true/>{t("access.policy.new")}</button>
         </PageHead>

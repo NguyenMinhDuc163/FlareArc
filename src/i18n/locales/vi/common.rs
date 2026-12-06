@@ -104,4 +104,20 @@ pub const ENTRIES: Entries = &[
 
     ("common.tags_aria", r###"Giá trị đã thêm"###),
     ("common.remove_tag", r###"Xóa {value}"###),
+
+    // ── Page tooltip descriptions (hover info icon next to page h1) ────────────
+    ("tip.tunnels", r###"Kết nối máy chủ nội bộ với internet qua Cloudflare. Không cần mở port hay IP tĩnh."###),
+    ("tip.pages", r###"Deploy website từ GitHub lên Cloudflare Pages, build tự động mỗi khi push code."###),
+    ("tip.workers", r###"Viết API và hàm serverless chạy trực tiếp trên mạng lưới Cloudflare toàn cầu."###),
+    ("tip.publish", r###"Đưa một dịch vụ nội bộ lên internet qua Tunnel với tên miền riêng và bảo vệ đăng nhập."###),
+    ("tip.ssh", r###"Terminal SSH ngay trên trình duyệt, không cần cài thêm phần mềm."###),
+    ("tip.remote_access", r###"Truy cập màn hình từ xa qua RDP, SSH hoặc VNC — qua trình duyệt hoặc client."###),
+    ("tip.mcp", r###"Cho phép AI agent như Claude và Cursor đọc và quản lý hạ tầng Cloudflare của bạn."###),
+    ("tip.drive", r###"Quản lý file trên Cloudflare R2 — tương thích S3, không tốn phí băng thông egress."###),
+    ("tip.databases", r###"Cơ sở dữ liệu SQL trên Cloudflare D1. Dùng với Workers hoặc quản lý dữ liệu trực tiếp."###),
+    ("tip.applications", r###"Bảo vệ website bằng lớp xác thực — chỉ người được phép mới truy cập được."###),
+    ("tip.policies", r###"Quy tắc xác thực tái sử dụng cho nhiều ứng dụng Access."###),
+    ("tip.dns", r###"Quản lý bản ghi DNS cho các domain Cloudflare trong tài khoản này."###),
+    ("tip.mail", r###"Định tuyến email đến hộp thư và cấu hình gửi mail từ ứng dụng."###),
+    ("tip.rules", r###"Chuyển hướng URL cũ sang mới với mã trạng thái và điều kiện linh hoạt."###),
 ];

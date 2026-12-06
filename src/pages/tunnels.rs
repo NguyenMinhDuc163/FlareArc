@@ -47,7 +47,7 @@ pub fn TunnelsPage() -> impl IntoView {
 
     view! {
         <Title text=move || format!("{} | FlareArc", ts("tunnels.title"))/>
-        <PageHead title=t("tunnels.title") sub=t("tunnels.sub")>
+        <PageHead title=t("tunnels.title") sub=t("tunnels.sub") tooltip="tip.tunnels">
             <button class="btn btn--secondary" on:click=move |_| tunnels.refetch()><Icon name="refresh" small=true/>{t("common.refresh")}</button>
             <button data-tour="tunnels.create" class="btn btn--primary" on:click=move |_| new_open.set(true)><Icon name="plus" small=true/>{t("tunnels.new")}</button>
         </PageHead>

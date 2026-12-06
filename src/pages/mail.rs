@@ -328,7 +328,7 @@ pub fn MailPage() -> impl IntoView {
     };
     view! {
         <Title text=ts("mail.title")/>
-        <PageHead title=t("mail.head") sub=t("mail.sub")>
+        <PageHead title=t("mail.head") sub=t("mail.sub") tooltip="tip.mail">
             <button class="btn btn--secondary" on:click=move |_|{state.refetch();dests.refetch();rules.refetch();}>{t("mail.refresh")}</button>
         </PageHead>
         <div data-tour="mail.zone-bar" class="mail-toolbar">

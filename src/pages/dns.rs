@@ -434,7 +434,7 @@ pub fn DnsPage() -> impl IntoView {
 
     view! {
         <Title text="DNS | FlareArc"/>
-        <PageHead title=t("dns.title") sub=t("dns.sub")>
+        <PageHead title=t("dns.title") sub=t("dns.sub") tooltip="tip.dns">
             <ZonePicker zone zones/>
             <button class="btn btn--secondary" disabled=move || zone.get().is_empty() aria-label=t("dns.import_btn") title=t("dns.import_btn") on:click=move |_| { import_records.set(vec![]); import_summary.set(String::new()); import_err.set(String::new()); import_open.set(true); }><Icon name="upload" small=true/>{t("dns.import_btn")}</button>
             <button class="btn btn--secondary" disabled=move || zone.get().is_empty() || export_busy.get() aria-label=t("dns.export_aria") on:click=do_export class:is-busy=move || export_busy.get()><Icon name="download" small=true/>{t("dns.export")}</button>

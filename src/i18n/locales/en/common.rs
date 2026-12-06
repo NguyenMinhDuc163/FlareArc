@@ -104,4 +104,20 @@ pub const ENTRIES: Entries = &[
 
     ("common.tags_aria", r###"Added values"###),
     ("common.remove_tag", r###"Remove {value}"###),
+
+    // ── Page tooltip descriptions (hover info icon next to page h1) ────────────
+    ("tip.tunnels", r###"Connect internal servers to the internet via Cloudflare. No port forwarding or static IP needed."###),
+    ("tip.pages", r###"Deploy websites from GitHub to Cloudflare Pages with automatic builds on every push."###),
+    ("tip.workers", r###"Write serverless functions and APIs that run on Cloudflare's global network — fast, no servers to manage."###),
+    ("tip.publish", r###"Quickly expose a local service to the internet with a custom domain and optional login protection."###),
+    ("tip.ssh", r###"Open an SSH terminal directly in your browser. No SSH client required."###),
+    ("tip.remote_access", r###"Access remote desktops via RDP, SSH, or VNC through the browser or a native client."###),
+    ("tip.mcp", r###"Let AI agents like Claude and Cursor read and manage your Cloudflare infrastructure."###),
+    ("tip.drive", r###"Manage files in Cloudflare R2 object storage — S3-compatible with no egress fees."###),
+    ("tip.databases", r###"SQL databases on Cloudflare D1. Use with Workers bindings or manage data directly."###),
+    ("tip.applications", r###"Protect a website or service with an authentication layer. Only allowed users can access it."###),
+    ("tip.policies", r###"Define reusable access rules for who can enter. Attach to any Access application."###),
+    ("tip.dns", r###"Manage DNS records for Cloudflare-managed domains in this account."###),
+    ("tip.mail", r###"Set up email routing to your inbox and configure transactional sending from your apps."###),
+    ("tip.rules", r###"Redirect old URLs to new ones with custom status codes and flexible match conditions."###),
 ];

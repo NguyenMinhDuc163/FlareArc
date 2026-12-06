@@ -258,7 +258,7 @@ pub fn QuickDeployPage() -> impl IntoView {
     };
     view! {
         <Title text=move || format!("{} | FlareArc", ts("deploy.title"))/>
-        <PageHead title=t("deploy.title") sub=t("deploy.sub")/>
+        <PageHead title=t("deploy.title") sub=t("deploy.sub") tooltip="tip.publish"/>
         <div class="term-shell" style="grid-template-columns:minmax(0,1fr) 380px">
             <form class="panel panel__body stack" style="gap:var(--s-5)" on:submit=deploy>
                 <div class="form-grid">

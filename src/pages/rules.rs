@@ -332,7 +332,7 @@ pub fn RulesPage() -> impl IntoView {
 
     view! {
         <Title text=move || format!("{} | FlareArc", ts("rules.title"))/>
-        <PageHead title=t("rules.title") sub=t("rules.sub")>
+        <PageHead title=t("rules.title") sub=t("rules.sub") tooltip="tip.rules">
             <ZonePicker zone zones/>
             <button data-tour="rules.create" class="btn btn--primary" disabled=move || zone.get().is_empty() on:click=move |_| { status.set(String::new()); sample.set(String::new()); dns_note.set(String::new()); draft.set(blank()); open.set(true); }><Icon name="plus" small=true/>{t("rules.new")}</button>
         </PageHead>
