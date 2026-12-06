@@ -121,6 +121,11 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
 .fa-guide-coachmark h3 { margin:0 0 7px; font-size:15px; font-weight:600; line-height:1.4; letter-spacing:-.012em; }
 .fa-guide-coachmark p { margin:0; font-size:13px; line-height:1.65; color:var(--muted); text-wrap:pretty; }
 .fa-guide-coachmark__actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
+/* Unified footer: Skip pushes Next right; Next is primary action */
+.fa-guide-coachmark__actions .fa-guide-skip { margin-right:auto; }
+.fa-guide-coachmark__actions .fa-guide-next { flex-shrink:0; }
+.fa-guide-coachmark__actions .fa-guide-next:disabled,.fa-guide-coachmark__actions .fa-guide-next[aria-disabled='true'] { opacity:.45; cursor:not-allowed; pointer-events:none; }
+@media(max-width:480px){ .fa-guide-coachmark__actions { flex-wrap:wrap; } .fa-guide-coachmark__actions .fa-guide-skip { margin-right:0; } .fa-guide-coachmark__actions .fa-guide-next,.fa-guide-coachmark__actions .fa-guide-skip { flex:1 1 auto; justify-content:center; min-height:44px; } }
 .fa-guide-coachmark__status { display:block; margin-top:10px; font-size:11px; line-height:1.5; color:var(--muted); }
 .fa-guide-coachmark button:focus-visible,.fa-guide-picker summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .fa-guide-picker { position:relative; }
@@ -136,7 +141,7 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
 .fa-setup-details summary { cursor:pointer; color:var(--muted); }
 .fa-setup-details p { margin-top:8px; line-height:1.6; }
 @keyframes fa-guide-enter { from {opacity:0;transform:translateY(4px)} to {opacity:1;transform:translateY(0)} }
-@media(max-width:700px) { .fa-guide-coachmark { width:300px; padding:14px; } .fa-guide-picker__menu { position:fixed; inset-inline:16px; top:auto; bottom:max(16px,env(safe-area-inset-bottom)); width:auto; max-height:55dvh; } .fa-guide-coachmark__actions .btn,.fa-guide-picker__menu .btn { min-height:44px; } }
+@media(max-width:700px) { .fa-guide-coachmark { width:min(300px,calc(100vw - 24px)); padding:14px; } .fa-guide-picker__menu { position:fixed; inset-inline:16px; top:auto; bottom:max(16px,env(safe-area-inset-bottom)); width:auto; max-height:55dvh; } .fa-guide-coachmark__actions .btn,.fa-guide-picker__menu .btn { min-height:44px; } }
 @media(pointer:coarse) { .fa-guide-coachmark__close { width:44px;height:44px; } .fa-guide-coachmark__actions .btn { min-height:44px; } }
 @media(prefers-reduced-motion:reduce) { .fa-guide-coachmark { animation:none; } }
 

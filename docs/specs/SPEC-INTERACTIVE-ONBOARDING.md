@@ -15,6 +15,9 @@ Triển khai liên tục, chuẩn bị dependency cần thiết một lần trư
 
 **Owner validation restriction:** Agent tuyệt đối không build/compile: không `cargo build`, `cargo check`, `cargo clippy`, `cargo test`, `cargo leptos build/watch`, npm asset build/bundle, Docker build, CI trigger hay lệnh tương đương. Không dev server, browser/UI/screenshot/integration/E2E, không chạy script của Taste Skill nếu khởi động browser. Unit test tùy chọn, chỉ viết cho pure logic đáng giá, không chạy trong quá trình triển khai; nếu cần compile thì owner chạy. Một lượt rà soát tĩnh và format cuối cùng được phép. Kiểm tra syntax, imports, ownership/lifetime, signal tracking, SSR/hydrate feature gates, bridge, catalog, lockfile và packaging bằng source. Không claim build/test/visual verification đã pass. Không mock data, placeholder logic, fake success.
 
+
+> **Implementation update** (work/onboarding-fixes): Navigation engine updated. Unified footer layout: Skip (ghost, `margin-right:auto`) + Next (primary, always present). Next disabled state driven by step mode: `open` mode disables until target visible/triggered; `commit` mode disables until form valid; `select` mode disables until selection made; `outcome` mode always disabled (evidence-driven auto-advance). Guide picker close no longer depends on `event.defaultPrevented`. Done label added for final step. Live `updateNextState()` runs on every `place()` call without coachmark rebuild.
+
 ## 1. Findings từ source đã merge — lý do cần corrective update
 
 | Source ở baseline | Finding | Required change |

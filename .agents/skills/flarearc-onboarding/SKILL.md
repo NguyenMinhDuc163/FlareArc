@@ -40,3 +40,23 @@ Separate `StepDef.presentation` from `Advance`. Open/select steps observe the re
 Use Driver for suitable toolbar/navigation spotlights and the existing anchored renderer for fields, dialog/drawer controls and safe editor/terminal toolbars. Never classify inputs, evidence, mobile or any open dialog as automatically inline. One visual coachmark only; fallback panel appears only when resolution/assets fail. Keep input focus, draft guards, viewport/keyboard space, reduced motion, Escape ownership, and cleanup. Don't anchor secret/editor/terminal contents or select a resource automatically.
 
 Reuse `SETUP_GUIDES` as finite subtasks of the same engine. Only verified missing prerequisites offer setup; unknown/forbidden/role errors keep precise recovery. Return to the parent task without resetting forms. Native Cloudflare/OS/client steps stay short external handoffs with explicit readback. Recheck the complete 30-guide coverage table in `docs/ONBOARDING.md` when changing controls; a marker in a legacy source comment is not coverage. Follow the owner's current validation restrictions: no build/browser gates when prohibited, and never imply unrun UX checks passed.
+
+
+## Navigation contract (applies from work/onboarding-fixes)
+
+The guide coachmark uses a unified footer layout in `js/onboarding.js`:
+
+- **Skip** (`btn--ghost`, `margin-right:auto`) is always present in the footer — it is an explicit user choice to skip a step, never a workaround for missing implementation.
+- **Next** (`btn--primary`, `fa-guide-next`) is always present. Its disabled state reflects whether the current step's condition is met:
+  - `Advance::Next` / `Advance::External`: always enabled.
+  - `Advance::Commit`: disabled until `controlsValid(target)` is true; clicking when enabled reports `'ui'`.
+  - `Advance::Select`: disabled until `selectReady()` is true; clicking when enabled reports `'ui'`.
+  - `Advance::Open`: disabled until target is visible or `triggered`; clicking when enabled reports `'ui'`.
+  - `Advance::Outcome`: always disabled — the evidence-driven auto-advance in `move_next` handles progression.
+- **Back** (`btn--ghost`) appears from step 2 onward; it does not rollback mutations.
+- `updateNextState()` refreshes Next's disabled state on every `place()` call without rebuilding the coachmark.
+- The guide picker (`[data-guide-picker]`) closes when any `[data-guide-launch]` link is clicked, regardless of `event.defaultPrevented`. Same-route launch uses `event.preventDefault()` for the router; the picker still closes.
+- Final step: Next shows label `step.done` (key: `onboarding.done`) instead of `step.next`.
+
+Do not use Skip as a workaround for missing anchor, missing integration, or unfinished guide step. Never render the Next button conditionally based on step mode.
+

@@ -150,7 +150,7 @@ pub fn GuidanceRoot() -> impl IntoView {
                     }
                     bridge::show(
                         serde_json::json!({"run":run.id,"epoch":run.epoch,"generation":ctx.generation.get(),"step":s.id,"guide":g.id,"anchor":s.anchor,"fallback":s.fallback,"title":ts(s.title),"body":ts(s.body),"presentation":s.presentation,"advance":s.advance,"pending":ctx.pending.get(),"skipIf":s.skip_if,"guideSetup":ts("onboarding.guide_setup"),"openExternal":ts("setup.dashboard"),"externalHref":if matches!(s.advance,registry::Advance::External)&&g.id.starts_with("setup.")&&g.id!="setup.r2-grant" {Some("https://dash.cloudflare.com/")}else{None},"setup":s.requires.and_then(|id|readiness.and_then(|r|r.hint(id))),"contextAnchor":ctx.return_to.get().and_then(|parent|registry::guide(parent.guide).and_then(|g|g.steps.get(parent.step)).map(|s|s.anchor)),
-                    "next":ts("onboarding.next"),"back":ts("onboarding.back"),"close":ts("onboarding.close"),"skip":ts("onboarding.skip"),"useSelection":ts("onboarding.use_selection"),"waiting":ts("onboarding.wait_result"),"actHere":ts("onboarding.act_here"),"openNeeded":ts("onboarding.open_needed"),"openHint":ts("onboarding.open_hint"),"index":run.step,"count":g.steps.len()}),
+                    "next":ts("onboarding.next"),"done":ts("onboarding.done"),"back":ts("onboarding.back"),"close":ts("onboarding.close"),"skip":ts("onboarding.skip"),"useSelection":ts("onboarding.use_selection"),"waiting":ts("onboarding.wait_result"),"actHere":ts("onboarding.act_here"),"openNeeded":ts("onboarding.open_needed"),"openHint":ts("onboarding.open_hint"),"index":run.step,"count":g.steps.len()}),
                     );
                 }
             }
