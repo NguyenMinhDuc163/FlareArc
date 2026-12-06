@@ -135,7 +135,87 @@ body:has(.fa-onboarding-inline) .page {padding-bottom:360px}
 .fa-guide-picker__menu .btn { width:100%; justify-content:flex-start; text-align:left; align-items:center; min-height:40px; border:0; background:transparent; font-size:13px; font-weight:500; white-space:normal; padding-left:var(--s-3); }
 .fa-guide-picker__menu .btn:hover { background:var(--surface-2,var(--bg)); }
 .fa-onboarding-invite .fa-guide-picker__menu { inset-inline-start:0; inset-inline-end:auto; }
-.fa-onboarding-resume { padding:5px; width:auto; max-width:calc(100vw - 32px); border-radius:var(--r-lg); bottom:12px; right:12px; gap:4px; box-shadow:0 4px 18px #0002; }
+/* Resume button: shows full for 5s then collapses to icon-only.
+   Hover to re-expand. Click icon = resume guide. X = dismiss. */
+.fa-onboarding-resume {
+  position: fixed;
+  bottom: 16px; right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  max-width: 260px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: 0 4px 20px color-mix(in srgb, #000 25%, transparent);
+  z-index: 20;
+  /* Collapse to 44px after 5s */
+  animation: resume-collapse 0.35s ease-out 5s forwards;
+  transition: max-width 0.3s ease, gap 0.3s ease, border-radius 0.3s ease;
+}
+
+@keyframes resume-collapse {
+  to {
+    max-width: 44px;
+    gap: 0;
+    border-radius: 50%;
+  }
+}
+
+/* Expand on hover — override animation end state */
+.fa-onboarding-resume:hover,
+.fa-onboarding-resume:focus-within {
+  max-width: 260px !important;
+  gap: 4px !important;
+  border-radius: var(--r-lg) !important;
+}
+
+/* Resume button: icon + label row */
+.fa-resume-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 7px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+  transition: background 150ms;
+  flex-shrink: 0;
+}
+.fa-resume-btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.fa-resume-btn .icon { flex: none; color: var(--accent-text); }
+.fa-resume-label {
+  overflow: hidden;
+  text-overflow: clip;
+  max-width: 180px;
+  white-space: nowrap;
+}
+
+/* Close button: hides automatically when container shrinks */
+.fa-resume-close {
+  flex-shrink: 0;
+  min-width: 32px;
+}
+
+/* Safe-area support */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .fa-onboarding-resume {
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Mobile: larger tap targets */
+@media (pointer: coarse) {
+  .fa-resume-btn { padding: 8px 10px 8px 8px; }
+  .fa-resume-close { min-width: 36px; }
+}
 .fa-guide-fallback { max-width:300px; padding:14px; }
 .fa-setup-details { font-size:12px; margin-top:8px; }
 .fa-setup-details summary { cursor:pointer; color:var(--muted); }
