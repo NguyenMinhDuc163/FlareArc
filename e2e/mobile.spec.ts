@@ -73,8 +73,6 @@ test('MOB-N02 | Nav items have adequate tap targets (≥ 44px)', async ({ page }
   expect(smallTargets).toBe(0);
 });
 
-});
-
 // ── Page-by-page overflow checks ─────────────────────────────────────────────
 
 for (const [name, route] of [
