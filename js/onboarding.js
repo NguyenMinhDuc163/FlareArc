@@ -62,27 +62,26 @@ export function show(step, notify) {
   function selectReady() { return !!target && (target.matches('select') ? controlsValid(target) : target.querySelector('select') ? controlsValid(target) : !!target.querySelector('[aria-pressed="true"],[aria-selected="true"],[data-guide-selected="true"]')) && (!step.advance.target || visible(find(step.advance.target))); }
 
   // ── Live Next button state ──────────────────────────────────────────────────
-  // Computes whether the Next button should be disabled right now.
+  // Open / Select modes: Next is ALWAYS enabled — guide is a walkthrough, not a form gate.
+  // User can click Next to browse ahead even without performing the suggested action.
+  // Only Commit (form input required) and Outcome (waiting for API) remain gated.
   function nextShouldBeDisabled() {
-    if (mode === 'outcome') return true; // always disabled — evidence-driven auto-advance handles progression
-    if (mode === 'commit') return !target || !controlsValid(target);
-    if (mode === 'select') return !selectReady();
-    if (mode === 'open') {
-      const tgt = step.advance?.target && find(step.advance.target);
-      return !triggered && !(tgt && visible(tgt));
-    }
-    return false; // 'next', 'external': always enabled
+    if (mode === 'outcome') return true; // always disabled — API response drives progress
+    if (mode === 'commit') return !target || !controlsValid(target); // form must be valid
+    return false; // next, external, open, select → always enabled
   }
   function updateNextState() {
     if (!surface) return;
     const btn = surface.querySelector('.fa-guide-next');
-    if (!btn || mode === 'outcome' || mode === 'next' || mode === 'external') return;
+    // Only Commit mode has a live-updating disabled state.
+    // Outcome is always disabled (set in build). Open/Select are always enabled.
+    if (!btn || mode !== 'commit') return;
     const shouldDisable = nextShouldBeDisabled();
     if (btn.disabled !== shouldDisable) {
       btn.disabled = shouldDisable;
       btn.setAttribute('aria-disabled', String(shouldDisable));
     }
-    // Live-update action hint: show "Use the highlighted control" while disabled
+    // Hint text for Commit: "fill the field to continue"
     const statusEl = surface.querySelector('.fa-guide-coachmark__status');
     if (statusEl) {
       const show = shouldDisable && !!step.actHere;
@@ -144,15 +143,12 @@ export function show(step, notify) {
 
       const nextClick = () => {
         if (composing) return;
-        if (mode === 'next') { report('next'); return; }
-        if (mode === 'external') { report('next'); return; }
+        // Open and Select: Next always works — tour browsing doesn't require completing the action.
+        // The auto-advance event (user clicking the highlighted control) still fires normally.
+        if (['next', 'external', 'open', 'select'].includes(mode)) { report('next'); return; }
+        // Commit: only advance when form is valid (this IS a real form gate)
         if (mode === 'commit' && controlsValid(target)) { report('ui'); return; }
-        if (mode === 'select' && selectReady()) { report('ui'); return; }
-        if (mode === 'open') {
-          const tgt = step.advance?.target && find(step.advance.target);
-          if (triggered || (tgt && visible(tgt))) { report('ui'); return; }
-        }
-        // If disabled, do nothing (the disabled attribute handles UX)
+        // Outcome: button is disabled; this won't be reached
       };
 
       const nextBtn = button(nextLabel, nextClick, 'btn btn--primary btn--sm fa-guide-next');
@@ -164,13 +160,14 @@ export function show(step, notify) {
 
     surface.append(actions);
 
-    // Status hint: shown for action-driven modes when user needs to interact first
+    // Status hint: outcome mode shows waiting/actHere; commit shows hint when field empty.
+    // Open/Select modes no longer show hints since Next is always enabled.
     if (!fallback && !step.setup) {
       let hintText = '';
       if (mode === 'outcome') {
         hintText = step.pending ? step.waiting : step.actHere;
-      } else if (['open','commit','select'].includes(mode) && nextShouldBeDisabled()) {
-        hintText = step.actHere; // "Use the highlighted control."
+      } else if (mode === 'commit' && nextShouldBeDisabled()) {
+        hintText = step.actHere; // "Fill the field to continue"
       }
       if (hintText) {
         const status = make('span','fa-guide-coachmark__status',hintText);
