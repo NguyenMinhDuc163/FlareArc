@@ -46,7 +46,8 @@ test('MOB-N01 | Mobile menu opens and closes via hamburger button', async ({ pag
   // Close via scrim — wait for it to be clickable
   const scrim = page.locator('.scrim--rail');
   await expect(scrim).toBeVisible({ timeout: 3_000 });
-  await scrim.click();
+  // Click at right side (x>320) so we're outside the 320px-wide rail overlay
+  await scrim.click({ position: { x: 360, y: 400 } });
   await expect(rail).toHaveAttribute('data-open', 'false', { timeout: 3_000 });
 });
 
@@ -58,16 +59,20 @@ test('MOB-N02 | Nav items have adequate tap targets (≥ 44px)', async ({ page }
   await menuBtn.click();
   const railN02 = page.locator('.rail');
   await expect(railN02).toHaveAttribute('data-open', 'true', { timeout: 5_000 });
+  // Wait for rail CSS transition (~200ms) to complete — waitForFunction fires too early
+  await page.waitForTimeout(400);
   const navLinks = page.locator('.nav a');
   const count = await navLinks.count();
   let smallTargets = 0;
   for (let i = 0; i < Math.min(count, 8); i++) {
     const box = await navLinks.nth(i).boundingBox();
-    // Use Math.round() to handle sub-pixel rendering differences (e.g. 39.8px rounds to 40)
+    // Use Math.round() to handle sub-pixel rendering differences
     if (box && Math.round(box.height) < 40) smallTargets++;
   }
   test.info().annotations.push({ type: 'observed', description: `Nav links < 40px: ${smallTargets}/${count}` });
   expect(smallTargets).toBe(0);
+});
+
 });
 
 // ── Page-by-page overflow checks ─────────────────────────────────────────────

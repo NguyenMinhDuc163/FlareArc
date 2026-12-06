@@ -576,17 +576,17 @@ html:lang(vi) .page-head h1 { font-size: clamp(26px, 2.8vw, 36px); }
 html:lang(vi) .stat__value { line-height: 1.05; }
 
 /* Any language other than English: let controls grow instead of clipping longer labels. */
-html:not(:lang(en)) .btn:not(.btn--icon) { white-space: normal; height: auto; min-height: 40px; padding-top: 6px; padding-bottom: 6px; line-height: 1.25; text-align: center; }
-html:not(:lang(en)) .btn--sm:not(.btn--icon) { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
-html:not(:lang(en)) .btn--xl { min-height: 52px; }
-html:not(:lang(en)) .tabs button { height: auto; min-height: 32px; padding-top: 5px; padding-bottom: 5px; line-height: 1.25; }
-html:not(:lang(en)) .nav a { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; }
-html:not(:lang(en)) .kv { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr); }
-html:not(:lang(en)) .kv dt { overflow-wrap: anywhere; }
+html:lang(vi) .btn:not(.btn--icon) { white-space: normal; height: auto; min-height: 40px; padding-top: 6px; padding-bottom: 6px; line-height: 1.25; text-align: center; }
+html:lang(vi) .btn--sm:not(.btn--icon) { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+html:lang(vi) .btn--xl { min-height: 52px; }
+html:lang(vi) .tabs button { height: auto; min-height: 32px; padding-top: 5px; padding-bottom: 5px; line-height: 1.25; }
+html:lang(vi) .nav a { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; }
+html:lang(vi) .kv { grid-template-columns: minmax(150px, 38%) minmax(0, 1fr); }
+html:lang(vi) .kv dt { overflow-wrap: anywhere; }
 /* Table action buttons: always nowrap regardless of language.
    Vietnamese text in table cells can be long but buttons should stay single-line.
    The cell width adapts to the button, not the other way around. */
-html:not(:lang(en)) .cell-actions .btn { white-space: nowrap; height: auto; min-height: 40px; }
+html:lang(vi) .cell-actions .btn { white-space: nowrap; height: auto; min-height: 40px; }
 
 /* ============================================================
    Global mobile responsive fixes (≤640px / ≤480px)
@@ -648,7 +648,7 @@ html:not(:lang(en)) .cell-actions .btn { white-space: nowrap; height: auto; min-
   .toasts { bottom: max(var(--s-5), env(safe-area-inset-bottom)); }
 }
 
-html:not(:lang(en)) .badge { height: auto; min-height: 24px; padding-top: 2px; padding-bottom: 2px; line-height: 1.3; }
+html:lang(vi) .badge { height: auto; min-height: 24px; padding-top: 2px; padding-bottom: 2px; line-height: 1.3; }
 .btn { max-width: 100%; }
 .check-list .badge { white-space: normal; height: auto; min-height: 24px; padding-top: 2px; padding-bottom: 2px; line-height: 1.3; justify-self: start; }
 .panel__head h2, .drawer__head h2, .modal h2 { overflow-wrap: anywhere; }
