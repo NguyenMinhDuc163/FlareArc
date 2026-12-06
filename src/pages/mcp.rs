@@ -38,6 +38,11 @@ const CLIENTS: &[ClientGuide] = &[
         kind: "Desktop",
     },
     ClientGuide {
+        id: "kiro",
+        name: "Kiro",
+        kind: "Desktop",
+    },
+    ClientGuide {
         id: "claude-desktop",
         name: "Claude Desktop",
         kind: "Desktop",
@@ -56,6 +61,7 @@ fn setup(client: &str, endpoint: &str) -> (String, String) {
     "codex"=>(format!("codex mcp add flarearc --url {endpoint}\ncodex mcp login flarearc\ncodex mcp list"),format!("[mcp_servers.flarearc]\nurl = \"{endpoint}\"")),
     "cursor"=>(String::new(),format!("{{\n  \"mcpServers\": {{\n    \"flarearc\": {{ \"url\": \"{endpoint}\" }}\n  }}\n}}")),
     "vscode"=>(String::new(),format!("{{\n  \"servers\": {{\n    \"flarearc\": {{ \"type\": \"http\", \"url\": \"{endpoint}\" }}\n  }}\n}}")),
+    "kiro"=>(String::new(),format!("{{\n  \"mcpServers\": {{\n    \"flarearc\": {{\n      \"serverUrl\": \"{endpoint}\"\n    }}\n  }}\n}}")),
     "claude-desktop"=>(String::new(),format!("Settings → Connectors → Add custom connector\nName: FlareArc\nRemote MCP URL: {endpoint}\nThen choose Connect / Authorize in Claude.")),
     _=>(endpoint.to_string(),format!("{{ \"name\": \"flarearc\", \"url\": \"{endpoint}\", \"transport\": \"streamable-http\" }}")),
 }
