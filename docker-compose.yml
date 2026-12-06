@@ -1,6 +1,6 @@
 services:
   flarearc:
-    image: nguyenduc1603/flarearc:1.0.1
+    image: nguyenduc1603/flarearc:latest
     pull_policy: if_not_present
     container_name: flarearc
     restart: unless-stopped
