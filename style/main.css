@@ -223,7 +223,7 @@ button { cursor: pointer; }
 .check input::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--accent-ink); border-bottom: 2px solid var(--accent-ink); transform: rotate(-45deg) scale(0.7) translate(1px,-1px); opacity: 0; transition: opacity var(--m-in) var(--ease), transform 160ms var(--ease); }
 .check input:checked { background: var(--accent); border-color: var(--accent); }
 .check input:checked::after { opacity: 1; transform: rotate(-45deg) scale(1) translate(1px,-1px); }
-.switch { position: relative; width: 44px; height: 24px; flex: none; }
+.switch { position: relative; width: 44px; height: 24px; flex: none; border-radius: 100px; box-shadow: 0 0 0 1.5px var(--line-strong); }
 .switch input {
   appearance: none; position: absolute; inset: 0; margin: 0;
   border-radius: 100px;
@@ -551,7 +551,7 @@ html.m-enter:not(.m-enter-done) .hero .e-up { opacity: 0; transform: translateY(
 .langsw--block .langsw__opt { flex: 1 1 0; }
 .rail__foot { flex-wrap: wrap; }
 /* Settings nav link: override .btn centering to match other nav items */
-.rail__settings-btn { justify-content: flex-start; width: 100%; height: 40px; font-size: 15px; font-weight: 500; gap: var(--s-3); }
+.rail__settings-btn, .fa-onboarding-launcher { justify-content: flex-start; width: 100%; height: 40px; font-size: 15px; font-weight: 500; gap: var(--s-3); }
 .login__tools { display: flex; align-items: center; gap: var(--s-5); }
 @media (pointer: coarse) { .langsw__opt { height: 36px; } }
 @media (max-width: 380px) { .login__nav { padding-left: var(--s-4); padding-right: var(--s-4); } }
