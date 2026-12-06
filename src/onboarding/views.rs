@@ -303,27 +303,9 @@ pub fn GuidanceRoot() -> impl IntoView {
         {move||ctx.run.get().and_then(|run|registry::guide(run.guide).map(|g|(run,g))).map(move|(run,g)|{
             // Only show resume button when on the guide's own route — not globally.
             if run.paused{
-                let on_guide_route = registry::canonical(&pathname.get()) == run.route;
-                if !on_guide_route { return ().into_any(); }
-                return view!{
-                <aside class="fa-onboarding-resume">
-                    // Resume button: icon (always visible) + label (hidden when collapsed)
-                    <button type="button" class="fa-resume-btn"
-                        aria-label=t("onboarding.resume")
-                        on:click=move |_| ctx.start(g.id, false)
-                    >
-                        <Icon name="play" small=true/>
-                        <span class="fa-resume-label">{t("onboarding.resume")}</span>
-                    </button>
-                    // Close button: hidden when collapsed by overflow
-                    <button type="button" class="fa-resume-close btn btn--icon btn--sm"
-                        aria-label=t("onboarding.close")
-                        on:click=move |_| ctx.run.set(None)
-                    >
-                        <Icon name="x" small=true/>
-                    </button>
-                </aside>
-            }.into_any();
+                // Resume banner removed — guide state is preserved; user can resume
+                // through the Guide button on the page.
+                return ().into_any();
             }
             if !ctx.fallback.get(){return ().into_any();}
             let step=&g.steps[run.step];
